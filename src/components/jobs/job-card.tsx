@@ -11,7 +11,6 @@ import {
   DollarSign,
   Eye,
   Users,
-  Building2,
   Share2,
   CheckCircle2,
   Bell,
@@ -113,17 +112,13 @@ export interface Job {
 
 interface JobCardProps {
   job: Job;
-
   viewMode?: 'grid' | 'list';
-
   onSave?: (saved: boolean) => void;
   onShare?: () => void;
   onApply?: () => void;
   onPreview?: () => void;
   onAlert?: () => void;
-
   className?: string;
-
   showSave?: boolean;
   showEligibility?: boolean;
 }
@@ -146,13 +141,11 @@ const SALARY_TYPE_LABELS: Record<string, string> = {
 
 const getSalaryTypeLabel = (type?: Job['salaryType']): string => {
   if (!type) return '';
-
   return SALARY_TYPE_LABELS[type] || '';
 };
 
 const formatSalaryDisplay = (job: Job): string => {
   const currencyCode = (job.salaryCurrency || 'USD').toUpperCase();
-
   const currencySymbol =
     currencyCode === 'USD'
       ? '$'
@@ -170,15 +163,12 @@ const formatSalaryDisplay = (job: Job): string => {
   if (job.salaryMin != null && job.salaryMax != null) {
     return `${formatAmount(job.salaryMin)} – ${formatAmount(job.salaryMax)}`;
   }
-
   if (job.salaryMin != null) {
     return `${formatAmount(job.salaryMin)}+`;
   }
-
   if (job.salaryMax != null) {
     return `Up to ${formatAmount(job.salaryMax)}`;
   }
-
   return job.salary || 'Competitive';
 };
 
@@ -186,20 +176,10 @@ const getTimeAgo = (dateString: string) => {
   const diff = Math.floor(
     (Date.now() - new Date(dateString).getTime()) / (1000 * 60),
   );
-
   if (diff < 1) return 'Just now';
-
-  if (diff < 60) {
-    return `${diff}m ago`;
-  }
-
-  if (diff < 1440) {
-    return `${Math.floor(diff / 60)}h ago`;
-  }
-
-  if (diff < 10080) {
-    return `${Math.floor(diff / 1440)}d ago`;
-  }
+  if (diff < 60) return `${diff}m ago`;
+  if (diff < 1440) return `${Math.floor(diff / 60)}h ago`;
+  if (diff < 10080) return `${Math.floor(diff / 1440)}d ago`;
 
   return new Date(dateString).toLocaleDateString('en-US', {
     month: 'short',
@@ -210,7 +190,6 @@ const getTimeAgo = (dateString: string) => {
 
 const getJobTypeLabel = (type?: Job['type']) => {
   if (!type) return 'Contract';
-
   const labels: Record<string, string> = {
     contract: 'Contract',
     'full-time': 'Full-time',
@@ -218,13 +197,11 @@ const getJobTypeLabel = (type?: Job['type']) => {
     'part-time': 'Part-time',
     freelance: 'Freelance',
   };
-
   return labels[type] || type.replace(/-/g, ' ');
 };
 
 const getExperienceLabel = (level?: Job['experienceLevel']) => {
   if (!level) return null;
-
   const labels: Record<string, string> = {
     entry: 'Entry level',
     mid: 'Mid level',
@@ -232,7 +209,6 @@ const getExperienceLabel = (level?: Job['experienceLevel']) => {
     lead: 'Lead',
     director: 'Director',
   };
-
   return labels[level] || level;
 };
 
@@ -256,7 +232,7 @@ function CompanyLogo({
   return (
     <div
       className={cn(
-        'relative flex shrink-0 items-center justify-center overflow-hidden border border-border/70 bg-muted/40 font-black text-primary shadow-sm',
+        'relative flex shrink-0 items-center justify-center overflow-hidden border border-blue-100 bg-blue-50 font-black text-blue-600 shadow-sm',
         sizes[size],
       )}
     >
@@ -271,9 +247,7 @@ function CompanyLogo({
           }}
         />
       ) : (
-        <span>
-          {job.company?.charAt(0)?.toUpperCase() || 'C'}
-        </span>
+        <span>{job.company?.charAt(0)?.toUpperCase() || 'C'}</span>
       )}
     </div>
   );
@@ -287,30 +261,13 @@ function JobStatusBadges({ job }: { job: Job }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {job.isFeatured && (
-        <Badge
-          className="
-            rounded-md border border-amber-500/20
-            bg-amber-500/10
-            px-2 py-0.5
-            text-[9px] font-black uppercase tracking-wide
-            text-amber-600
-          "
-        >
+        <Badge className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-700 shadow-sm">
           <Sparkles className="mr-1 h-3 w-3" />
           Featured
         </Badge>
       )}
-
       {job.isUrgent && (
-        <Badge
-          className="
-            rounded-md border border-red-500/20
-            bg-red-500/10
-            px-2 py-0.5
-            text-[9px] font-black uppercase tracking-wide
-            text-red-600
-          "
-        >
+        <Badge className="rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-red-700 shadow-sm">
           <Zap className="mr-1 h-3 w-3" />
           Urgent
         </Badge>
@@ -329,49 +286,31 @@ const EligibilityBadges: React.FC<{
   showLabel?: boolean;
 }> = ({ job, userCountry, showLabel = true }) => {
   const isEligible = isJobEligibleForCountry(job, userCountry);
-
   const badges = getJobEligibilityBadges(job);
 
-  // Unknown
   if (job.eligibilityUnknown && !job.isWorldwide) {
     return (
-      <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/[0.07] px-2.5 py-1">
+      <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1">
         <Lock className="h-3 w-3 text-amber-600" />
-
-        <span className="text-[10px] font-bold text-amber-700">
-          Eligibility unknown
-        </span>
+        <span className="text-[10px] font-bold text-amber-700">Eligibility unknown</span>
       </div>
     );
   }
 
-  // Worldwide
   if (job.isWorldwide) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <span
-          className="
-            inline-flex items-center gap-1.5
-            rounded-lg border border-blue-500/20
-            bg-blue-500/[0.07]
-            px-2.5 py-1
-            text-[10px] font-black text-blue-600
-          "
-        >
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-black text-blue-600">
           <Globe2 className="h-3 w-3" />
           Worldwide
         </span>
-
         {showLabel && (
-          <span className="text-[10px] font-medium text-muted-foreground">
-            Open globally
-          </span>
+          <span className="text-[10px] font-medium text-gray-500">Open globally</span>
         )}
       </div>
     );
   }
 
-  // Country-specific
   if (badges.length > 0) {
     return (
       <div className="flex flex-wrap items-center gap-1.5">
@@ -381,33 +320,27 @@ const EligibilityBadges: React.FC<{
             className={cn(
               'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[9px] font-black',
               badge.code === userCountry
-                ? 'border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-600'
-                : 'border-border/60 bg-muted/30 text-muted-foreground',
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-blue-100 bg-blue-50/50 text-gray-600',
             )}
           >
             {badge.flag}
             {badge.code}
           </span>
         ))}
-
         {badges.length > 3 && (
-          <span className="rounded-md border border-border/60 bg-muted/30 px-2 py-0.5 text-[9px] font-black text-muted-foreground">
+          <span className="rounded-md border border-blue-100 bg-blue-50/50 px-2 py-0.5 text-[9px] font-black text-gray-600">
             +{badges.length - 3}
           </span>
         )}
-
         {showLabel && (
           <span
             className={cn(
               'ml-1 text-[10px] font-bold',
-              isEligible
-                ? 'text-emerald-600'
-                : 'text-muted-foreground',
+              isEligible ? 'text-emerald-600' : 'text-gray-500',
             )}
           >
-            {isEligible
-              ? 'You can apply'
-              : 'Check eligibility'}
+            {isEligible ? 'You can apply' : 'Check eligibility'}
           </span>
         )}
       </div>
@@ -425,32 +358,15 @@ function EligibilityStatus({
   userCountry: string;
 }) {
   if (job.isWorldwide) return null;
-
-  if (
-    !job.countries ||
-    job.countries.length === 0 ||
-    job.eligibilityUnknown
-  ) {
+  if (!job.countries || job.countries.length === 0 || job.eligibilityUnknown) {
     return null;
   }
 
-  const eligible = isJobEligibleForCountry(
-    job,
-    userCountry,
-  );
+  const eligible = isJobEligibleForCountry(job, userCountry);
 
   if (eligible) {
     return (
-      <span
-        className="
-          inline-flex items-center gap-1
-          rounded-md border border-emerald-500/20
-          bg-emerald-500/[0.07]
-          px-2 py-0.5
-          text-[9px] font-black uppercase tracking-wide
-          text-emerald-600
-        "
-      >
+      <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-emerald-700 shadow-sm">
         <CheckCircle2 className="h-3 w-3" />
         Eligible
       </span>
@@ -458,16 +374,7 @@ function EligibilityStatus({
   }
 
   return (
-    <span
-      className="
-        inline-flex items-center gap-1
-        rounded-md border border-red-500/20
-        bg-red-500/[0.06]
-        px-2 py-0.5
-        text-[9px] font-black uppercase tracking-wide
-        text-red-600
-      "
-    >
+    <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-red-700 shadow-sm">
       <Lock className="h-3 w-3" />
       Not eligible
     </span>
@@ -488,15 +395,10 @@ function MetaPill({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-black sm:text-[11px]',
-        variant === 'primary' &&
-          'border-primary/15 bg-primary/[0.07] text-primary',
-
-        variant === 'blue' &&
-          'border-blue-500/15 bg-blue-500/[0.06] text-blue-600',
-
-        variant === 'default' &&
-          'border-border/60 bg-muted/30 text-muted-foreground',
+        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-black sm:text-[11px] shadow-sm',
+        variant === 'primary' && 'border-blue-200 bg-blue-50 text-blue-700',
+        variant === 'blue' && 'border-blue-200 bg-blue-50 text-blue-600',
+        variant === 'default' && 'border-blue-100 bg-white text-gray-600',
       )}
     >
       {children}
@@ -521,42 +423,22 @@ export const JobCard = ({
   showEligibility = true,
 }: JobCardProps) => {
   const router = useRouter();
-  const {
-    selectedCountry,
-    isWorldwide: userIsWorldwide,
-  } = useCountry();
-
+  const { selectedCountry, isWorldwide: userIsWorldwide } = useCountry();
   const { user } = useAuth();
   const { addSuccess, addError } = useToast();
 
-  const [isSaved, setIsSaved] = useState(
-    job.saved || false,
-  );
-
+  const [isSaved, setIsSaved] = useState(job.saved || false);
   const [isSharing, setIsSharing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-
-  // ============================================================
-  // SYNC SAVED STATE
-  // ============================================================
 
   useEffect(() => {
     setIsSaved(job.saved || false);
   }, [job.saved]);
 
-  // ============================================================
-  // COUNTRY
-  // ============================================================
-
-  const userCountry = userIsWorldwide
-    ? 'WW'
-    : selectedCountry;
+  const userCountry = userIsWorldwide ? 'WW' : selectedCountry;
 
   const isEligible = useMemo(() => {
-    return isJobEligibleForCountry(
-      job,
-      userCountry,
-    );
+    return isJobEligibleForCountry(job, userCountry);
   }, [job, userCountry]);
 
   const canApply =
@@ -565,21 +447,12 @@ export const JobCard = ({
     !job.countries ||
     job.countries.length === 0;
 
-  const experienceLabel = getExperienceLabel(
-    job.experienceLevel,
-  );
+  const experienceLabel = getExperienceLabel(job.experienceLevel);
 
-  // ============================================================
-  // SAVE - ✅ Now persists to database
-  // ============================================================
-
-  const handleSave = useCallback(async (
-    event: React.MouseEvent,
-  ) => {
+  const handleSave = useCallback(async (event: React.MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
 
-    // Require user to be logged in
     if (!user) {
       addError('Please sign in to save jobs');
       router.push('/sign-in');
@@ -593,17 +466,13 @@ export const JobCard = ({
 
     try {
       if (nextState) {
-        // ✅ Save job
-        const { error } = await supabase
-          .from('saved_jobs')
-          .insert({
-            user_id: user.id,
-            job_id: job.id,
-            created_at: new Date().toISOString(),
-          });
+        const { error } = await supabase.from('saved_jobs').insert({
+          user_id: user.id,
+          job_id: job.id,
+          created_at: new Date().toISOString(),
+        });
 
         if (error) {
-          // If duplicate, it's already saved
           if (error.code === '23505') {
             addSuccess('Job already saved');
             setIsSaved(true);
@@ -615,41 +484,29 @@ export const JobCard = ({
           setIsSaved(true);
         }
       } else {
-        // ✅ Remove saved job
         const { error } = await supabase
           .from('saved_jobs')
           .delete()
           .eq('user_id', user.id)
           .eq('job_id', job.id);
 
-        if (error) {
-          throw error;
-        }
+        if (error) throw error;
 
         addSuccess('Job removed from saved');
         setIsSaved(false);
       }
 
-      // Callback for parent component
       onSave?.(nextState);
-
     } catch (error: any) {
       console.error('Error saving job:', error);
       addError(error.message || 'Failed to save job');
-      // Revert state on error
       setIsSaved(!nextState);
     } finally {
       setIsSaving(false);
     }
   }, [user, job.id, isSaved, isSaving, addSuccess, addError, router, onSave]);
 
-  // ============================================================
-  // SHARE
-  // ============================================================
-
-  const handleShare = async (
-    event: React.MouseEvent,
-  ) => {
+  const handleShare = async (event: React.MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
 
@@ -659,7 +516,6 @@ export const JobCard = ({
     }
 
     setIsSharing(true);
-
     const url = `${window.location.origin}/jobs/${job.slug}`;
 
     try {
@@ -683,42 +539,19 @@ export const JobCard = ({
     }
   };
 
-  // ============================================================
-  // PREVIEW
-  // ============================================================
-
-  const handlePreview = (
-    event: React.MouseEvent,
-  ) => {
+  const handlePreview = (event: React.MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
-
     onPreview?.();
   };
 
-  // ============================================================
-  // ALERT
-  // ============================================================
-
-  const handleAlert = (
-    event: React.MouseEvent,
-  ) => {
+  const handleAlert = (event: React.MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
-
     onAlert?.();
   };
 
-  // ============================================================
-  // ACTION BUTTON
-  // ✅ CHANGED: black → theme blue (bg-primary)
-  // ============================================================
-
-  const ApplyButton = ({
-    compact = false,
-  }: {
-    compact?: boolean;
-  }) => {
+  const ApplyButton = ({ compact = false }: { compact?: boolean }) => {
     return (
       <Link
         href={`/jobs/${job.slug}`}
@@ -731,25 +564,19 @@ export const JobCard = ({
           size="sm"
           disabled={!canApply}
           className={cn(
-            'group/apply rounded-xl font-black transition-all',
-            compact
-              ? 'h-8 px-3 text-[10px]'
-              : 'h-9 px-4 text-xs',
-
+            'group/apply rounded-xl font-black transition-all shadow-sm',
+            compact ? 'h-8 px-3 text-[10px]' : 'h-9 px-4 text-xs',
             canApply
-              ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25'
-              : 'cursor-not-allowed bg-muted text-muted-foreground shadow-none',
+              ? 'bg-blue-600 text-white shadow-blue-600/20 hover:bg-blue-700 hover:shadow-md'
+              : 'cursor-not-allowed bg-blue-50 text-gray-400 shadow-none',
           )}
         >
           {canApply ? 'View & Apply' : 'Not Eligible'}
-
           {canApply && (
             <ArrowUpRight
               className={cn(
                 'ml-1.5 transition-transform group-hover/apply:translate-x-0.5 group-hover/apply:-translate-y-0.5',
-                compact
-                  ? 'h-3 w-3'
-                  : 'h-3.5 w-3.5',
+                compact ? 'h-3 w-3' : 'h-3.5 w-3.5',
               )}
             />
           )}
@@ -766,58 +593,22 @@ export const JobCard = ({
     return (
       <article
         className={cn(
-          `
-          group relative flex h-full flex-col
-          overflow-hidden rounded-[22px]
-          border border-border/60
-          bg-card
-          p-4
-          shadow-[0_4px_24px_rgba(0,0,0,0.025)]
-          transition-all duration-300
-          hover:-translate-y-0.5
-          hover:border-primary/25
-          hover:shadow-[0_16px_45px_rgba(0,0,0,0.07)]
-          `,
-          !isEligible &&
-            !job.isWorldwide &&
-            job.countries &&
-            job.countries.length > 0 &&
-            'opacity-80 hover:opacity-100',
-
+          'group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-blue-100 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md',
+          !isEligible && !job.isWorldwide && job.countries && job.countries.length > 0 && 'opacity-80 hover:opacity-100',
           className,
         )}
       >
-        {/* Premium top glow */}
-        <div
-          className="
-            pointer-events-none absolute inset-x-0 top-0 h-px
-            bg-gradient-to-r from-transparent via-primary/50 to-transparent
-            opacity-0 transition-opacity duration-300
-            group-hover:opacity-100
-          "
-        />
-
-        {/* HEADER */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 gap-3">
-            <CompanyLogo
-              job={job}
-              size="md"
-            />
-
+            <CompanyLogo job={job} size="md" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="truncate text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">
-                  {job.company ||
-                    'Partner Company'}
+                <span className="truncate text-[10px] font-black uppercase tracking-wider text-gray-500">
+                  {job.company || 'Partner Company'}
                 </span>
-
-                {job.companyVerified && (
-                  <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-blue-500" />
-                )}
+                {job.companyVerified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
               </div>
-
-              <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+              <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-gray-400">
                 <Clock3 className="h-3 w-3" />
                 {getTimeAgo(job.postedAt)}
               </p>
@@ -830,23 +621,13 @@ export const JobCard = ({
               onClick={handleSave}
               disabled={isSaving}
               className={cn(
-                `
-                flex h-8 w-8 shrink-0
-                items-center justify-center
-                rounded-lg
-                border
-                transition-all
-                `,
+                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all shadow-sm',
                 isSaved
-                  ? 'border-primary/20 bg-primary/10 text-primary'
-                  : 'border-border/60 bg-background text-muted-foreground hover:border-primary/20 hover:bg-primary/5 hover:text-primary',
-                isSaving && 'opacity-50 cursor-wait'
+                  ? 'border-blue-200 bg-blue-50 text-blue-600'
+                  : 'border-blue-100 bg-white text-gray-400 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600',
+                isSaving && 'opacity-50 cursor-wait',
               )}
-              aria-label={
-                isSaved
-                  ? 'Remove from saved'
-                  : 'Save job'
-              }
+              aria-label={isSaved ? 'Remove from saved' : 'Save job'}
             >
               {isSaving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -859,77 +640,39 @@ export const JobCard = ({
           )}
         </div>
 
-        {/* STATUS */}
         <div className="mt-4">
           <JobStatusBadges job={job} />
         </div>
 
-        {/* TITLE */}
-        <Link
-          href={`/jobs/${job.slug}`}
-          onClick={handlePreview}
-          className="mt-2 block"
-        >
-          <h3
-            className="
-              line-clamp-2
-              text-[15px]
-              font-black
-              leading-[1.25]
-              tracking-[-0.015em]
-              text-foreground
-              transition-colors
-              group-hover:text-primary
-            "
-          >
+        <Link href={`/jobs/${job.slug}`} onClick={handlePreview} className="mt-2 block">
+          <h3 className="line-clamp-2 text-[15px] font-black leading-[1.25] tracking-tight text-gray-900 transition-colors group-hover:text-blue-600">
             {job.title}
           </h3>
         </Link>
 
-        {/* ELIGIBILITY */}
         {showEligibility && (
           <div className="mt-3">
-            <EligibilityBadges
-              job={job}
-              userCountry={userCountry}
-              showLabel={false}
-            />
+            <EligibilityBadges job={job} userCountry={userCountry} showLabel={false} />
           </div>
         )}
 
-        {/* SALARY */}
-        <div
-          className="
-            mt-4
-            rounded-xl
-            border border-border/60
-            bg-muted/20
-            px-3 py-2.5
-          "
-        >
+        <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/30 px-3 py-2.5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[9px] font-black uppercase tracking-[0.13em] text-muted-foreground">
-                Compensation
-              </p>
-
-              <p className="mt-0.5 truncate text-sm font-black tracking-tight text-foreground">
+              <p className="text-[9px] font-black uppercase tracking-wider text-gray-400">Compensation</p>
+              <p className="mt-0.5 truncate text-sm font-black tracking-tight text-gray-900">
                 {formatSalaryDisplay(job)}
                 {job.salaryType && (
-                  <span className="ml-1 text-[10px] font-bold text-muted-foreground">
-                    {getSalaryTypeLabel(
-                      job.salaryType,
-                    )}
+                  <span className="ml-1 text-[10px] font-bold text-gray-500">
+                    {getSalaryTypeLabel(job.salaryType)}
                   </span>
                 )}
               </p>
             </div>
-
-            <DollarSign className="h-4 w-4 shrink-0 text-muted-foreground/50" />
+            <DollarSign className="h-4 w-4 shrink-0 text-gray-300" />
           </div>
         </div>
 
-        {/* META */}
         <div className="mt-3 flex flex-wrap gap-1.5">
           <MetaPill variant="primary">
             {job.isRemote ? (
@@ -944,54 +687,32 @@ export const JobCard = ({
               </>
             )}
           </MetaPill>
-
           <MetaPill>
             <BriefcaseBusiness className="h-3 w-3" />
             {getJobTypeLabel(job.type)}
           </MetaPill>
-
-          {experienceLabel && (
-            <MetaPill>
-              {experienceLabel}
-            </MetaPill>
-          )}
+          {experienceLabel && <MetaPill>{experienceLabel}</MetaPill>}
         </div>
 
-        {/* CATEGORY */}
         {job.category?.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {job.category
-              .slice(0, 2)
-              .map((category) => (
-                <span
-                  key={category}
-                  className="
-                    rounded-md
-                    bg-muted/50
-                    px-2
-                    py-1
-                    text-[9px]
-                    font-bold
-                    text-muted-foreground
-                  "
-                >
-                  {category}
-                </span>
-              ))}
+            {job.category.slice(0, 2).map((category) => (
+              <span key={category} className="rounded-md bg-blue-50/50 px-2 py-1 text-[9px] font-bold text-gray-600">
+                {category}
+              </span>
+            ))}
           </div>
         )}
 
-        {/* FOOTER */}
         <div className="mt-auto pt-4">
-          <div className="flex items-center justify-between border-t border-border/50 pt-3">
-            <div className="flex items-center gap-2.5 text-[10px] font-semibold text-muted-foreground">
+          <div className="flex items-center justify-between border-t border-blue-50 pt-3">
+            <div className="flex items-center gap-2.5 text-[10px] font-semibold text-gray-400">
               {job.views !== undefined && (
                 <span className="flex items-center gap-1">
                   <Eye className="h-3 w-3" />
                   {job.views}
                 </span>
               )}
-
               {job.applicationCount !== undefined && (
                 <span className="flex items-center gap-1">
                   <Users className="h-3 w-3" />
@@ -999,7 +720,6 @@ export const JobCard = ({
                 </span>
               )}
             </div>
-
             <ApplyButton compact />
           </div>
         </div>
@@ -1014,132 +734,46 @@ export const JobCard = ({
   return (
     <article
       className={cn(
-        `
-        group relative overflow-hidden
-        rounded-[22px]
-        border border-border/60
-        bg-card
-        p-4
-        shadow-[0_4px_24px_rgba(0,0,0,0.025)]
-        transition-all duration-300
-        hover:-translate-y-0.5
-        hover:border-primary/25
-        hover:shadow-[0_18px_50px_rgba(0,0,0,0.065)]
-        sm:p-5
-        lg:p-5
-        `,
-        !isEligible &&
-          !job.isWorldwide &&
-          job.countries &&
-          job.countries.length > 0 &&
-          'opacity-80 hover:opacity-100',
-
+        'group relative overflow-hidden rounded-[22px] border border-blue-100 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md sm:p-5',
+        !isEligible && !job.isWorldwide && job.countries && job.countries.length > 0 && 'opacity-80 hover:opacity-100',
         className,
       )}
     >
-      {/* Premium top accent */}
-      <div
-        className="
-          pointer-events-none absolute inset-x-0 top-0 h-px
-          bg-gradient-to-r
-          from-transparent
-          via-primary/50
-          to-transparent
-          opacity-0
-          transition-opacity
-          group-hover:opacity-100
-        "
-      />
-
-      {/* Subtle left accent */}
-      <div
-        className="
-          absolute inset-y-4 left-0 w-[2px]
-          rounded-full bg-primary
-          opacity-0
-          transition-opacity
-          group-hover:opacity-100
-        "
-      />
-
       <div className="flex flex-col gap-4">
-        {/* ======================================================
-            TOP CONTENT
-        ====================================================== */}
-
         <div className="flex items-start gap-3.5">
-          <Link
-            href={`/jobs/${job.slug}`}
-            onClick={handlePreview}
-            className="shrink-0"
-          >
-            <CompanyLogo
-              job={job}
-              size="lg"
-            />
+          <Link href={`/jobs/${job.slug}`} onClick={handlePreview} className="shrink-0">
+            <CompanyLogo job={job} size="lg" />
           </Link>
 
           <div className="min-w-0 flex-1">
-            {/* Company */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-[0.13em] text-muted-foreground sm:text-[11px]">
-                {job.company ||
-                  'Partner Company'}
+              <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 sm:text-[11px]">
+                {job.company || 'Partner Company'}
               </span>
-
               {job.companyVerified && (
-                <span className="inline-flex items-center gap-1 text-[9px] font-bold text-blue-500">
+                <span className="inline-flex items-center gap-1 text-[9px] font-bold text-blue-600">
                   <BadgeCheck className="h-3.5 w-3.5" />
                   Verified
                 </span>
               )}
-
-              <span className="hidden text-border sm:inline">
-                •
-              </span>
-
-              <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+              <span className="hidden text-blue-200 sm:inline">•</span>
+              <span className="flex items-center gap-1 text-[10px] font-semibold text-gray-400">
                 <Clock3 className="h-3 w-3" />
                 {getTimeAgo(job.postedAt)}
               </span>
             </div>
 
-            {/* Title */}
             <div className="mt-1.5 flex flex-wrap items-start gap-2">
-              <Link
-                href={`/jobs/${job.slug}`}
-                onClick={handlePreview}
-                className="min-w-0"
-              >
-                <h3
-                  className="
-                    line-clamp-2
-                    text-base
-                    font-black
-                    leading-[1.2]
-                    tracking-[-0.02em]
-                    text-foreground
-                    transition-colors
-                    group-hover:text-primary
-                    sm:text-lg
-                  "
-                >
+              <Link href={`/jobs/${job.slug}`} onClick={handlePreview} className="min-w-0">
+                <h3 className="line-clamp-2 text-base font-black leading-tight tracking-tight text-gray-900 transition-colors group-hover:text-blue-600 sm:text-lg">
                   {job.title}
                 </h3>
               </Link>
-
               <JobStatusBadges job={job} />
-
-              {showEligibility && (
-                <EligibilityStatus
-                  job={job}
-                  userCountry={userCountry}
-                />
-              )}
+              {showEligibility && <EligibilityStatus job={job} userCountry={userCountry} />}
             </div>
           </div>
 
-          {/* DESKTOP ACTIONS */}
           <div className="hidden shrink-0 items-start gap-1 sm:flex">
             {showSave && (
               <button
@@ -1147,23 +781,13 @@ export const JobCard = ({
                 onClick={handleSave}
                 disabled={isSaving}
                 className={cn(
-                  `
-                  flex h-9 w-9
-                  items-center justify-center
-                  rounded-xl
-                  border
-                  transition-all
-                  `,
+                  'flex h-9 w-9 items-center justify-center rounded-xl border transition-all shadow-sm',
                   isSaved
-                    ? 'border-primary/20 bg-primary/10 text-primary'
-                    : 'border-border/60 bg-background text-muted-foreground hover:border-primary/20 hover:bg-primary/5 hover:text-primary',
-                  isSaving && 'opacity-50 cursor-wait'
+                    ? 'border-blue-200 bg-blue-50 text-blue-600'
+                    : 'border-blue-100 bg-white text-gray-400 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600',
+                  isSaving && 'opacity-50 cursor-wait',
                 )}
-                aria-label={
-                  isSaved
-                    ? 'Remove from saved'
-                    : 'Save job'
-                }
+                aria-label={isSaved ? 'Remove from saved' : 'Save job'}
               >
                 {isSaving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -1177,24 +801,14 @@ export const JobCard = ({
           </div>
         </div>
 
-        {/* ======================================================
-            SECOND ROW
-        ====================================================== */}
-
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div className="min-w-0">
-            {/* Eligibility */}
             {showEligibility && (
               <div className="mb-3">
-                <EligibilityBadges
-                  job={job}
-                  userCountry={userCountry}
-                  showLabel={true}
-                />
+                <EligibilityBadges job={job} userCountry={userCountry} showLabel={true} />
               </div>
             )}
 
-            {/* Meta */}
             <div className="flex flex-wrap gap-1.5">
               <MetaPill variant="primary">
                 {job.isRemote ? (
@@ -1209,90 +823,44 @@ export const JobCard = ({
                   </>
                 )}
               </MetaPill>
-
               <MetaPill>
                 <BriefcaseBusiness className="h-3.5 w-3.5" />
                 {getJobTypeLabel(job.type)}
               </MetaPill>
-
-              {experienceLabel && (
-                <MetaPill>
-                  {experienceLabel}
-                </MetaPill>
-              )}
-
-              {job.category
-                ?.slice(0, 2)
-                .map((category) => (
-                  <MetaPill key={category}>
-                    {category}
-                  </MetaPill>
-                ))}
+              {experienceLabel && <MetaPill>{experienceLabel}</MetaPill>}
+              {job.category?.slice(0, 2).map((category) => (
+                <MetaPill key={category}>{category}</MetaPill>
+              ))}
             </div>
 
-            {/* Mobile salary */}
             <div className="mt-3 flex items-center gap-2 sm:hidden">
-              <DollarSign className="h-3.5 w-3.5 text-muted-foreground/50" />
-
-              <span className="text-sm font-black text-foreground">
-                {formatSalaryDisplay(job)}
-              </span>
-
+              <DollarSign className="h-3.5 w-3.5 text-gray-400" />
+              <span className="text-sm font-black text-gray-900">{formatSalaryDisplay(job)}</span>
               {job.salaryType && (
-                <span className="text-[10px] font-bold text-muted-foreground">
-                  {getSalaryTypeLabel(
-                    job.salaryType,
-                  )}
-                </span>
+                <span className="text-[10px] font-bold text-gray-500">{getSalaryTypeLabel(job.salaryType)}</span>
               )}
             </div>
           </div>
 
-          {/* Salary panel */}
-          <div
-            className="
-              hidden
-              min-w-[205px]
-              rounded-xl
-              border border-border/60
-              bg-muted/20
-              px-4 py-3
-              text-right
-              sm:block
-            "
-          >
-            <p className="text-[9px] font-black uppercase tracking-[0.13em] text-muted-foreground">
-              Compensation
-            </p>
-
-            <p className="mt-1 text-sm font-black tracking-tight text-foreground">
+          <div className="hidden min-w-[205px] rounded-xl border border-blue-100 bg-blue-50/30 px-4 py-3 text-right shadow-sm sm:block">
+            <p className="text-[9px] font-black uppercase tracking-wider text-gray-400">Compensation</p>
+            <p className="mt-1 text-sm font-black tracking-tight text-gray-900">
               {formatSalaryDisplay(job)}
-
               {job.salaryType && (
-                <span className="ml-1 text-[10px] font-bold text-muted-foreground">
-                  {getSalaryTypeLabel(
-                    job.salaryType,
-                  )}
-                </span>
+                <span className="ml-1 text-[10px] font-bold text-gray-500">{getSalaryTypeLabel(job.salaryType)}</span>
               )}
             </p>
           </div>
         </div>
 
-        {/* ======================================================
-            FOOTER
-        ====================================================== */}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-3">
-          {/* Stats */}
-          <div className="flex items-center gap-3.5 text-[10px] font-semibold text-muted-foreground sm:text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-blue-50 pt-3">
+          <div className="flex items-center gap-3.5 text-[10px] font-semibold text-gray-400 sm:text-xs">
             {job.views !== undefined && (
               <span className="flex items-center gap-1.5">
                 <Eye className="h-3.5 w-3.5" />
                 {job.views} views
               </span>
             )}
-
             {job.applicationCount !== undefined && (
               <span className="flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5" />
@@ -1301,21 +869,12 @@ export const JobCard = ({
             )}
           </div>
 
-          {/* Actions */}
           <div className="flex items-center gap-1.5">
             {onAlert && (
               <button
                 type="button"
                 onClick={handleAlert}
-                className="
-                  flex h-8 w-8
-                  items-center justify-center
-                  rounded-lg
-                  text-muted-foreground
-                  transition-colors
-                  hover:bg-primary/10
-                  hover:text-primary
-                "
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600"
                 aria-label="Create job alert"
                 title="Create job alert"
               >
@@ -1328,16 +887,7 @@ export const JobCard = ({
                 type="button"
                 onClick={handleShare}
                 disabled={isSharing}
-                className="
-                  flex h-8 w-8
-                  items-center justify-center
-                  rounded-lg
-                  text-muted-foreground
-                  transition-colors
-                  hover:bg-primary/10
-                  hover:text-primary
-                  disabled:opacity-50
-                "
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50"
                 aria-label="Share job"
                 title="Share job"
               >
@@ -1351,23 +901,11 @@ export const JobCard = ({
                 onClick={handleSave}
                 disabled={isSaving}
                 className={cn(
-                  `
-                  flex h-8 w-8
-                  items-center justify-center
-                  rounded-lg
-                  transition-colors
-                  sm:hidden
-                  `,
-                  isSaved
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
-                  isSaving && 'opacity-50 cursor-wait'
+                  'flex h-8 w-8 items-center justify-center rounded-lg transition-colors sm:hidden',
+                  isSaved ? 'bg-blue-50 text-blue-600' : 'text-gray-400 hover:bg-blue-50 hover:text-blue-600',
+                  isSaving && 'opacity-50 cursor-wait',
                 )}
-                aria-label={
-                  isSaved
-                    ? 'Remove from saved'
-                    : 'Save job'
-                }
+                aria-label={isSaved ? 'Remove from saved' : 'Save job'}
               >
                 {isSaving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
