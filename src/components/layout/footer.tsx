@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import {
   Sparkles,
-  Mail,
   ChevronRight,
   Shield,
   Zap,
@@ -13,32 +12,11 @@ import {
   BookOpen,
   Briefcase,
   Heart,
-  Rocket,
-  CheckCircle2,
 } from 'lucide-react';
 import { FaGithub, FaXTwitter, FaLinkedinIn, FaYoutube } from 'react-icons/fa6';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils/cn';
 
 export const Footer = () => {
   const currentYear = new Date().getFullYear();
-  const [email, setEmail] = useState('');
-  const [isSubscribed, setIsSubscribed] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-
-    setIsLoading(true);
-    // Simulate API request delay
-    setTimeout(() => {
-      setIsLoading(false);
-      setIsSubscribed(true);
-      setEmail('');
-    }, 1000);
-  };
 
   const footerSections = {
     platform: {
@@ -120,57 +98,6 @@ export const Footer = () => {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-32 bg-primary/5 blur-3xl pointer-events-none rounded-full" />
 
       <div className="container mx-auto px-4 relative z-10">
-        {/* Newsletter Hero Card */}
-        <div className="mb-16 relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-b from-muted/50 via-muted/20 to-background p-8 md:p-10 shadow-sm">
-          <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Weekly AI Career Brief</span>
-              </div>
-              <h3 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
-                Get high-paying AI jobs in your inbox
-              </h3>
-              <p className="text-sm text-muted-foreground max-w-xl">
-                Join 10,000+ engineers, annotators, and researchers receiving curated remote AI opportunities every Tuesday.
-              </p>
-            </div>
-
-            <div className="lg:col-span-5">
-              {isSubscribed ? (
-                <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="h-5 w-5 shrink-0" />
-                  <p className="text-sm font-medium">You&apos;re subscribed! Check your inbox soon.</p>
-                </div>
-              ) : (
-                <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-2.5">
-                  <div className="relative flex-1">
-                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      type="email"
-                      required
-                      placeholder="Enter your work email"
-                      value={email}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
-                      className="pl-10 h-11 bg-background/80 border-border/80 focus:border-primary shadow-2xs"
-                    />
-                  </div>
-                  <Button
-                    type="submit"
-                    loading={isLoading}
-                    className="h-11 px-6 bg-primary text-primary-foreground font-medium shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all"
-                  >
-                    Subscribe
-                    <Rocket className="ml-2 h-4 w-4 shrink-0" />
-                  </Button>
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
-
         {/* Main Footer Navigation Content */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 pb-12 border-b border-border/60">
           {/* Brand Column */}
