@@ -275,12 +275,6 @@ function CompanyLogo({
           {job.company?.charAt(0)?.toUpperCase() || 'C'}
         </span>
       )}
-
-      {job.companyVerified && (
-        <span className="absolute bottom-0 right-0 flex h-4 w-4 translate-x-1/4 translate-y-1/4 items-center justify-center rounded-full border-2 border-card bg-blue-500 text-white">
-          <BadgeCheck className="h-2.5 w-2.5" />
-        </span>
-      )}
     </div>
   );
 }
