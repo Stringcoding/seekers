@@ -74,6 +74,9 @@ import { createClient } from '@/lib/supabase/client';
 import { getCountryName, getCountryFlag } from '@/lib/utils/country';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
+// ✅ ADDED: Country selector for consistency with the homepage hero
+import { CountrySelector } from '@/components/country/country-selector';
+
 // ============================================
 // SUPABASE CLIENT - Stable reference outside component
 // ============================================
@@ -380,7 +383,7 @@ function SectionHeader({
 }
 
 // ============================================
-// ✅ FIXED: Avatar Component with proper error handling
+// AVATAR COMPONENT
 // ============================================
 
 interface AvatarProps {
@@ -401,7 +404,6 @@ function Avatar({ src, name, size = 'md', className }: AvatarProps) {
 
   const initials = getInitials(name || 'U');
 
-  // If image exists and hasn't errored, show image
   if (src && !imageError) {
     return (
       <div
@@ -421,7 +423,6 @@ function Avatar({ src, name, size = 'md', className }: AvatarProps) {
     );
   }
 
-  // Fallback to initials
   return (
     <div
       className={cn(
@@ -490,7 +491,6 @@ function DashboardContent() {
     try {
       const userCountry = userIsWorldwide ? 'WW' : selectedCountry;
 
-      // Get jobs in user's country + worldwide
       const { count: jobsInCountry } = await supabase
         .from('jobs')
         .select('*', { count: 'exact', head: true })
@@ -632,10 +632,7 @@ function DashboardContent() {
       }
 
       try {
-        // ======================================
         // 1. PROFILE
-        // ======================================
-
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
           .select('*')
@@ -646,10 +643,7 @@ function DashboardContent() {
 
         setProfile(profileData);
 
-        // ======================================
         // 2. DASHBOARD STATS
-        // ======================================
-
         const { data: statsData, error: statsError } = await supabase.rpc(
           'get_user_dashboard_stats',
           {
@@ -661,10 +655,7 @@ function DashboardContent() {
           console.warn('Dashboard stats RPC failed:', statsError);
         }
 
-        // ======================================
         // PROFILE COMPLETION
-        // ======================================
-
         const fields = [
           profileData?.full_name,
           profileData?.username,
@@ -685,9 +676,7 @@ function DashboardContent() {
             String(field).trim().length > 0
         ).length;
 
-        const completion = Math.round(
-          (filled / fields.length) * 100
-        );
+        const completion = Math.round((filled / fields.length) * 100);
 
         setStats((prev) => ({
           ...prev,
@@ -699,16 +688,10 @@ function DashboardContent() {
           profileCompletion: completion,
         }));
 
-        // ======================================
         // 3. COUNTRY JOB COUNTS
-        // ======================================
-
         await fetchCountryJobCounts();
 
-        // ======================================
         // 4. RECENT ACTIVITY
-        // ======================================
-
         const { data: activityData, error: activityError } = await supabase.rpc(
           'get_user_recent_activity',
           {
@@ -723,10 +706,7 @@ function DashboardContent() {
 
         setRecentActivity(activityData || []);
 
-        // ======================================
         // 5. RECOMMENDED JOBS
-        // ======================================
-
         const { data: recommendedData, error: recommendedError } = await supabase
           .from('recommended_jobs')
           .select('*')
@@ -738,16 +718,10 @@ function DashboardContent() {
 
         setRecommendedJobs(recommendedData || []);
 
-        // ======================================
         // 6. SAVED JOBS
-        // ======================================
-
         await fetchSavedJobs();
 
-        // ======================================
         // 7. APPLICATIONS
-        // ======================================
-
         const { data: applicationsData, error: applicationsError } = await supabase
           .from('applications')
           .select(`
@@ -821,10 +795,7 @@ function DashboardContent() {
 
         setRecentApplications(transformedApplications);
 
-        // ======================================
         // 8. NOTIFICATIONS
-        // ======================================
-
         const { data: notificationsData, error: notificationsError } = await supabase
           .from('notifications')
           .select('*')
@@ -878,6 +849,18 @@ function DashboardContent() {
       mountedRef.current = false;
     };
   }, [user, fetchDashboardData]);
+
+  // ============================================
+  // REFRESH WHEN COUNTRY CHANGES
+  // ============================================
+
+  useEffect(() => {
+    if (!user) return;
+    if (!mountedRef.current) return;
+
+    // Country changed → refresh country job counts
+    void fetchCountryJobCounts();
+  }, [user, selectedCountry, userIsWorldwide, fetchCountryJobCounts]);
 
   // ============================================
   // REALTIME SAVED JOB SYNC
@@ -1169,8 +1152,12 @@ function DashboardContent() {
   // ============================================
 
   const userCountry = userIsWorldwide ? 'WW' : selectedCountry;
-  const displayCountryName = userIsWorldwide ? 'Worldwide' : (getCountryName(selectedCountry) || selectedCountry);
-  const displayCountryFlag = userIsWorldwide ? '🌍' : (getCountryFlag(selectedCountry) || '🌍');
+  const displayCountryName = userIsWorldwide
+    ? 'Worldwide'
+    : getCountryName(selectedCountry) || selectedCountry;
+  const displayCountryFlag = userIsWorldwide
+    ? '🌍'
+    : getCountryFlag(selectedCountry) || '🌍';
 
   return (
     <div ref={dashboardRef} className="relative min-h-screen overflow-hidden pb-16">
@@ -1282,29 +1269,64 @@ function DashboardContent() {
           </div>
         </header>
 
-        {/* COUNTRY BANNER */}
-        <div className="mb-6 rounded-2xl border border-primary/10 bg-primary/[0.035] px-4 py-3 sm:px-5 sm:py-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        {/* ============================================
+            COUNTRY SELECTOR — Same UI as homepage hero
+        ============================================ */}
+        <section className="mb-6 grid gap-4 sm:mb-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          {/* Country selector (matches hero design) */}
+          <div>
+            <CountrySelector variant="full" />
+          </div>
+
+          {/* Country-aware stats panel */}
+          <Card className="rounded-2xl border-primary/10 bg-primary/[0.035] p-5 shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Globe className="h-4 w-4 lg:h-5 lg:w-5" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                <Globe className="h-5 w-5" />
               </div>
-              <div>
-                <p className="text-sm font-bold">
-                  Browsing: {displayCountryFlag} {displayCountryName}
+
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                  Your Job Market
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  {stats.jobsInCountry} jobs available in your country · {stats.worldwideJobs} worldwide
+                <p className="truncate text-sm font-black">
+                  {displayCountryFlag} {displayCountryName}
                 </p>
               </div>
             </div>
-            <Link href="/dashboard/settings/country">
-              <Button variant="outline" size="sm" className="h-8 rounded-lg text-xs font-bold">
-                Change Country
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-border/40 bg-background/60 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  In Country
+                </p>
+                <p className="mt-1 text-lg font-black text-primary">
+                  {stats.jobsInCountry.toLocaleString()}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border/40 bg-background/60 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Worldwide
+                </p>
+                <p className="mt-1 text-lg font-black text-blue-600">
+                  {stats.worldwideJobs.toLocaleString()}
+                </p>
+              </div>
+            </div>
+
+            <Link href="/dashboard/settings/country" className="mt-3 block">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 w-full rounded-xl text-xs font-bold"
+              >
+                Manage Country Settings
+                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
               </Button>
             </Link>
-          </div>
-        </div>
+          </Card>
+        </section>
 
         {/* STATS */}
         <section className="mb-6 sm:mb-8">
@@ -1541,7 +1563,6 @@ function DashboardContent() {
                                 </Badge>
                               </div>
 
-                              {/* Country Eligibility Badge */}
                               <div className="mt-2 flex flex-wrap items-center gap-2">
                                 {job.is_worldwide ? (
                                   <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[10px] font-bold">
@@ -1690,7 +1711,6 @@ function DashboardContent() {
                                   </Button>
                                 </div>
 
-                                {/* Country Eligibility */}
                                 {job && (job.is_worldwide || (job.countries && job.countries.length > 0)) && (
                                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                     {job.is_worldwide ? (
@@ -1801,7 +1821,6 @@ function DashboardContent() {
                                   {job?.is_remote ? 'Remote' : job?.location || 'On-site'}
                                 </p>
 
-                                {/* Country Eligibility */}
                                 {job && (job.is_worldwide || (job.countries && job.countries.length > 0)) && (
                                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                     {job.is_worldwide ? (
@@ -1876,13 +1895,12 @@ function DashboardContent() {
           {/* SIDEBAR */}
           <aside className="min-w-0 space-y-6">
 
-            {/* Profile - ✅ FIXED: Using Avatar component */}
+            {/* Profile */}
             <Card className="relative overflow-hidden rounded-2xl border-border/50 bg-background/60 p-5 shadow-sm backdrop-blur-xl sm:p-6">
               <div className="pointer-events-none absolute right-0 top-0 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
 
               <div className="relative z-10">
                 <div className="flex items-center gap-4">
-                  {/* ✅ FIXED: Use Avatar component with proper error handling */}
                   <Avatar
                     src={profile?.avatar_url}
                     name={profile?.full_name || 'U'}
