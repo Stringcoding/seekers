@@ -540,7 +540,7 @@ function Platforms({ companies }: { companies: any[] }) {
           <div className="hidden h-8 w-px bg-blue-100 lg:block" />
 
           <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto scrollbar-none">
-            {companies.slice(0, 8).map((company) => (
+            {companies.map((company) => (
               <Link
                 key={company.id}
                 href={`/companies/${company.slug}`}
@@ -740,13 +740,15 @@ export default async function HomePage({ searchParams }: PageProps) {
     console.error('Categories error:', error);
   }
 
+  // ============================================================
+  // ✅ FIXED: NO LIMIT — fetches ALL verified companies
+  // ============================================================
   let companies: any[] = [];
   try {
     const { data } = await supabase
       .from('companies')
       .select('id, name, slug, logo_url, is_verified')
-      .eq('is_verified', true)
-      .limit(12);
+      .eq('is_verified', true);
     companies = data || [];
   } catch (error) {
     console.error('Companies error:', error);
