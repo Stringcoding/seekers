@@ -161,6 +161,10 @@ const formatSalaryDisplay = (job: Job): string => {
     `${currencySymbol}${amount.toLocaleString('en-US')}`;
 
   if (job.salaryMin != null && job.salaryMax != null) {
+    // Flat-rate: show a single number instead of a range
+    if (job.salaryMin === job.salaryMax) {
+      return formatAmount(job.salaryMin);
+    }
     return `${formatAmount(job.salaryMin)} – ${formatAmount(job.salaryMax)}`;
   }
   if (job.salaryMin != null) {
