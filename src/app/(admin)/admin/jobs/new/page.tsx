@@ -309,7 +309,11 @@ const formatSalaryDisplay = (
   let display = 'Competitive';
 
   if (min !== null && max !== null) {
-    display = `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
+    if (min === max) {
+      display = `${currency}${min.toLocaleString()}`;
+    } else {
+      display = `${currency}${min.toLocaleString()} - ${currency}${max.toLocaleString()}`;
+    }
   } else if (min !== null) {
     display = `${currency}${min.toLocaleString()}+`;
   } else if (max !== null) {
