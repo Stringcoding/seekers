@@ -235,6 +235,33 @@ const EXPERIENCE_LABELS: Record<string, string> = {
 };
 
 // ============================================================
+// CURRENCY SYMBOL HELPER (NEW)
+// ============================================================
+
+const getCurrencySymbol = (code?: string | null): string => {
+  const normalized = (code || 'USD').toUpperCase();
+
+  const symbols: Record<string, string> = {
+    USD: '$',
+    EUR: '€',
+    GBP: '£',
+    CAD: 'C$',
+    AUD: 'A$',
+    NGN: '₦',
+    INR: '₹',
+    PHP: '₱',
+    ZAR: 'R',
+    JPY: '¥',
+    CNY: '¥',
+    BRL: 'R$',
+    MXN: 'MX$',
+    KRW: '₩',
+  };
+
+  return symbols[normalized] || `${normalized} `;
+};
+
+// ============================================================
 // HELPERS
 // ============================================================
 
@@ -247,16 +274,24 @@ function getSalaryTypeLabel(type?: string | null) {
 function formatSalaryDisplay(job: Job | null) {
   if (!job) return 'Competitive';
 
-  const currency = job.salary_currency || 'USD';
+  const symbol = getCurrencySymbol(job.salary_currency);
+
+  const formatAmount = (amount: number) =>
+    `${symbol}${amount.toLocaleString('en-US')}`;
 
   let display = 'Competitive';
 
   if (job.salary_min !== null && job.salary_max !== null) {
-    display = `${currency}${job.salary_min.toLocaleString()} – ${currency}${job.salary_max.toLocaleString()}`;
+    // Flat-rate: single number, no range
+    if (job.salary_min === job.salary_max) {
+      display = formatAmount(job.salary_min);
+    } else {
+      display = `${formatAmount(job.salary_min)} – ${formatAmount(job.salary_max)}`;
+    }
   } else if (job.salary_min !== null) {
-    display = `${currency}${job.salary_min.toLocaleString()}+`;
+    display = `${formatAmount(job.salary_min)}+`;
   } else if (job.salary_max !== null) {
-    display = `Up to ${currency}${job.salary_max.toLocaleString()}`;
+    display = `Up to ${formatAmount(job.salary_max)}`;
   }
 
   const suffix = getSalaryTypeLabel(job.salary_type);
@@ -267,16 +302,23 @@ function formatSalaryDisplay(job: Job | null) {
 function formatRelatedSalary(job: RelatedJob) {
   if (job.salary) return job.salary;
 
-  const currency = job.salary_currency || 'USD';
+  const symbol = getCurrencySymbol(job.salary_currency);
+
+  const formatAmount = (amount: number) =>
+    `${symbol}${amount.toLocaleString('en-US')}`;
 
   let display = 'Competitive';
 
   if (job.salary_min !== null && job.salary_max !== null) {
-    display = `${currency}${job.salary_min.toLocaleString()} – ${currency}${job.salary_max.toLocaleString()}`;
+    if (job.salary_min === job.salary_max) {
+      display = formatAmount(job.salary_min);
+    } else {
+      display = `${formatAmount(job.salary_min)} – ${formatAmount(job.salary_max)}`;
+    }
   } else if (job.salary_min !== null) {
-    display = `${currency}${job.salary_min.toLocaleString()}+`;
+    display = `${formatAmount(job.salary_min)}+`;
   } else if (job.salary_max !== null) {
-    display = `Up to ${currency}${job.salary_max.toLocaleString()}`;
+    display = `Up to ${formatAmount(job.salary_max)}`;
   }
 
   const suffix = getSalaryTypeLabel(job.salary_type);
@@ -1618,8 +1660,7 @@ function JobDetailContent() {
     );
 
   // ==========================================================
-  // UI
-  // ==========================================================
+  // UI  // ==========================================================
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -1924,9 +1965,10 @@ function JobDetailContent() {
                 {/* Primary Stats */}
 
                 <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-2xl border border-border/50 bg-background/50 p-4">
+                  {/* Compensation — bordered card, no truncation */}
+                  <div className="min-w-0 rounded-2xl border border-primary/20 bg-primary/[0.045] p-4">
                     <CircleDollarSign className="mb-3 h-4 w-4 text-primary" />
-                    <p className="truncate text-sm font-black">
+                    <p className="break-words text-sm font-black leading-tight">
                       {formatSalaryDisplay(job)}
                     </p>
                     <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -1936,7 +1978,7 @@ function JobDetailContent() {
 
                   <div className="rounded-2xl border border-border/50 bg-background/50 p-4">
                     <Briefcase className="mb-3 h-4 w-4 text-primary" />
-                    <p className="truncate text-sm font-black">
+                    <p className="break-words text-sm font-black leading-tight">
                       {getEmploymentLabel(
                         job.employment_type
                       )}
@@ -1948,7 +1990,7 @@ function JobDetailContent() {
 
                   <div className="rounded-2xl border border-border/50 bg-background/50 p-4">
                     <Target className="mb-3 h-4 w-4 text-primary" />
-                    <p className="truncate text-sm font-black">
+                    <p className="break-words text-sm font-black leading-tight">
                       {getExperienceLabel(
                         job.experience_level
                       )}
@@ -1960,7 +2002,7 @@ function JobDetailContent() {
 
                   <div className="rounded-2xl border border-border/50 bg-background/50 p-4">
                     <Clock className="mb-3 h-4 w-4 text-primary" />
-                    <p className="truncate text-sm font-black">
+                    <p className="break-words text-sm font-black leading-tight">
                       {getTimeAgo(
                         job.posted_at
                       )}
@@ -2590,7 +2632,7 @@ function JobDetailContent() {
                     Compensation
                   </p>
 
-                  <p className="mt-1 text-2xl font-black tracking-tight">
+                  <p className="mt-1 break-words text-2xl font-black tracking-tight">
                     {formatSalaryDisplay(job)}
                   </p>
 
@@ -3614,4 +3656,4 @@ export default function JobDetailPage() {
       <JobDetailContent />
     </ErrorBoundary>
   );
-} 
+}
