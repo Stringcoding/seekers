@@ -316,27 +316,40 @@ function AdminCoursesContent() {
   const [selectedCourses, setSelectedCourses] =
     useState<Set<string>>(new Set());
 
+  // ─── Archive dialog state ──────────────────────────────────
+  const [archiveDialogOpen, setArchiveDialogOpen] =
+    useState(false);
+
+  const [courseToArchive, setCourseToArchive] =
+    useState<Course | null>(null);
+
+  const [isArchiving, setIsArchiving] =
+    useState(false);
+
+  // ─── Permanent delete dialog state ─────────────────────────
   const [deleteDialogOpen, setDeleteDialogOpen] =
     useState(false);
 
   const [courseToDelete, setCourseToDelete] =
     useState<Course | null>(null);
 
+  const [deleteConfirmText, setDeleteConfirmText] =
+    useState('');
+
   const [isDeleting, setIsDeleting] =
     useState(false);
 
+  // ─── Bulk state ────────────────────────────────────────────
   const [isBulkActionOpen, setIsBulkActionOpen] =
     useState(false);
 
   const [copiedId, setCopiedId] =
     useState<string | null>(null);
 
-  // IMPORTANT:
-  // This forces the data-fetch effect to actually rerun.
+  // ─── Refresh trigger ───────────────────────────────────────
   const [refreshKey, setRefreshKey] =
     useState(0);
 
-  // Used to reset pagination when filters change.
   const prevFilters = useRef({
     searchQuery: '',
     statusFilter: 'all',
@@ -360,20 +373,6 @@ function AdminCoursesContent() {
       setIsLoading(true);
 
       try {
-        // ======================================================
-        // COURSES
-        //
-        // IMPORTANT:
-        //
-        // academy_courses
-        //      ↓
-        // academy_modules
-        //      ↓
-        // academy_lessons
-        //
-        // There is NO academy_lessons.course_id.
-        // ======================================================
-
         let query = supabase
           .from('academy_courses')
           .select(
@@ -395,10 +394,6 @@ function AdminCoursesContent() {
             }
           );
 
-        // ======================================================
-        // SEARCH
-        // ======================================================
-
         if (searchQuery.trim()) {
           const queryText =
             searchQuery.trim();
@@ -408,10 +403,6 @@ function AdminCoursesContent() {
           );
         }
 
-        // ======================================================
-        // STATUS
-        // ======================================================
-
         if (statusFilter !== 'all') {
           query = query.eq(
             'status',
@@ -419,20 +410,12 @@ function AdminCoursesContent() {
           );
         }
 
-        // ======================================================
-        // DIFFICULTY
-        // ======================================================
-
         if (difficultyFilter !== 'all') {
           query = query.eq(
             'difficulty',
             difficultyFilter
           );
         }
-
-        // ======================================================
-        // SORT
-        // ======================================================
 
         switch (sortBy) {
           case 'oldest':
@@ -482,10 +465,6 @@ function AdminCoursesContent() {
             break;
         }
 
-        // ======================================================
-        // PAGINATION
-        // ======================================================
-
         const from =
           (currentPage - 1) *
           ITEMS_PER_PAGE;
@@ -499,10 +478,6 @@ function AdminCoursesContent() {
           from,
           to
         );
-
-        // ======================================================
-        // GLOBAL STATS
-        // ======================================================
 
         const statsQuery =
           supabase
@@ -518,10 +493,6 @@ function AdminCoursesContent() {
               `
             );
 
-        // ======================================================
-        // MODULE COUNT
-        // ======================================================
-
         const modulesQuery =
           supabase
             .from('academy_modules')
@@ -533,10 +504,6 @@ function AdminCoursesContent() {
               }
             );
 
-        // ======================================================
-        // LESSON COUNT
-        // ======================================================
-
         const lessonsQuery =
           supabase
             .from('academy_lessons')
@@ -547,10 +514,6 @@ function AdminCoursesContent() {
                 head: true,
               }
             );
-
-        // ======================================================
-        // ENROLLMENT DATA
-        // ======================================================
 
         const enrollmentsQuery =
           supabase
@@ -566,10 +529,6 @@ function AdminCoursesContent() {
                 status
               `
             );
-
-        // ======================================================
-        // RUN IN PARALLEL
-        // ======================================================
 
         const [
           coursesResult,
@@ -588,10 +547,6 @@ function AdminCoursesContent() {
         if (cancelled) {
           return;
         }
-
-        // ======================================================
-        // COURSES
-        // ======================================================
 
         if (coursesResult.error) {
           console.error(
@@ -617,17 +572,9 @@ function AdminCoursesContent() {
           const transformedCourses =
             rawCourses.map(
               (course: any) => {
-                // ------------------------------
-                // MODULES
-                // ------------------------------
-
                 const modules =
                   course.academy_modules ||
                   [];
-
-                // ------------------------------
-                // LESSONS
-                // ------------------------------
 
                 const lessonsCount =
                   modules.reduce(
@@ -646,18 +593,10 @@ function AdminCoursesContent() {
                     0
                   );
 
-                // ------------------------------
-                // ENROLLMENTS
-                // ------------------------------
-
                 const enrolledCount =
                   course
                     .academy_course_enrollments
                     ?.length || 0;
-
-                // ------------------------------
-                // RATING
-                // ------------------------------
 
                 const rating =
                   Number(
@@ -680,13 +619,6 @@ function AdminCoursesContent() {
                 };
               }
             );
-
-          // ====================================================
-          // POPULAR / RATING SORT
-          //
-          // We sort client-side because these are calculated
-          // relationship values rather than real columns.
-          // ====================================================
 
           if (
             sortBy === 'popular'
@@ -722,10 +654,6 @@ function AdminCoursesContent() {
             coursesResult.count || 0
           );
         }
-
-        // ======================================================
-        // STATS
-        // ======================================================
 
         if (statsResult.error) {
           console.error(
@@ -791,10 +719,6 @@ function AdminCoursesContent() {
                 ratings.length
               : 0;
 
-          // ----------------------------------------------------
-          // Enrollment count
-          // ----------------------------------------------------
-
           const enrollments =
             enrollmentsResult.error
               ? []
@@ -803,12 +727,6 @@ function AdminCoursesContent() {
 
           const totalEnrollments =
             enrollments.length;
-
-          // ----------------------------------------------------
-          // Revenue
-          //
-          // Only count paid/confirmed enrollments.
-          // ----------------------------------------------------
 
           const totalRevenue =
             enrollments.reduce(
@@ -964,16 +882,35 @@ function AdminCoursesContent() {
   };
 
   // ==========================================================
+  // OPEN ARCHIVE DIALOG
+  // ==========================================================
+
+  const openArchiveDialog = (course: Course) => {
+    setCourseToArchive(course);
+    setArchiveDialogOpen(true);
+  };
+
+  // ==========================================================
+  // OPEN DELETE DIALOG
+  // ==========================================================
+
+  const openDeleteDialog = (course: Course) => {
+    setCourseToDelete(course);
+    setDeleteConfirmText('');
+    setDeleteDialogOpen(true);
+  };
+
+  // ==========================================================
   // ARCHIVE COURSE
   // ==========================================================
 
-  const handleDeleteCourse =
+  const handleArchiveCourse =
     async () => {
-      if (!courseToDelete) {
+      if (!courseToArchive) {
         return;
       }
 
-      setIsDeleting(true);
+      setIsArchiving(true);
 
       try {
         const {
@@ -987,7 +924,7 @@ function AdminCoursesContent() {
           })
           .eq(
             'id',
-            courseToDelete.id
+            courseToArchive.id
           );
 
         if (error) {
@@ -995,12 +932,12 @@ function AdminCoursesContent() {
         }
 
         addSuccess(
-          `Course "${courseToDelete.title}" archived successfully`
+          `Course "${courseToArchive.title}" archived successfully`
         );
 
-        setDeleteDialogOpen(false);
+        setArchiveDialogOpen(false);
 
-        setCourseToDelete(null);
+        setCourseToArchive(null);
 
         setSelectedCourses(
           (previous) => {
@@ -1008,7 +945,7 @@ function AdminCoursesContent() {
               new Set(previous);
 
             next.delete(
-              courseToDelete.id
+              courseToArchive.id
             );
 
             return next;
@@ -1025,6 +962,198 @@ function AdminCoursesContent() {
         addError(
           'Failed to archive course'
         );
+      } finally {
+        setIsArchiving(false);
+      }
+    };
+
+  // ==========================================================
+  // PERMANENTLY DELETE COURSE
+  // ==========================================================
+
+  const handleDeleteCoursePermanently =
+    async () => {
+      if (!courseToDelete) {
+        return;
+      }
+
+      // Require typing the exact title to confirm
+      if (
+        deleteConfirmText.trim() !==
+        courseToDelete.title.trim()
+      ) {
+        addError(
+          'Please type the exact course title to confirm'
+        );
+
+        return;
+      }
+
+      setIsDeleting(true);
+
+      try {
+        // ====================================================
+        // 1. Get all module IDs for this course
+        //    (needed to delete lessons manually if no cascade)
+        // ====================================================
+
+        const {
+          data: modules,
+          error: modulesFetchError,
+        } = await supabase
+          .from('academy_modules')
+          .select('id')
+          .eq(
+            'course_id',
+            courseToDelete.id
+          );
+
+        if (modulesFetchError) {
+          console.warn(
+            'Could not fetch modules (continuing):',
+            modulesFetchError
+          );
+        }
+
+        const moduleIds =
+          (modules || []).map(
+            (m) => m.id
+          );
+
+        // ====================================================
+        // 2. Delete lessons belonging to those modules
+        //    (safe even if FK cascades — deleting 0 rows)
+        // ====================================================
+
+        if (moduleIds.length > 0) {
+          const {
+            error: lessonsDeleteError,
+          } = await supabase
+            .from('academy_lessons')
+            .delete()
+            .in('module_id', moduleIds);
+
+          if (lessonsDeleteError) {
+            console.warn(
+              'Lessons delete warning:',
+              lessonsDeleteError
+            );
+          }
+        }
+
+        // ====================================================
+        // 3. Delete modules
+        // ====================================================
+
+        const {
+          error: modulesDeleteError,
+        } = await supabase
+          .from('academy_modules')
+          .delete()
+          .eq(
+            'course_id',
+            courseToDelete.id
+          );
+
+        if (modulesDeleteError) {
+          console.warn(
+            'Modules delete warning:',
+            modulesDeleteError
+          );
+        }
+
+        // ====================================================
+        // 4. Delete enrollments
+        // ====================================================
+
+        const {
+          error: enrollmentsDeleteError,
+        } = await supabase
+          .from(
+            'academy_course_enrollments'
+          )
+          .delete()
+          .eq(
+            'course_id',
+            courseToDelete.id
+          );
+
+        if (enrollmentsDeleteError) {
+          console.warn(
+            'Enrollments delete warning:',
+            enrollmentsDeleteError
+          );
+        }
+
+        // ====================================================
+        // 5. Finally delete the course itself
+        // ====================================================
+
+        const {
+          error: courseDeleteError,
+        } = await supabase
+          .from('academy_courses')
+          .delete()
+          .eq(
+            'id',
+            courseToDelete.id
+          );
+
+        if (courseDeleteError) {
+          throw courseDeleteError;
+        }
+
+        addSuccess(
+          `Course "${courseToDelete.title}" permanently deleted`
+        );
+
+        setDeleteDialogOpen(false);
+
+        setCourseToDelete(null);
+
+        setDeleteConfirmText('');
+
+        setSelectedCourses(
+          (previous) => {
+            const next =
+              new Set(previous);
+
+            next.delete(
+              courseToDelete.id
+            );
+
+            return next;
+          }
+        );
+
+        handleRefresh();
+      } catch (error: any) {
+        console.error(
+          'Error deleting course permanently:',
+          error
+        );
+
+        // Friendly error messages
+        if (
+          error?.code === '23503'
+        ) {
+          addError(
+            'Cannot delete: other records still reference this course. Archive it instead.'
+          );
+        } else if (
+          error?.message?.includes(
+            'foreign key'
+          )
+        ) {
+          addError(
+            'Cannot delete: related records exist. Archive it instead.'
+          );
+        } else {
+          addError(
+            error?.message ||
+              'Failed to delete course permanently'
+          );
+        }
       } finally {
         setIsDeleting(false);
       }
@@ -1287,7 +1416,7 @@ function AdminCoursesContent() {
     };
 
   // ==========================================================
-  // STATUS CONFIG
+  // CONFIG HELPERS
   // ==========================================================
 
   const getStatusConfig =
@@ -1299,10 +1428,6 @@ function AdminCoursesContent() {
         STATUS_CONFIG.draft
       );
     };
-
-  // ==========================================================
-  // DIFFICULTY CONFIG
-  // ==========================================================
 
   const getDifficultyConfig =
     (
@@ -1367,9 +1492,7 @@ function AdminCoursesContent() {
   return (
     <div className="min-h-screen bg-background">
 
-      {/* =====================================================
-          AMBIENT BACKGROUND
-      ===================================================== */}
+      {/* AMBIENT BACKGROUND */}
 
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
@@ -1379,9 +1502,7 @@ function AdminCoursesContent() {
         <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
       </div>
 
-      {/* =====================================================
-          HEADER
-      ===================================================== */}
+      {/* HEADER */}
 
       <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
         <div className="container mx-auto px-4 py-6 max-w-7xl">
@@ -1424,9 +1545,7 @@ function AdminCoursesContent() {
         </div>
       </div>
 
-      {/* =====================================================
-          STATS
-      ===================================================== */}
+      {/* STATS */}
 
       {stats && (
         <div className="container mx-auto px-4 py-6 max-w-7xl">
@@ -1494,15 +1613,11 @@ function AdminCoursesContent() {
         </div>
       )}
 
-      {/* =====================================================
-          FILTERS
-      ===================================================== */}
+      {/* FILTERS */}
 
       <div className="container mx-auto px-4 pb-8 max-w-7xl">
 
         <div className="flex flex-col md:flex-row gap-4 mb-6">
-
-          {/* SEARCH */}
 
           <div className="relative flex-1">
 
@@ -1532,8 +1647,6 @@ function AdminCoursesContent() {
             )}
 
           </div>
-
-          {/* FILTERS */}
 
           <div className="flex gap-2 flex-wrap">
 
@@ -1631,9 +1744,7 @@ function AdminCoursesContent() {
 
         </div>
 
-        {/* ===================================================
-            BULK ACTIONS
-        =================================================== */}
+        {/* BULK ACTIONS */}
 
         {selectedCourses.size > 0 && (
           <div className="flex items-center gap-3 p-2 bg-primary/5 rounded-xl border border-primary/20 mb-4">
@@ -1754,9 +1865,7 @@ function AdminCoursesContent() {
           </div>
         )}
 
-        {/* ===================================================
-            RESULTS
-        =================================================== */}
+        {/* RESULTS */}
 
         <div className="flex items-center justify-between mb-4">
 
@@ -1797,9 +1906,7 @@ function AdminCoursesContent() {
 
         </div>
 
-        {/* ===================================================
-            TABLE
-        =================================================== */}
+        {/* TABLE */}
 
         <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
 
@@ -1899,8 +2006,6 @@ function AdminCoursesContent() {
                           )}
                         >
 
-                          {/* SELECT */}
-
                           <td className="px-4 py-3">
 
                             <input
@@ -1917,8 +2022,6 @@ function AdminCoursesContent() {
                             />
 
                           </td>
-
-                          {/* COURSE */}
 
                           <td className="px-4 py-3 min-w-[280px]">
 
@@ -1961,8 +2064,6 @@ function AdminCoursesContent() {
 
                           </td>
 
-                          {/* LEVEL */}
-
                           <td className="px-4 py-3">
 
                             <Badge
@@ -1980,8 +2081,6 @@ function AdminCoursesContent() {
                             </Badge>
 
                           </td>
-
-                          {/* PRICE */}
 
                           <td className="px-4 py-3">
 
@@ -2003,8 +2102,6 @@ function AdminCoursesContent() {
                             )}
 
                           </td>
-
-                          {/* CONTENT */}
 
                           <td className="px-4 py-3">
 
@@ -2042,8 +2139,6 @@ function AdminCoursesContent() {
 
                           </td>
 
-                          {/* ENROLLMENTS */}
-
                           <td className="px-4 py-3">
 
                             <div className="flex items-center gap-1">
@@ -2059,8 +2154,6 @@ function AdminCoursesContent() {
                             </div>
 
                           </td>
-
-                          {/* RATING */}
 
                           <td className="px-4 py-3">
 
@@ -2080,8 +2173,6 @@ function AdminCoursesContent() {
 
                           </td>
 
-                          {/* STATUS */}
-
                           <td className="px-4 py-3">
 
                             <Badge
@@ -2098,8 +2189,6 @@ function AdminCoursesContent() {
 
                           </td>
 
-                          {/* CREATED */}
-
                           <td className="px-4 py-3">
 
                             <span className="text-xs text-muted-foreground">
@@ -2110,13 +2199,9 @@ function AdminCoursesContent() {
 
                           </td>
 
-                          {/* ACTIONS */}
-
                           <td className="px-4 py-3 text-right">
 
                             <div className="flex items-center justify-end gap-0.5">
-
-                              {/* VIEW */}
 
                               <TooltipProvider>
                                 <Tooltip>
@@ -2144,8 +2229,6 @@ function AdminCoursesContent() {
 
                                 </Tooltip>
                               </TooltipProvider>
-
-                              {/* COPY */}
 
                               <TooltipProvider>
                                 <Tooltip>
@@ -2179,8 +2262,6 @@ function AdminCoursesContent() {
                                 </Tooltip>
                               </TooltipProvider>
 
-                              {/* EDIT */}
-
                               <TooltipProvider>
                                 <Tooltip>
 
@@ -2207,8 +2288,6 @@ function AdminCoursesContent() {
                                 </Tooltip>
                               </TooltipProvider>
 
-                              {/* MORE */}
-
                               <DropdownMenu>
 
                                 <DropdownMenuTrigger
@@ -2223,75 +2302,86 @@ function AdminCoursesContent() {
                                   </Button>
                                 </DropdownMenuTrigger>
 
-                               <DropdownMenuContent align="end">
+                                <DropdownMenuContent align="end">
 
-  <DropdownMenuItem>
-    <Link
-      href={`/admin/academy/courses/${course.id}/lessons`}
-      className="flex items-center w-full"
-    >
-      <ListIcon className="h-4 w-4 mr-2" />
-      Manage Lessons
-    </Link>
-  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    <Link
+                                      href={`/admin/academy/courses/${course.id}/lessons`}
+                                      className="flex items-center w-full"
+                                    >
+                                      <ListIcon className="h-4 w-4 mr-2" />
+                                      Manage Lessons
+                                    </Link>
+                                  </DropdownMenuItem>
 
-  <DropdownMenuItem>
-    <Link
-      href={`/admin/academy/courses/${course.id}/exam`}
-      className="flex items-center w-full"
-    >
-      <Target className="h-4 w-4 mr-2" />
-      Manage Exams
-    </Link>
-  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    <Link
+                                      href={`/admin/academy/courses/${course.id}/exam`}
+                                      className="flex items-center w-full"
+                                    >
+                                      <Target className="h-4 w-4 mr-2" />
+                                      Manage Exams
+                                    </Link>
+                                  </DropdownMenuItem>
 
-  <DropdownMenuSeparator />
+                                  <DropdownMenuSeparator />
 
-  <DropdownMenuItem
-    onClick={() =>
-      toggleFeatureCourse(
-        course.id,
-        course.is_featured
-      )
-    }
-  >
-    {course.is_featured ? (
-      <>
-        <X className="h-4 w-4 mr-2" />
-        Unfeature
-      </>
-    ) : (
-      <>
-        <Crown className="h-4 w-4 mr-2 text-amber-500" />
-        Feature
-      </>
-    )}
-  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      toggleFeatureCourse(
+                                        course.id,
+                                        course.is_featured
+                                      )
+                                    }
+                                  >
+                                    {course.is_featured ? (
+                                      <>
+                                        <X className="h-4 w-4 mr-2" />
+                                        Unfeature
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Crown className="h-4 w-4 mr-2 text-amber-500" />
+                                        Feature
+                                      </>
+                                    )}
+                                  </DropdownMenuItem>
 
-  <DropdownMenuItem>
-    <Link
-      href={`/admin/academy/courses/${course.id}/duplicate`}
-      className="flex items-center w-full"
-    >
-      <Copy className="h-4 w-4 mr-2" />
-      Duplicate
-    </Link>
-  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    <Link
+                                      href={`/admin/academy/courses/${course.id}/duplicate`}
+                                      className="flex items-center w-full"
+                                    >
+                                      <Copy className="h-4 w-4 mr-2" />
+                                      Duplicate
+                                    </Link>
+                                  </DropdownMenuItem>
 
-  <DropdownMenuSeparator />
+                                  <DropdownMenuSeparator />
 
-  <DropdownMenuItem
-    onClick={() => {
-      setCourseToDelete(course);
-      setDeleteDialogOpen(true);
-    }}
-    className="text-rose-500 focus:text-rose-500"
-  >
-    <Trash2 className="h-4 w-4 mr-2" />
-    Archive
-  </DropdownMenuItem>
+                                  {/* ARCHIVE (soft delete, reversible) */}
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      openArchiveDialog(course)
+                                    }
+                                  >
+                                    <Archive className="h-4 w-4 mr-2" />
+                                    Archive
+                                  </DropdownMenuItem>
 
-</DropdownMenuContent>
+                                  {/* DELETE PERMANENTLY (hard delete) */}
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      openDeleteDialog(course)
+                                    }
+                                    className="text-rose-500 focus:text-rose-500"
+                                  >
+                                    <Trash2 className="h-4 w-4 mr-2" />
+                                    Delete Permanently
+                                  </DropdownMenuItem>
+
+                                </DropdownMenuContent>
+
                               </DropdownMenu>
 
                             </div>
@@ -2359,9 +2449,7 @@ function AdminCoursesContent() {
 
           </div>
 
-          {/* =================================================
-              PAGINATION
-          ================================================= */}
+          {/* PAGINATION */}
 
           {totalCount >
             ITEMS_PER_PAGE && (
@@ -2453,10 +2541,10 @@ function AdminCoursesContent() {
 
       <Dialog
         open={
-          deleteDialogOpen
+          archiveDialogOpen
         }
         onOpenChange={
-          setDeleteDialogOpen
+          setArchiveDialogOpen
         }
       >
 
@@ -2466,8 +2554,8 @@ function AdminCoursesContent() {
 
             <DialogTitle className="flex items-center gap-3 text-xl font-bold">
 
-              <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20">
-                <AlertTriangle className="h-5 w-5 text-rose-500" />
+              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <Archive className="h-5 w-5 text-amber-500" />
               </div>
 
               Archive Course
@@ -2479,7 +2567,7 @@ function AdminCoursesContent() {
               <strong>
                 &quot;
                 {
-                  courseToDelete?.title
+                  courseToArchive?.title
                 }
                 &quot;
               </strong>
@@ -2522,8 +2610,8 @@ function AdminCoursesContent() {
 
             </div>
 
-            {courseToDelete &&
-              courseToDelete.enrolled_count >
+            {courseToArchive &&
+              courseToArchive.enrolled_count >
                 0 && (
                 <div className="bg-amber-500/10 p-4 rounded-xl border border-amber-500/20 text-sm text-amber-500 flex items-start gap-2.5">
 
@@ -2533,7 +2621,7 @@ function AdminCoursesContent() {
                     This course has{' '}
                     <strong>
                       {
-                        courseToDelete.enrolled_count
+                        courseToArchive.enrolled_count
                       }
                     </strong>{' '}
                     enrollment(s).
@@ -2552,10 +2640,201 @@ function AdminCoursesContent() {
             <Button
               variant="outline"
               onClick={() =>
-                setDeleteDialogOpen(
+                setArchiveDialogOpen(
                   false
                 )
               }
+              className="rounded-xl"
+              disabled={isArchiving}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              onClick={
+                handleArchiveCourse
+              }
+              disabled={
+                isArchiving
+              }
+              className="rounded-xl gap-2 bg-amber-500 hover:bg-amber-600 text-white"
+            >
+
+              {isArchiving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Archiving...
+                </>
+              ) : (
+                <>
+                  <Archive className="h-4 w-4" />
+                  Archive Course
+                </>
+              )}
+
+            </Button>
+
+          </DialogFooter>
+
+        </DialogContent>
+
+      </Dialog>
+
+      {/* =====================================================
+          PERMANENT DELETE DIALOG
+      ===================================================== */}
+
+      <Dialog
+        open={
+          deleteDialogOpen
+        }
+        onOpenChange={(open) => {
+          setDeleteDialogOpen(open);
+
+          if (!open) {
+            setDeleteConfirmText('');
+          }
+        }}
+      >
+
+        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-rose-500/30 shadow-2xl shadow-rose-500/10">
+
+          <DialogHeader>
+
+            <DialogTitle className="flex items-center gap-3 text-xl font-bold text-rose-500">
+
+              <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30">
+                <AlertTriangle className="h-5 w-5 text-rose-500" />
+              </div>
+
+              Delete Permanently
+
+            </DialogTitle>
+
+            <DialogDescription className="text-rose-500/80">
+              This action <strong>CANNOT be undone</strong>.
+            </DialogDescription>
+
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+
+            <div className="p-4 bg-rose-500/10 rounded-xl border border-rose-500/30 text-sm text-rose-500">
+
+              <p className="font-semibold">
+                This will permanently delete:
+              </p>
+
+              <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
+
+                <li>
+                  The course itself
+                </li>
+
+                <li>
+                  All modules
+                  ({
+                    courseToDelete?.modules_count ||
+                    0
+                  })
+                </li>
+
+                <li>
+                  All lessons
+                  ({
+                    courseToDelete?.lessons_count ||
+                    0
+                  })
+                </li>
+
+                <li>
+                  All enrollments
+                  ({
+                    courseToDelete?.enrolled_count ||
+                    0
+                  })
+                </li>
+
+                <li>
+                  All related data
+                  (exams,
+                  certificates,
+                  progress)
+                </li>
+
+              </ul>
+
+            </div>
+
+            {courseToDelete &&
+              courseToDelete.enrolled_count >
+                0 && (
+                <div className="bg-rose-500/10 p-4 rounded-xl border border-rose-500/30 text-sm text-rose-500 flex items-start gap-2.5">
+
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+
+                  <span>
+                    <strong>
+                      Warning:
+                    </strong>{' '}
+                    This course has{' '}
+                    <strong>
+                      {
+                        courseToDelete.enrolled_count
+                      }
+                    </strong>{' '}
+                    active enrollment
+                    {courseToDelete.enrolled_count >
+                    1
+                      ? 's'
+                      : ''}
+                    . Deleting will
+                    remove all related
+                    enrollment
+                    records.
+                  </span>
+
+                </div>
+              )}
+
+            <div className="space-y-2">
+
+              <label className="text-xs font-medium text-muted-foreground">
+                Type{' '}
+                <strong className="text-foreground">
+                  {
+                    courseToDelete?.title
+                  }
+                </strong>{' '}
+                to confirm:
+              </label>
+
+              <Input
+                value={deleteConfirmText}
+                onChange={(e) =>
+                  setDeleteConfirmText(
+                    e.target.value
+                  )
+                }
+                placeholder="Type the course title..."
+                className="h-10 rounded-xl border-rose-500/30 focus-visible:ring-rose-500/50"
+                disabled={isDeleting}
+              />
+
+            </div>
+
+          </div>
+
+          <DialogFooter className="gap-2">
+
+            <Button
+              variant="outline"
+              onClick={() => {
+                setDeleteDialogOpen(
+                  false
+                );
+                setDeleteConfirmText('');
+              }}
               className="rounded-xl"
               disabled={isDeleting}
             >
@@ -2565,10 +2844,12 @@ function AdminCoursesContent() {
             <Button
               variant="destructive"
               onClick={
-                handleDeleteCourse
+                handleDeleteCoursePermanently
               }
               disabled={
-                isDeleting
+                isDeleting ||
+                deleteConfirmText.trim() !==
+                  courseToDelete?.title.trim()
               }
               className="rounded-xl gap-2"
             >
@@ -2576,12 +2857,12 @@ function AdminCoursesContent() {
               {isDeleting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Archiving...
+                  Deleting...
                 </>
               ) : (
                 <>
-                  <Archive className="h-4 w-4" />
-                  Archive Course
+                  <Trash2 className="h-4 w-4" />
+                  Delete Forever
                 </>
               )}
 
