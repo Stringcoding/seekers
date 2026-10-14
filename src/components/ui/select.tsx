@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { cn } from '@/lib/utils/cn';
 import { ChevronDown, Check, X, Search } from 'lucide-react';
 
@@ -22,7 +22,6 @@ interface SelectContextType {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   filteredOptions: any[];
-  setFilteredOptions: (options: any[]) => void;
   disabled: boolean;
 }
 
@@ -82,7 +81,6 @@ export const Select = ({
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filteredOptions, setFilteredOptions] = useState<any[]>(options);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -106,23 +104,19 @@ export const Select = ({
     setSelectedLabel(option?.label || null);
   }, [selectedValue, options]);
 
-  // Handle option search filtering
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setFilteredOptions(options);
-      return;
-    }
+  // ✅ FIX: Derive filtered options with useMemo (no more stale state / extra renders)
+  const filteredOptions = useMemo(() => {
+    if (!searchQuery.trim()) return options;
     const query = searchQuery.toLowerCase();
-    const filtered = options.filter(
+    return options.filter(
       (opt) =>
         opt.label.toLowerCase().includes(query) ||
         opt.value.toLowerCase().includes(query) ||
         opt.description?.toLowerCase().includes(query)
     );
-    setFilteredOptions(filtered);
   }, [searchQuery, options]);
 
-  // Click outside listener - FIXED
+  // Click outside listener
   useEffect(() => {
     if (!isOpen) return;
 
@@ -137,7 +131,6 @@ export const Select = ({
       }
     };
 
-    // Use mousedown for better responsiveness
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
@@ -172,7 +165,6 @@ export const Select = ({
     searchQuery,
     setSearchQuery,
     filteredOptions,
-    setFilteredOptions,
     disabled,
   };
 
@@ -270,7 +262,7 @@ export const SelectValue = ({ placeholder: propPlaceholder, children }: SelectVa
 };
 
 // =============================================
-// 6. CONTENT - SIMPLIFIED & FIXED
+// 6. CONTENT
 // =============================================
 
 export interface SelectContentProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -339,14 +331,13 @@ export const SelectContent = ({
   // Calculate position on open and on window changes
   useEffect(() => {
     if (isOpen) {
-      // Small delay to ensure content is rendered
       const timer = setTimeout(() => {
         calculatePosition();
       }, 10);
-      
+
       window.addEventListener('resize', calculatePosition);
       window.addEventListener('scroll', calculatePosition, true);
-      
+
       return () => {
         clearTimeout(timer);
         window.removeEventListener('resize', calculatePosition);
@@ -375,7 +366,7 @@ export const SelectContent = ({
         left: position?.left ?? 0,
         minWidth: position?.width ?? 220,
       }}
-      onMouseDown={(e) => e.preventDefault()}
+      // ❌ REMOVED: onMouseDown={(e) => e.preventDefault()} — was blocking child clicks
       {...props}
     >
       {/* Search Header */}
@@ -442,7 +433,7 @@ export const SelectItem = ({
 
   const isSelected = selectedValue === value;
 
-  const handleClick = () => {
+  const handleSelect = useCallback(() => {
     if (disabled) return;
     setSelectedValue(value);
     if (closeOnSelect) {
@@ -451,12 +442,12 @@ export const SelectItem = ({
         setSearchQuery('');
       }
     }
-  };
+  }, [disabled, value, setSelectedValue, closeOnSelect, setIsOpen, searchable, setSearchQuery]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      handleClick();
+      handleSelect();
     }
   };
 
@@ -471,7 +462,15 @@ export const SelectItem = ({
         disabled && 'opacity-40 cursor-not-allowed pointer-events-none',
         className
       )}
-      onClick={handleClick}
+      // ✅ FIX: Use onPointerDown instead of onClick
+      // Fires before the outside-click listener and before focus is lost,
+      // so the selection always commits.
+      onPointerDown={(e) => {
+        // Prevent the trigger from being blurred before we handle selection
+        e.preventDefault();
+        e.stopPropagation();
+        handleSelect();
+      }}
       onKeyDown={handleKeyDown}
       tabIndex={disabled ? -1 : 0}
       role="option"
