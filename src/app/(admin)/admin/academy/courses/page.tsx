@@ -997,96 +997,124 @@ function AdminCoursesContent() {
   // Database transaction handles all dependent records.
   // ============================================================
 
-  const handleDeleteCoursePermanently = async () => {
-    if (!courseToDelete || isDeleting) {
-      return;
-    }
+  // ============================================================
+// PERMANENT / CONTENT DELETION
+// ============================================================
 
-    const course = courseToDelete;
-    const selectedMode = deleteMode;
+const handleDeleteCoursePermanently = async () => {
+  // Prevent duplicate requests.
+  if (isDeleting) {
+    return;
+  }
 
-    setIsDeleting(true);
-
-    try {
-      const { data, error } = await supabase.rpc(
-        'admin_delete_academy_course',
-        {
-          p_course_id: course.id,
-          p_mode: selectedMode,
-        }
-      );
-
-      if (error) {
-        console.error(
-          'Course deletion RPC failed:',
-          {
-            code: error.code,
-            message: error.message,
-            details: error.details,
-            hint: error.hint,
-          }
-        );
-
-        throw new Error(
-          error.message ||
-            'The database rejected the course deletion.'
-        );
+  // Validate the selected course explicitly.
+  if (!courseToDelete?.id) {
+    console.error(
+      'Course deletion aborted: no course is selected.',
+      {
+        courseToDelete,
+        deleteDialogOpen,
+        deleteMode,
+        isDeleting,
       }
+    );
 
-      if (!data || data.success !== true) {
-        throw new Error(
-          'The database did not confirm that the operation succeeded.'
-        );
+    addError(
+      'No course is selected. Close this dialog and select a course again.'
+    );
+
+    return;
+  }
+
+  const course = courseToDelete;
+  const selectedMode = deleteMode;
+
+  console.info('Starting academy course deletion:', {
+    courseId: course.id,
+    courseTitle: course.title,
+    mode: selectedMode,
+  });
+
+  setIsDeleting(true);
+
+  try {
+    const { data, error } = await supabase.rpc(
+      'admin_delete_academy_course',
+      {
+        p_course_id: course.id,
+        p_mode: selectedMode,
       }
+    );
 
-      const successMessages: Record<
-        CourseDeletionMode,
-        string
-      > = {
-        content_only:
-          `Course content removed and "${course.title}" archived. Enrollment history, payment records, exams, and historical results were retained where supported.`,
-        content_and_activity:
-          `Course content and practice activity removed. "${course.title}" was archived; enrollment/payment records and historical exam results were retained where supported.`,
-        everything:
-          `"${course.title}" and its associated records were permanently deleted.`,
-      };
-
-      addSuccess(
-        successMessages[selectedMode]
-      );
-
-      setDeleteDialogOpen(false);
-      setCourseToDelete(null);
-      setDeleteMode('content_only');
-
-      setSelectedCourses((previous) => {
-        const next = new Set(previous);
-        next.delete(course.id);
-        return next;
+    if (error) {
+      console.error('Academy deletion RPC error:', {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
       });
 
-      /*
-       * Refresh the list and statistics after the database confirms
-       * the transaction succeeded.
-       */
-      handleRefresh();
-    } catch (error: unknown) {
+      throw new Error(
+        error.message ||
+          'The database rejected the deletion request.'
+      );
+    }
+
+    if (!data || data.success !== true) {
       console.error(
-        'Error deleting academy course:',
-        error
+        'Unexpected academy deletion response:',
+        data
       );
 
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'An unexpected error occurred while processing the deletion.';
-
-      addError(message);
-    } finally {
-      setIsDeleting(false);
+      throw new Error(
+        data?.error ||
+          data?.message ||
+          'The database did not confirm the deletion.'
+      );
     }
-  };
 
+    const successMessages: Record<
+      CourseDeletionMode,
+      string
+    > = {
+      content_only:
+        `"${course.title}" content was removed and the course was archived.`,
+
+      content_and_activity:
+        `"${course.title}" content and practice activity were removed, and the course was archived.`,
+
+      everything:
+        `"${course.title}" and its associated records were permanently deleted.`,
+    };
+
+    addSuccess(successMessages[selectedMode]);
+
+    setDeleteDialogOpen(false);
+    setCourseToDelete(null);
+    setDeleteMode('content_only');
+
+    setSelectedCourses((previous) => {
+      const next = new Set(previous);
+      next.delete(course.id);
+      return next;
+    });
+
+    handleRefresh();
+  } catch (error: unknown) {
+    console.error(
+      'Failed to delete academy course:',
+      error
+    );
+
+    addError(
+      error instanceof Error
+        ? error.message
+        : 'An unexpected error occurred while deleting the course.'
+    );
+  } finally {
+    setIsDeleting(false);
+  }
+};
   // ==========================================================
   // BULK ACTION
   // ==========================================================
