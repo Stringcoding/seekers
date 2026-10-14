@@ -1,31 +1,53 @@
-import { type ClassValue, clsx } from 'clsx';
+import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 /**
- * Merge class names with Tailwind CSS support
- * Combines clsx and tailwind-merge for optimal class management
- * 
- * @param inputs - Class values to merge (strings, objects, arrays)
- * @returns Merged class string with Tailwind conflicts resolved
- * 
+ * Combines conditional class names and resolves conflicting Tailwind CSS
+ * utilities.
+ *
+ * Features:
+ * - Supports strings, numbers, arrays, objects, and conditional classes.
+ * - Resolves conflicting Tailwind CSS utilities.
+ * - Preserves valid, non-conflicting classes.
+ * - Supports responsive, state, and other Tailwind variants.
+ * - Provides strict TypeScript typing.
+ *
+ * @param inputs - Class values to combine.
+ * @returns A normalized class string with Tailwind conflicts resolved.
+ *
  * @example
- * cn('px-2 py-1', 'bg-blue-500', { 'text-white': true })
- * // Returns: 'px-2 py-1 bg-blue-500 text-white'
- * 
+ * cn('px-2 py-1', 'bg-blue-500', 'text-white');
+ *
  * @example
- * cn('p-4', 'p-2') // Tailwind conflict resolution
- * // Returns: 'p-2' (last one wins)
+ * cn('p-4', 'p-2');
+ * // 'p-2'
+ *
+ * @example
+ * cn('text-sm', isActive && 'font-bold', {
+ *   'opacity-50': isDisabled,
+ * });
+ *
+ * @example
+ * cn('bg-red-500', isActive && 'bg-green-500');
+ * // 'bg-green-500' when isActive is true
+ *
+ * @example
+ * cn('hover:bg-red-500', 'hover:bg-blue-500');
+ * // 'hover:bg-blue-500'
  */
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
 /**
- * Alternative export name for consistency
+ * Alias for cn() for codebases that prefer the classNames naming convention.
+ *
+ * @param inputs - Class values to combine.
+ * @returns A normalized class string with Tailwind conflicts resolved.
  */
 export { cn as classNames };
 
 /**
- * Default export for convenience
+ * Default export for convenient imports.
  */
 export default cn;
