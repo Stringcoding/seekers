@@ -2818,46 +2818,30 @@ const handleDeleteCoursePermanently = async () => {
 
           <DialogFooter className="gap-2 sm:gap-2">
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setDeleteDialogOpen(false);
-                setCourseToDelete(null);
-                setDeleteMode('content_only');
-              }}
-              disabled={isDeleting}
-              className="rounded-xl"
-            >
-              Cancel
-            </Button>
-
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDeleteCoursePermanently}
-              disabled={isDeleting || !courseToDelete}
-              className="rounded-xl gap-2"
-            >
-
-              {isDeleting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Processing...
-                </>
-              ) : deleteMode === 'everything' ? (
-                <>
-                  <Trash2 className="h-4 w-4" />
-                  Delete Everything
-                </>
-              ) : (
-                <>
-                  <Archive className="h-4 w-4" />
-                  Remove Selected Content
-                </>
-              )}
-
-            </Button>
+<Button
+  type="button"
+  variant="destructive"
+  onClick={handleDeleteCoursePermanently}
+  disabled={isDeleting}
+  className="rounded-xl gap-2"
+>
+  {isDeleting ? (
+    <>
+      <Loader2 className="h-4 w-4 animate-spin" />
+      Processing...
+    </>
+  ) : deleteMode === 'everything' ? (
+    <>
+      <Trash2 className="h-4 w-4" />
+      Delete Everything
+    </>
+  ) : (
+    <>
+      <Archive className="h-4 w-4" />
+      Remove Selected Content
+    </>
+  )}
+</Button>
 
           </DialogFooter>
 
