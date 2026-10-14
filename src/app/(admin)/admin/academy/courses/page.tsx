@@ -1397,7 +1397,11 @@ function CoursesContent() {
                   </p>
 
                   <p className="mt-2 truncate text-xl font-bold tracking-tight sm:text-2xl">
-                    {isLoading ? '—' : formatNumber(stat.value)}
+                   {isLoading
+  ? '—'
+  : typeof stat.value === 'number'
+    ? formatNumber(stat.value)
+    : stat.value}
                   </p>
                 </div>
 
