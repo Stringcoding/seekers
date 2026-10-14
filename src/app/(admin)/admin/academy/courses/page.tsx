@@ -2595,263 +2595,268 @@ const handleDeleteCoursePermanently = async () => {
           COURSE DELETION DIALOG
       ===================================================== */}
 
-      <Dialog
-        open={deleteDialogOpen}
-        onOpenChange={(open) => {
-          if (isDeleting) {
-            return;
-          }
+{/* =====================================================
+    COURSE DELETION DIALOG — Native HTML <dialog>
+===================================================== */}
 
-          setDeleteDialogOpen(open);
+<dialog
+  ref={deleteDialogRef}
+  className="
+    w-[calc(100%-2rem)] max-w-lg
+    rounded-3xl
+    border border-rose-500/30
+    bg-card/95 backdrop-blur-2xl
+    p-0
+    text-foreground
+    shadow-2xl shadow-rose-500/10
+    outline-none
+    backdrop:bg-black/60 backdrop:backdrop-blur-sm
+    open:animate-in open:fade-in-0 open:zoom-in-95
+  "
+  onClose={() => {
+    if (isDeleting) return;
+    setCourseToDelete(null);
+    setDeleteMode('content_only');
+  }}
+>
+  <div className="p-6 max-h-[85vh] overflow-y-auto">
 
-          if (!open) {
-            setCourseToDelete(null);
-            setDeleteMode('content_only');
-          }
+    {/* HEADER */}
+    <div className="flex items-start gap-3 mb-4">
+      <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 shrink-0">
+        <Trash2 className="h-5 w-5 text-rose-500" />
+      </div>
+
+      <div className="flex-1">
+        <h3 className="text-xl font-bold">
+          Manage Course Deletion
+        </h3>
+        <p className="text-sm text-muted-foreground mt-1">
+          Choose what should happen to this course and its
+          associated student records.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => {
+          if (isDeleting) return;
+          deleteDialogRef.current?.close();
         }}
+        disabled={isDeleting}
+        className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors disabled:opacity-50"
+        aria-label="Close dialog"
       >
-        <DialogContent className="sm:max-w-lg rounded-3xl bg-card/95 backdrop-blur-2xl border-rose-500/30 shadow-2xl shadow-rose-500/10">
+        <X className="h-4 w-4" />
+      </button>
+    </div>
 
-          <DialogHeader>
+    <div className="space-y-5">
 
-            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
+      {/* COURSE PREVIEW */}
+      {courseToDelete && (
+        <div className="p-3 bg-muted/20 rounded-xl border border-border/40">
+          <p className="text-[11px] text-muted-foreground mb-1">
+            Selected course
+          </p>
 
-              <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30">
-                <Trash2 className="h-5 w-5 text-rose-500" />
-              </div>
+          <p className="text-sm font-semibold text-foreground break-words">
+            {courseToDelete.title}
+          </p>
 
-              Manage Course Deletion
-
-            </DialogTitle>
-
-            <DialogDescription>
-              Choose what should happen to this course and its
-              associated student records.
-            </DialogDescription>
-
-          </DialogHeader>
-
-          <div className="space-y-5 py-3">
-
-            {courseToDelete && (
-              <div className="p-3 bg-muted/20 rounded-xl border border-border/40">
-
-                <p className="text-[11px] text-muted-foreground mb-1">
-                  Selected course
-                </p>
-
-                <p className="text-sm font-semibold text-foreground break-words">
-                  {courseToDelete.title}
-                </p>
-
-                <div className="grid grid-cols-3 gap-2 mt-3">
-
-                  <div className="rounded-lg bg-background/70 p-2">
-                    <p className="text-lg font-bold">
-                      {courseToDelete.modules_count}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      Modules
-                    </p>
-                  </div>
-
-                  <div className="rounded-lg bg-background/70 p-2">
-                    <p className="text-lg font-bold">
-                      {courseToDelete.lessons_count}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      Lessons
-                    </p>
-                  </div>
-
-                  <div className="rounded-lg bg-background/70 p-2">
-                    <p className="text-lg font-bold">
-                      {courseToDelete.enrolled_count}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      Enrollments
-                    </p>
-                  </div>
-
-                </div>
-
-              </div>
-            )}
-
-            <div className="space-y-2">
-
-              <label
-                htmlFor="course-deletion-mode"
-                className="text-sm font-semibold"
-              >
-                Deletion type
-              </label>
-
-              {/* DELETION MODE — Native select */}
-              <select
-                id="course-deletion-mode"
-                value={deleteMode}
-                onChange={(event) =>
-                  setDeleteMode(event.target.value as CourseDeletionMode)
-                }
-                disabled={isDeleting}
-                className={cn(
-                  nativeSelectClassName,
-                  'h-11 w-full'
-                )}
-                style={nativeSelectStyle}
-              >
-                <option value="content_only">
-                  Remove Content &amp; Preserve Records
-                </option>
-
-                <option value="content_and_activity">
-                  Remove Content &amp; Practice Activity
-                </option>
-
-                <option value="everything">
-                  Permanently Delete Everything
-                </option>
-              </select>
-
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            <div className="rounded-lg bg-background/70 p-2">
+              <p className="text-lg font-bold">
+                {courseToDelete.modules_count}
+              </p>
+              <p className="text-[10px] text-muted-foreground">
+                Modules
+              </p>
             </div>
 
-            {deleteMode === 'content_only' && (
-              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
+            <div className="rounded-lg bg-background/70 p-2">
+              <p className="text-lg font-bold">
+                {courseToDelete.lessons_count}
+              </p>
+              <p className="text-[10px] text-muted-foreground">
+                Lessons
+              </p>
+            </div>
 
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+            <div className="rounded-lg bg-background/70 p-2">
+              <p className="text-lg font-bold">
+                {courseToDelete.enrolled_count}
+              </p>
+              <p className="text-[10px] text-muted-foreground">
+                Enrollments
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
-                  <div>
-                    <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                      Recommended — Preserve student history
-                    </p>
+      {/* DELETION MODE */}
+      <div className="space-y-2">
+        <label
+          htmlFor="course-deletion-mode"
+          className="text-sm font-semibold"
+        >
+          Deletion type
+        </label>
 
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Removes modules, lessons, and their associated
-                      progress records. The course record is retained
-                      and archived so enrollment and payment history
-                      can remain associated with it.
-                    </p>
-                  </div>
-                </div>
+        <select
+          id="course-deletion-mode"
+          value={deleteMode}
+          onChange={(event) =>
+            setDeleteMode(event.target.value as CourseDeletionMode)
+          }
+          disabled={isDeleting}
+          className={cn(nativeSelectClassName, 'h-11 w-full')}
+          style={nativeSelectStyle}
+        >
+          <option value="content_only">
+            Remove Content &amp; Preserve Records
+          </option>
 
-                <ul className="list-disc list-inside pl-6 text-xs text-muted-foreground space-y-1">
-                  <li>Preserves enrollment/payment records.</li>
-                  <li>Preserves exams and historical exam results.</li>
-                  <li>Preserves certificates and credentials.</li>
-                  <li>Retains existing practice activity but detaches it from the course.</li>
-                </ul>
+          <option value="content_and_activity">
+            Remove Content &amp; Practice Activity
+          </option>
 
-              </div>
-            )}
+          <option value="everything">
+            Permanently Delete Everything
+          </option>
+        </select>
+      </div>
 
-            {deleteMode === 'content_and_activity' && (
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-2">
-
-                <div className="flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-
-                  <div>
-                    <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">
-                      Remove learning and practice activity
-                    </p>
-
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Removes modules, lessons, and practice sessions.
-                      The course remains archived so enrollment/payment
-                      records and historical exam results can be retained.
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-xs text-muted-foreground">
-                  Practice answers and questions associated with deleted
-                  practice sessions may also be removed by their
-                  configured foreign keys.
-                </p>
-
-              </div>
-            )}
-
-            {deleteMode === 'everything' && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 space-y-3">
-
-                <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-5 w-5 text-rose-500 shrink-0 mt-0.5" />
-
-                  <div>
-                    <p className="text-sm font-bold text-rose-500">
-                      Irreversible deletion
-                    </p>
-
-                    <p className="text-xs text-rose-500/90 mt-1">
-                      This option attempts to permanently remove the
-                      course and associated records, including historical
-                      exam attempts, results, credentials, certificates,
-                      and enrollment/payment history.
-                    </p>
-                  </div>
-                </div>
-
-                {courseToDelete &&
-                  courseToDelete.enrolled_count > 0 && (
-                    <p className="text-xs font-medium text-rose-500">
-                      Warning: this course has{' '}
-                      {courseToDelete.enrolled_count}{' '}
-                      enrollment record(s). Their payment history may
-                      be deleted by this operation.
-                    </p>
-                  )}
-
-                <p className="text-xs text-muted-foreground">
-                  Use this only when you have confirmed that the
-                  historical records are no longer required. Retention
-                  obligations and external payment-provider records
-                  must be considered separately.
-                </p>
-
-              </div>
-            )}
-
+      {/* MODE INFO PANELS */}
+      {deleteMode === 'content_only' && (
+        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
+          <div className="flex items-start gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                Recommended — Preserve student history
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Removes modules, lessons, and their associated
+                progress records. The course record is retained
+                and archived so enrollment and payment history
+                can remain associated with it.
+              </p>
+            </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-2">
+          <ul className="list-disc list-inside pl-6 text-xs text-muted-foreground space-y-1">
+            <li>Preserves enrollment/payment records.</li>
+            <li>Preserves exams and historical exam results.</li>
+            <li>Preserves certificates and credentials.</li>
+            <li>Retains existing practice activity but detaches it from the course.</li>
+          </ul>
+        </div>
+      )}
 
-<Button
-  type="button"
-  variant="destructive"
-  onClick={handleDeleteCoursePermanently}
-  disabled={isDeleting}
-  className="rounded-xl gap-2"
->
-  {isDeleting ? (
-    <>
-      <Loader2 className="h-4 w-4 animate-spin" />
-      Processing...
-    </>
-  ) : deleteMode === 'everything' ? (
-    <>
-      <Trash2 className="h-4 w-4" />
-      Delete Everything
-    </>
-  ) : (
-    <>
-      <Archive className="h-4 w-4" />
-      Remove Selected Content
-    </>
-  )}
-</Button>
+      {deleteMode === 'content_and_activity' && (
+        <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-2">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">
+                Remove learning and practice activity
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Removes modules, lessons, and practice sessions.
+                The course remains archived so enrollment/payment
+                records and historical exam results can be retained.
+              </p>
+            </div>
+          </div>
 
-          </DialogFooter>
+          <p className="text-xs text-muted-foreground">
+            Practice answers and questions associated with deleted
+            practice sessions may also be removed by their
+            configured foreign keys.
+          </p>
+        </div>
+      )}
 
-        </DialogContent>
+      {deleteMode === 'everything' && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 space-y-3">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="h-5 w-5 text-rose-500 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-bold text-rose-500">
+                Irreversible deletion
+              </p>
+              <p className="text-xs text-rose-500/90 mt-1">
+                This option attempts to permanently remove the
+                course and associated records, including historical
+                exam attempts, results, credentials, certificates,
+                and enrollment/payment history.
+              </p>
+            </div>
+          </div>
 
-      </Dialog>
+          {courseToDelete && courseToDelete.enrolled_count > 0 && (
+            <p className="text-xs font-medium text-rose-500">
+              Warning: this course has {courseToDelete.enrolled_count}{' '}
+              enrollment record(s). Their payment history may
+              be deleted by this operation.
+            </p>
+          )}
 
+          <p className="text-xs text-muted-foreground">
+            Use this only when you have confirmed that the
+            historical records are no longer required. Retention
+            obligations and external payment-provider records
+            must be considered separately.
+          </p>
+        </div>
+      )}
     </div>
-  );
-}
+
+    {/* FOOTER */}
+    <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => {
+          if (isDeleting) return;
+          deleteDialogRef.current?.close();
+        }}
+        disabled={isDeleting}
+        className="rounded-xl"
+      >
+        Cancel
+      </Button>
+
+      <Button
+        type="button"
+        variant="destructive"
+        onClick={handleDeleteCoursePermanently}
+        disabled={isDeleting}
+        className="rounded-xl gap-2"
+      >
+        {isDeleting ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Processing...
+          </>
+        ) : deleteMode === 'everything' ? (
+          <>
+            <Trash2 className="h-4 w-4" />
+            Delete Everything
+          </>
+        ) : (
+          <>
+            <Archive className="h-4 w-4" />
+            Remove Selected Content
+          </>
+        )}
+      </Button>
+    </div>
+
+  </div>
+</dialog>
 
 // ============================================================
 // STAT CARD
