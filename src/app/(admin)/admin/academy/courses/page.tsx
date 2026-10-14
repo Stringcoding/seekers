@@ -88,6 +88,11 @@ const supabase = createClient();
 // TYPES
 // ============================================================
 
+type CourseDeletionMode =
+  | 'content_only'
+  | 'content_and_activity'
+  | 'everything';
+
 interface Course {
   id: string;
   title: string;
@@ -335,6 +340,12 @@ function AdminCoursesContent() {
 
   const [isDeleting, setIsDeleting] =
     useState(false);
+
+  /*
+   * The least destructive mode is selected by default.
+   */
+  const [deleteMode, setDeleteMode] =
+    useState<CourseDeletionMode>('content_only');
 
   // ─── Bulk state ────────────────────────────────────────────
   const [isBulkActionOpen, setIsBulkActionOpen] =
@@ -892,7 +903,13 @@ function AdminCoursesContent() {
   // ==========================================================
 
   const openDeleteDialog = (course: Course) => {
+    if (isDeleting) {
+      return;
+    }
+
     setCourseToDelete(course);
+    // Reset to the least destructive option for each new deletion.
+    setDeleteMode('content_only');
     setDeleteDialogOpen(true);
   };
 
@@ -963,201 +980,100 @@ function AdminCoursesContent() {
       }
     };
 
-  // ==========================================================
-  // PERMANENTLY DELETE COURSE (NO CONFIRMATION TEXT REQUIRED)
-  // ==========================================================
+  // ============================================================
+  // PERMANENT / CONTENT DELETION
+  // Database transaction handles all dependent records.
+  // ============================================================
 
-  const handleDeleteCoursePermanently =
-    async () => {
-      if (!courseToDelete) {
-        return;
-      }
+  const handleDeleteCoursePermanently = async () => {
+    if (!courseToDelete || isDeleting) {
+      return;
+    }
 
-      setIsDeleting(true);
+    const course = courseToDelete;
+    const selectedMode = deleteMode;
 
-      try {
-        // ====================================================
-        // 1. Get all module IDs for this course
-        // ====================================================
+    setIsDeleting(true);
 
-        const {
-          data: modules,
-          error: modulesFetchError,
-        } = await supabase
-          .from('academy_modules')
-          .select('id')
-          .eq(
-            'course_id',
-            courseToDelete.id
-          );
-
-        if (modulesFetchError) {
-          console.warn(
-            'Could not fetch modules (continuing):',
-            modulesFetchError
-          );
+    try {
+      const { data, error } = await supabase.rpc(
+        'admin_delete_academy_course',
+        {
+          p_course_id: course.id,
+          p_mode: selectedMode,
         }
+      );
 
-        const moduleIds =
-          (modules || []).map(
-            (m) => m.id
-          );
-
-        // ====================================================
-        // 2. Delete lessons belonging to those modules
-        // ====================================================
-
-        if (moduleIds.length > 0) {
-          const {
-            error: lessonsDeleteError,
-          } = await supabase
-            .from('academy_lessons')
-            .delete()
-            .in('module_id', moduleIds);
-
-          if (lessonsDeleteError) {
-            console.warn(
-              'Lessons delete warning:',
-              lessonsDeleteError
-            );
-          }
-        }
-
-        // ====================================================
-        // 2b. Delete exams for this course
-        // ====================================================
-
-        const {
-          error: examsDeleteError,
-        } = await supabase
-          .from('academy_exams')
-          .delete()
-          .eq(
-            'course_id',
-            courseToDelete.id
-          );
-
-        if (examsDeleteError) {
-          console.warn(
-            'Exams delete warning:',
-            examsDeleteError
-          );
-        }
-
-        // ====================================================
-        // 3. Delete modules
-        // ====================================================
-
-        const {
-          error: modulesDeleteError,
-        } = await supabase
-          .from('academy_modules')
-          .delete()
-          .eq(
-            'course_id',
-            courseToDelete.id
-          );
-
-        if (modulesDeleteError) {
-          console.warn(
-            'Modules delete warning:',
-            modulesDeleteError
-          );
-        }
-
-        // ====================================================
-        // 4. Delete enrollments
-        // ====================================================
-
-        const {
-          error: enrollmentsDeleteError,
-        } = await supabase
-          .from(
-            'academy_course_enrollments'
-          )
-          .delete()
-          .eq(
-            'course_id',
-            courseToDelete.id
-          );
-
-        if (enrollmentsDeleteError) {
-          console.warn(
-            'Enrollments delete warning:',
-            enrollmentsDeleteError
-          );
-        }
-
-        // ====================================================
-        // 5. Finally delete the course itself
-        // ====================================================
-
-        const {
-          error: courseDeleteError,
-        } = await supabase
-          .from('academy_courses')
-          .delete()
-          .eq(
-            'id',
-            courseToDelete.id
-          );
-
-        if (courseDeleteError) {
-          throw courseDeleteError;
-        }
-
-        addSuccess(
-          `Course "${courseToDelete.title}" permanently deleted`
-        );
-
-        setDeleteDialogOpen(false);
-
-        setCourseToDelete(null);
-
-        setSelectedCourses(
-          (previous) => {
-            const next =
-              new Set(previous);
-
-            next.delete(
-              courseToDelete.id
-            );
-
-            return next;
-          }
-        );
-
-        handleRefresh();
-      } catch (error: any) {
+      if (error) {
         console.error(
-          'Error deleting course permanently:',
-          error
+          'Course deletion RPC failed:',
+          {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+          }
         );
 
-        if (
-          error?.code === '23503'
-        ) {
-          addError(
-            'Cannot delete: other records still reference this course. Archive it instead.'
-          );
-        } else if (
-          error?.message?.includes(
-            'foreign key'
-          )
-        ) {
-          addError(
-            'Cannot delete: related records exist. Archive it instead.'
-          );
-        } else {
-          addError(
-            error?.message ||
-              'Failed to delete course permanently'
-          );
-        }
-      } finally {
-        setIsDeleting(false);
+        throw new Error(
+          error.message ||
+            'The database rejected the course deletion.'
+        );
       }
-    };
+
+      if (!data || data.success !== true) {
+        throw new Error(
+          'The database did not confirm that the operation succeeded.'
+        );
+      }
+
+      const successMessages: Record<
+        CourseDeletionMode,
+        string
+      > = {
+        content_only:
+          `Course content removed and "${course.title}" archived. Enrollment history, payment records, exams, and historical results were retained where supported.`,
+        content_and_activity:
+          `Course content and practice activity removed. "${course.title}" was archived; enrollment/payment records and historical exam results were retained where supported.`,
+        everything:
+          `"${course.title}" and its associated records were permanently deleted.`,
+      };
+
+      addSuccess(
+        successMessages[selectedMode]
+      );
+
+      setDeleteDialogOpen(false);
+      setCourseToDelete(null);
+      setDeleteMode('content_only');
+
+      setSelectedCourses((previous) => {
+        const next = new Set(previous);
+        next.delete(course.id);
+        return next;
+      });
+
+      /*
+       * Refresh the list and statistics after the database confirms
+       * the transaction succeeded.
+       */
+      handleRefresh();
+    } catch (error: unknown) {
+      console.error(
+        'Error deleting academy course:',
+        error
+      );
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'An unexpected error occurred while processing the deletion.';
+
+      addError(message);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // ==========================================================
   // BULK ACTION
@@ -2679,157 +2595,272 @@ function AdminCoursesContent() {
       </Dialog>
 
       {/* =====================================================
-          PERMANENT DELETE DIALOG (NO TITLE CONFIRMATION)
+          COURSE DELETION DIALOG
       ===================================================== */}
 
       <Dialog
         open={deleteDialogOpen}
-        onOpenChange={setDeleteDialogOpen}
-      >
+        onOpenChange={(open) => {
+          if (isDeleting) {
+            return;
+          }
 
-        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-rose-500/30 shadow-2xl shadow-rose-500/10">
+          setDeleteDialogOpen(open);
+
+          if (!open) {
+            setCourseToDelete(null);
+            setDeleteMode('content_only');
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg rounded-3xl bg-card/95 backdrop-blur-2xl border-rose-500/30 shadow-2xl shadow-rose-500/10">
 
           <DialogHeader>
 
-            <DialogTitle className="flex items-center gap-3 text-xl font-bold text-rose-500">
+            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
 
               <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30">
-                <AlertTriangle className="h-5 w-5 text-rose-500" />
+                <Trash2 className="h-5 w-5 text-rose-500" />
               </div>
 
-              Delete Permanently
+              Manage Course Deletion
 
             </DialogTitle>
 
-            <DialogDescription className="text-rose-500/80">
-              This action <strong>CANNOT be undone</strong>.
+            <DialogDescription>
+              Choose what should happen to this course and its
+              associated student records.
             </DialogDescription>
 
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
-
-            <div className="p-4 bg-rose-500/10 rounded-xl border border-rose-500/30 text-sm text-rose-500">
-
-              <p className="font-semibold">
-                This will permanently delete:
-              </p>
-
-              <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
-
-                <li>
-                  The course itself
-                </li>
-
-                <li>
-                  All modules
-                  ({
-                    courseToDelete?.modules_count ||
-                    0
-                  })
-                </li>
-
-                <li>
-                  All lessons
-                  ({
-                    courseToDelete?.lessons_count ||
-                    0
-                  })
-                </li>
-
-                <li>
-                  All enrollments
-                  ({
-                    courseToDelete?.enrolled_count ||
-                    0
-                  })
-                </li>
-
-                <li>
-                  All related data
-                  (exams,
-                  certificates,
-                  progress)
-                </li>
-
-              </ul>
-
-            </div>
-
-            {courseToDelete &&
-              courseToDelete.enrolled_count >
-                0 && (
-                <div className="bg-rose-500/10 p-4 rounded-xl border border-rose-500/30 text-sm text-rose-500 flex items-start gap-2.5">
-
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-
-                  <span>
-                    <strong>
-                      Warning:
-                    </strong>{' '}
-                    This course has{' '}
-                    <strong>
-                      {
-                        courseToDelete.enrolled_count
-                      }
-                    </strong>{' '}
-                    active enrollment
-                    {courseToDelete.enrolled_count >
-                    1
-                      ? 's'
-                      : ''}
-                    . Deleting will
-                    remove all related
-                    enrollment
-                    records.
-                  </span>
-
-                </div>
-              )}
+          <div className="space-y-5 py-3">
 
             {courseToDelete && (
               <div className="p-3 bg-muted/20 rounded-xl border border-border/40">
+
                 <p className="text-[11px] text-muted-foreground mb-1">
-                  You are about to delete:
+                  Selected course
                 </p>
-                <p className="text-sm font-semibold text-foreground truncate">
+
+                <p className="text-sm font-semibold text-foreground break-words">
                   {courseToDelete.title}
                 </p>
+
+                <div className="grid grid-cols-3 gap-2 mt-3">
+
+                  <div className="rounded-lg bg-background/70 p-2">
+                    <p className="text-lg font-bold">
+                      {courseToDelete.modules_count}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Modules
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-background/70 p-2">
+                    <p className="text-lg font-bold">
+                      {courseToDelete.lessons_count}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Lessons
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-background/70 p-2">
+                    <p className="text-lg font-bold">
+                      {courseToDelete.enrolled_count}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Enrollments
+                    </p>
+                  </div>
+
+                </div>
+
+              </div>
+            )}
+
+            <div className="space-y-2">
+
+              <label
+                htmlFor="course-deletion-mode"
+                className="text-sm font-semibold"
+              >
+                Deletion type
+              </label>
+
+              <Select
+                value={deleteMode}
+                onValueChange={(value) => {
+                  setDeleteMode(
+                    value as CourseDeletionMode
+                  );
+                }}
+                disabled={isDeleting}
+              >
+                <SelectTrigger
+                  id="course-deletion-mode"
+                  className="h-11 rounded-xl"
+                >
+                  <SelectValue placeholder="Choose a deletion type" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="content_only">
+                    Remove Content &amp; Preserve Records
+                  </SelectItem>
+
+                  <SelectItem value="content_and_activity">
+                    Remove Content &amp; Practice Activity
+                  </SelectItem>
+
+                  <SelectItem value="everything">
+                    Permanently Delete Everything
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+
+            </div>
+
+            {deleteMode === 'content_only' && (
+              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
+
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+
+                  <div>
+                    <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                      Recommended — Preserve student history
+                    </p>
+
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Removes modules, lessons, and their associated
+                      progress records. The course record is retained
+                      and archived so enrollment and payment history
+                      can remain associated with it.
+                    </p>
+                  </div>
+                </div>
+
+                <ul className="list-disc list-inside pl-6 text-xs text-muted-foreground space-y-1">
+                  <li>Preserves enrollment/payment records.</li>
+                  <li>Preserves exams and historical exam results.</li>
+                  <li>Preserves certificates and credentials.</li>
+                  <li>Retains existing practice activity but detaches it from the course.</li>
+                </ul>
+
+              </div>
+            )}
+
+            {deleteMode === 'content_and_activity' && (
+              <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-2">
+
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+
+                  <div>
+                    <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">
+                      Remove learning and practice activity
+                    </p>
+
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Removes modules, lessons, and practice sessions.
+                      The course remains archived so enrollment/payment
+                      records and historical exam results can be retained.
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  Practice answers and questions associated with deleted
+                  practice sessions may also be removed by their
+                  configured foreign keys.
+                </p>
+
+              </div>
+            )}
+
+            {deleteMode === 'everything' && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 space-y-3">
+
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="h-5 w-5 text-rose-500 shrink-0 mt-0.5" />
+
+                  <div>
+                    <p className="text-sm font-bold text-rose-500">
+                      Irreversible deletion
+                    </p>
+
+                    <p className="text-xs text-rose-500/90 mt-1">
+                      This option attempts to permanently remove the
+                      course and associated records, including historical
+                      exam attempts, results, credentials, certificates,
+                      and enrollment/payment history.
+                    </p>
+                  </div>
+                </div>
+
+                {courseToDelete &&
+                  courseToDelete.enrolled_count > 0 && (
+                    <p className="text-xs font-medium text-rose-500">
+                      Warning: this course has{' '}
+                      {courseToDelete.enrolled_count}{' '}
+                      enrollment record(s). Their payment history may
+                      be deleted by this operation.
+                    </p>
+                  )}
+
+                <p className="text-xs text-muted-foreground">
+                  Use this only when you have confirmed that the
+                  historical records are no longer required. Retention
+                  obligations and external payment-provider records
+                  must be considered separately.
+                </p>
+
               </div>
             )}
 
           </div>
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-2 sm:gap-2">
 
             <Button
+              type="button"
               variant="outline"
               onClick={() => {
                 setDeleteDialogOpen(false);
                 setCourseToDelete(null);
+                setDeleteMode('content_only');
               }}
-              className="rounded-xl"
               disabled={isDeleting}
+              className="rounded-xl"
             >
               Cancel
             </Button>
 
             <Button
+              type="button"
               variant="destructive"
               onClick={handleDeleteCoursePermanently}
-              disabled={isDeleting}
+              disabled={isDeleting || !courseToDelete}
               className="rounded-xl gap-2"
             >
 
               {isDeleting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Deleting...
+                  Processing...
+                </>
+              ) : deleteMode === 'everything' ? (
+                <>
+                  <Trash2 className="h-4 w-4" />
+                  Delete Everything
                 </>
               ) : (
                 <>
-                  <Trash2 className="h-4 w-4" />
-                  Delete Forever
+                  <Archive className="h-4 w-4" />
+                  Remove Selected Content
                 </>
               )}
 
