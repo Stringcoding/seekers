@@ -40,14 +40,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -238,6 +230,26 @@ const SORT_OPTIONS = [
     label: 'Title A-Z',
   },
 ];
+
+// ============================================================
+// NATIVE SELECT STYLES (shared)
+// ============================================================
+
+const nativeSelectClassName = cn(
+  'h-10 rounded-xl border border-border/60 bg-background/50',
+  'px-3 pr-9 text-sm font-medium text-foreground',
+  'appearance-none cursor-pointer',
+  'bg-[length:16px] bg-[right_0.65rem_center] bg-no-repeat',
+  'focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50',
+  'disabled:opacity-50 disabled:cursor-not-allowed',
+  'transition-colors'
+);
+
+// chevron background for native selects
+const nativeSelectStyle: React.CSSProperties = {
+  backgroundImage:
+    "url(\"data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e\")",
+};
 
 // ============================================================
 // UTILITIES
@@ -1566,95 +1578,52 @@ function AdminCoursesContent() {
 
           <div className="flex gap-2 flex-wrap">
 
-            <Select
+            {/* STATUS — Native select */}
+            <select
               value={statusFilter}
-              onValueChange={
-                setStatusFilter
+              onChange={(event) =>
+                setStatusFilter(event.target.value)
               }
+              className={cn(nativeSelectClassName, 'w-[130px]')}
+              style={nativeSelectStyle}
             >
-              <SelectTrigger className="h-10 w-[130px] rounded-xl border-border/60 bg-background/50">
-                <SelectValue />
-              </SelectTrigger>
+              <option value="all">All Status</option>
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+              <option value="archived">Archived</option>
+            </select>
 
-              <SelectContent>
-                <SelectItem value="all">
-                  All Status
-                </SelectItem>
-
-                <SelectItem value="published">
-                  Published
-                </SelectItem>
-
-                <SelectItem value="draft">
-                  Draft
-                </SelectItem>
-
-                <SelectItem value="archived">
-                  Archived
-                </SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select
+            {/* DIFFICULTY — Native select */}
+            <select
               value={difficultyFilter}
-              onValueChange={
-                setDifficultyFilter
+              onChange={(event) =>
+                setDifficultyFilter(event.target.value)
               }
+              className={cn(nativeSelectClassName, 'w-[130px]')}
+              style={nativeSelectStyle}
             >
-              <SelectTrigger className="h-10 w-[130px] rounded-xl border-border/60 bg-background/50">
-                <SelectValue />
-              </SelectTrigger>
+              <option value="all">All Levels</option>
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="advanced">Advanced</option>
+              <option value="expert">Expert</option>
+            </select>
 
-              <SelectContent>
-                <SelectItem value="all">
-                  All Levels
-                </SelectItem>
-
-                <SelectItem value="beginner">
-                  Beginner
-                </SelectItem>
-
-                <SelectItem value="intermediate">
-                  Intermediate
-                </SelectItem>
-
-                <SelectItem value="advanced">
-                  Advanced
-                </SelectItem>
-
-                <SelectItem value="expert">
-                  Expert
-                </SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select
+            {/* SORT — Native select */}
+            <select
               value={sortBy}
-              onValueChange={
-                setSortBy
+              onChange={(event) =>
+                setSortBy(event.target.value)
               }
+              className={cn(nativeSelectClassName, 'w-[130px]')}
+              style={nativeSelectStyle}
             >
-              <SelectTrigger className="h-10 w-[130px] rounded-xl border-border/60 bg-background/50">
-                <SelectValue />
-              </SelectTrigger>
-
-              <SelectContent>
-                {SORT_OPTIONS.map(
-                  (option) => (
-                    <SelectItem
-                      key={
-                        option.value
-                      }
-                      value={
-                        option.value
-                      }
-                    >
-                      {option.label}
-                    </SelectItem>
-                  )
-                )}
-              </SelectContent>
-            </Select>
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
 
           </div>
 
@@ -2690,36 +2659,32 @@ function AdminCoursesContent() {
                 Deletion type
               </label>
 
-              <Select
+              {/* DELETION MODE — Native select */}
+              <select
+                id="course-deletion-mode"
                 value={deleteMode}
-                onValueChange={(value) => {
-                  setDeleteMode(
-                    value as CourseDeletionMode
-                  );
-                }}
+                onChange={(event) =>
+                  setDeleteMode(event.target.value as CourseDeletionMode)
+                }
                 disabled={isDeleting}
+                className={cn(
+                  nativeSelectClassName,
+                  'h-11 w-full'
+                )}
+                style={nativeSelectStyle}
               >
-                <SelectTrigger
-                  id="course-deletion-mode"
-                  className="h-11 rounded-xl"
-                >
-                  <SelectValue placeholder="Choose a deletion type" />
-                </SelectTrigger>
+                <option value="content_only">
+                  Remove Content &amp; Preserve Records
+                </option>
 
-                <SelectContent>
-                  <SelectItem value="content_only">
-                    Remove Content &amp; Preserve Records
-                  </SelectItem>
+                <option value="content_and_activity">
+                  Remove Content &amp; Practice Activity
+                </option>
 
-                  <SelectItem value="content_and_activity">
-                    Remove Content &amp; Practice Activity
-                  </SelectItem>
-
-                  <SelectItem value="everything">
-                    Permanently Delete Everything
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+                <option value="everything">
+                  Permanently Delete Everything
+                </option>
+              </select>
 
             </div>
 
