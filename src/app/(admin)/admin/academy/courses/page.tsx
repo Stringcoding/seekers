@@ -1,84 +1,56 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import {
-  BookOpen,
-  CheckCircle2,
-  Star,
-  Users,
-  Crown,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  AlertTriangle,
   Archive,
-  FileText,
-  Plus,
-  ChevronDown,
-  Search,
-  X,
-  Loader2,
-  RefreshCw,
+  ArrowDownUp,
+  BookOpen,
+  Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Edit,
-  Trash2,
-  MoreVertical,
   Copy,
+  Crown,
   ExternalLink,
-  Lock,
-  Check,
-  AlertTriangle,
-  AlertCircle,
-  DollarSign,
-  List as ListIcon,
-  Target,
+  Eye,
+  FileText,
+  Filter,
+  GraduationCap,
+  Layers3,
+  Loader2,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings2,
+  ShieldAlert,
+  Star,
+  Trash2,
+  Users,
+  X,
 } from 'lucide-react';
+
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/contexts/auth-context';
+import { useToast } from '@/contexts/toast-context';
 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorBoundary } from '@/components/error-boundary';
 
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from '@/components/ui/dropdown-menu';
-
-import { cn } from '@/lib/utils/cn';
-import { createClient } from '@/lib/supabase/client';
-import { useToast } from '@/providers/toast-provider';
-import { useAuth } from '@/providers/auth-provider';
-import { ErrorBoundary } from '@/components/shared/error-boundary';
-
-// ============================================================
-// SUPABASE
-// ============================================================
-
-const supabase = createClient();
-
-// ============================================================
-// TYPES
-// ============================================================
+type CourseStatus = 'draft' | 'published' | 'archived';
 
 type CourseDeletionMode =
   | 'content_only'
@@ -89,2933 +61,2076 @@ interface Course {
   id: string;
   title: string;
   slug: string;
-
-  short_description: string | null;
-  description: string | null;
-
-  thumbnail_url: string | null;
-  cover_image_url: string | null;
-
-  category: string | null;
-
-  difficulty:
-    | 'beginner'
-    | 'intermediate'
-    | 'advanced'
-    | 'expert';
-
-  estimated_duration: number;
-
-  is_free: boolean;
-  price: number;
-  currency: string;
-
-  is_featured: boolean;
-
-  status:
-    | 'draft'
-    | 'published'
-    | 'archived';
-
-  created_by: string | null;
-
-  created_at: string;
-  updated_at: string;
-
-  instructor: string | null;
-  instructor_avatar: string | null;
-  instructor_bio: string | null;
-
-  lemon_squeezy_variant_id: string | null;
-  lemon_squeezy_product_id: string | null;
-
+  short_description?: string | null;
+  description?: string | null;
+  thumbnail_url?: string | null;
+  image_url?: string | null;
+  category?: string | null;
+  difficulty?: string | null;
+  duration?: string | number | null;
+  is_free?: boolean;
+  price?: number | null;
+  currency?: string | null;
+  is_featured?: boolean;
+  status: CourseStatus | string;
+  created_by?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  instructor_name?: string | null;
+  lemon_squeezy_product_id?: string | null;
+  lemon_squeezy_variant_id?: string | null;
   lessons_count: number;
   modules_count: number;
   enrolled_count: number;
-
   rating: number;
+  [key: string]: unknown;
 }
 
-interface Stats {
+interface CourseStats {
   total: number;
   published: number;
   draft: number;
   archived: number;
-  featured: number;
-  total_enrollments: number;
-  total_lessons: number;
-  total_modules: number;
-  avg_rating: number;
-  total_revenue: number;
+  enrollments: number;
+  lessons: number;
+  modules: number;
+  averageRating: number;
+  revenue: number;
 }
 
-// ============================================================
-// CONSTANTS
-// ============================================================
+const ITEMS_PER_PAGE = 12;
 
-const ITEMS_PER_PAGE = 10;
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'published', label: 'Published' },
+  { value: 'draft', label: 'Draft' },
+  { value: 'archived', label: 'Archived' },
+];
 
-const DIFFICULTY_CONFIG = {
-  beginner: {
-    label: 'Beginner',
-    emoji: '🌱',
-    color:
-      'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-  },
-
-  intermediate: {
-    label: 'Intermediate',
-    emoji: '🌿',
-    color:
-      'bg-amber-500/10 text-amber-500 border-amber-500/20',
-  },
-
-  advanced: {
-    label: 'Advanced',
-    emoji: '🚀',
-    color:
-      'bg-rose-500/10 text-rose-500 border-rose-500/20',
-  },
-
-  expert: {
-    label: 'Expert',
-    emoji: '🏆',
-    color:
-      'bg-purple-500/10 text-purple-500 border-purple-500/20',
-  },
-};
-
-const STATUS_CONFIG = {
-  published: {
-    label: 'Published',
-    icon: CheckCircle2,
-    className:
-      'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-  },
-
-  draft: {
-    label: 'Draft',
-    icon: FileText,
-    className:
-      'bg-amber-500/10 text-amber-500 border-amber-500/20',
-  },
-
-  archived: {
-    label: 'Archived',
-    icon: Archive,
-    className:
-      'bg-muted/10 text-muted-foreground border-border/20',
-  },
-};
+const DIFFICULTY_OPTIONS = [
+  { value: 'all', label: 'All levels' },
+  { value: 'beginner', label: 'Beginner' },
+  { value: 'intermediate', label: 'Intermediate' },
+  { value: 'advanced', label: 'Advanced' },
+  { value: 'expert', label: 'Expert' },
+];
 
 const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'title', label: 'Title A–Z' },
+  { value: 'popular', label: 'Most popular' },
+  { value: 'rating', label: 'Highest rated' },
+];
+
+const DELETION_MODES: {
+  value: CourseDeletionMode;
+  label: string;
+  description: string;
+  warning: string;
+}[] = [
   {
-    value: 'newest',
-    label: 'Newest',
+    value: 'content_only',
+    label: 'Course content only',
+    description:
+      'Remove the course content while preserving learner activity where supported by your database.',
+    warning:
+      'Review the RPC implementation to confirm exactly which records are retained.',
   },
   {
-    value: 'oldest',
-    label: 'Oldest',
+    value: 'content_and_activity',
+    label: 'Content and learning activity',
+    description:
+      'Remove the course and its associated learning activity.',
+    warning:
+      'Learner progress, lesson activity, and related records may be permanently deleted.',
   },
   {
-    value: 'popular',
-    label: 'Most Popular',
-  },
-  {
-    value: 'rating',
-    label: 'Highest Rated',
-  },
-  {
-    value: 'title',
-    label: 'Title A-Z',
+    value: 'everything',
+    label: 'Everything associated with the course',
+    description:
+      'Request the most comprehensive deletion mode supported by the database function.',
+    warning:
+      'This is the most destructive option. Verify payment and financial-record retention requirements before proceeding.',
   },
 ];
 
-// ============================================================
-// NATIVE SELECT STYLES (shared)
-// ============================================================
-
-const nativeSelectClassName = cn(
-  'h-10 rounded-xl border border-border/60 bg-background/50',
-  'px-3 pr-9 text-sm font-medium text-foreground',
-  'appearance-none cursor-pointer',
-  'bg-[length:16px] bg-[right_0.65rem_center] bg-no-repeat',
-  'focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50',
-  'disabled:opacity-50 disabled:cursor-not-allowed',
-  'transition-colors'
-);
-
-// chevron background for native selects
-const nativeSelectStyle: React.CSSProperties = {
-  backgroundImage:
-    "url(\"data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e\")",
-};
-
-// ============================================================
-// UTILITIES
-// ============================================================
-
-const formatDate = (dateString: string) => {
-  if (!dateString) return '—';
-
-  return new Date(dateString).toLocaleDateString(
-    'en-US',
-    {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat().format(
+    Number.isFinite(value) ? value : 0,
   );
-};
+}
 
-const formatCurrency = (
+function formatCurrency(
   amount: number,
-  currency: string = 'USD'
-) => {
+  currency = 'USD',
+): string {
   try {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount || 0);
+      maximumFractionDigits: 2,
+    }).format(Number.isFinite(amount) ? amount : 0);
   } catch {
-    return `${currency} ${amount || 0}`;
+    return `${currency} ${formatNumber(amount)}`;
   }
-};
+}
 
-// ============================================================
-// MAIN CONTENT
-// ============================================================
+function formatDate(value?: string | null): string {
+  if (!value) return '—';
 
-function AdminCoursesContent() {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return '—';
+
+  return new Intl.DateTimeFormat('en', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+}
+
+function getStatusClasses(status: string): string {
+  switch (status.toLowerCase()) {
+    case 'published':
+      return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+
+    case 'draft':
+      return 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400';
+
+    case 'archived':
+      return 'border-slate-500/20 bg-slate-500/10 text-slate-600 dark:text-slate-400';
+
+    default:
+      return 'border-border bg-muted text-muted-foreground';
+  }
+}
+
+function getDifficultyClasses(
+  difficulty?: string | null,
+): string {
+  switch (difficulty?.toLowerCase()) {
+    case 'beginner':
+      return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+
+    case 'intermediate':
+      return 'bg-blue-500/10 text-blue-600 dark:text-blue-400';
+
+    case 'advanced':
+      return 'bg-orange-500/10 text-orange-600 dark:text-orange-400';
+
+    case 'expert':
+      return 'bg-purple-500/10 text-purple-600 dark:text-purple-400';
+
+    default:
+      return 'bg-muted text-muted-foreground';
+  }
+}
+
+const selectClasses =
+  'h-10 w-full min-w-0 rounded-xl border border-border/70 bg-background px-3 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/10';
+
+const iconButtonClasses =
+  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50';
+
+function NativeDialog({
+  dialogRef,
+  title,
+  description,
+  children,
+  onClose,
+  destructive = false,
+}: {
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+  onClose: () => void;
+  destructive?: boolean;
+}) {
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={`${title.replace(/\s+/g, '-').toLowerCase()}-title`}
+      className="m-auto max-h-[min(90dvh,800px)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-border/70 bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className="p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <div
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+              destructive
+                ? 'bg-destructive/10 text-destructive'
+                : 'bg-primary/10 text-primary'
+            }`}
+          >
+            {destructive ? (
+              <ShieldAlert className="h-5 w-5" />
+            ) : (
+              <Archive className="h-5 w-5" />
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <h2
+              id={`${title.replace(/\s+/g, '-').toLowerCase()}-title`}
+              className="text-lg font-semibold tracking-tight"
+            >
+              {title}
+            </h2>
+
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              {description}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close dialog"
+            className={iconButtonClasses}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-5">{children}</div>
+      </div>
+    </dialog>
+  );
+}
+
+function EmptyState({
+  hasFilters,
+  onClear,
+}: {
+  hasFilters: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <div className="rounded-2xl border border-dashed border-border/80 bg-card/40 px-5 py-14 text-center sm:px-8">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-border/60 bg-muted/50">
+        <BookOpen className="h-6 w-6 text-muted-foreground" />
+      </div>
+
+      <h3 className="mt-4 text-base font-semibold">
+        {hasFilters ? 'No matching courses' : 'No courses yet'}
+      </h3>
+
+      <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+        {hasFilters
+          ? 'Try another search or remove some filters.'
+          : 'Create your first course to start building your academy.'}
+      </p>
+
+      {hasFilters ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onClear}
+          className="mt-5 rounded-xl"
+        >
+          Clear filters
+        </Button>
+      ) : (
+        <Button asChild className="mt-5 rounded-xl">
+          <Link href="/admin/academy/courses/new">
+            <Plus className="mr-2 h-4 w-4" />
+            Create course
+          </Link>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function CourseCard({
+  course,
+  selected,
+  busy,
+  onSelect,
+  onArchive,
+  onDelete,
+  onToggleFeature,
+  onCopy,
+  copied,
+}: {
+  course: Course;
+  selected: boolean;
+  busy: boolean;
+  onSelect: (id: string, checked: boolean) => void;
+  onArchive: (course: Course) => void;
+  onDelete: (course: Course) => void;
+  onToggleFeature: (course: Course) => void;
+  onCopy: (course: Course) => void;
+  copied: boolean;
+}) {
+  const thumbnail =
+    course.thumbnail_url || course.image_url || null;
+
+  return (
+    <Card className="overflow-hidden rounded-2xl border-border/60 bg-card/80 shadow-sm transition-colors hover:border-primary/30">
+      <div className="flex items-start gap-3 p-4">
+        <input
+          type="checkbox"
+          aria-label={`Select ${course.title}`}
+          checked={selected}
+          onChange={(event) =>
+            onSelect(course.id, event.target.checked)
+          }
+          className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-primary"
+        />
+
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-muted">
+          {thumbnail ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={thumbnail}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <BookOpen className="h-6 w-6 text-muted-foreground" />
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant="outline"
+              className={`rounded-lg text-[10px] capitalize ${getStatusClasses(course.status)}`}
+            >
+              {course.status}
+            </Badge>
+
+            {course.is_featured && (
+              <Badge className="rounded-lg border-0 bg-amber-500/10 text-[10px] text-amber-600 dark:text-amber-400">
+                <Star className="mr-1 h-3 w-3 fill-current" />
+                Featured
+              </Badge>
+            )}
+          </div>
+
+          <h3 className="mt-2 line-clamp-2 break-words text-sm font-semibold leading-5">
+            {course.title || 'Untitled course'}
+          </h3>
+
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            /{course.slug}
+          </p>
+        </div>
+      </div>
+
+      {course.short_description && (
+        <p className="px-4 pb-3 text-sm leading-5 text-muted-foreground">
+          {course.short_description}
+        </p>
+      )}
+
+      <div className="grid grid-cols-2 gap-px border-y border-border/50 bg-border/50">
+        <div className="bg-card px-4 py-3">
+          <p className="text-[11px] text-muted-foreground">
+            Enrollments
+          </p>
+          <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
+            <Users className="h-3.5 w-3.5 text-muted-foreground" />
+            {formatNumber(course.enrolled_count)}
+          </p>
+        </div>
+
+        <div className="bg-card px-4 py-3">
+          <p className="text-[11px] text-muted-foreground">
+            Lessons / Modules
+          </p>
+          <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold">
+            <Layers3 className="h-3.5 w-3.5 text-muted-foreground" />
+            {course.lessons_count} / {course.modules_count}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+        <Badge
+          variant="secondary"
+          className={`rounded-lg capitalize ${getDifficultyClasses(course.difficulty)}`}
+        >
+          {course.difficulty || 'Unspecified'}
+        </Badge>
+
+        <Badge variant="outline" className="rounded-lg">
+          {course.is_free
+            ? 'Free'
+            : formatCurrency(
+                Number(course.price || 0),
+                String(course.currency || 'USD'),
+              )}
+        </Badge>
+
+        {course.rating > 0 && (
+          <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            {course.rating.toFixed(1)}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2 border-t border-border/50 p-3">
+        <Button
+          asChild
+          size="sm"
+          variant="outline"
+          className="h-9 flex-1 rounded-xl"
+        >
+          <Link
+            href={`/admin/academy/courses/${course.id}/edit`}
+          >
+            <Settings2 className="mr-1.5 h-3.5 w-3.5" />
+            Edit
+          </Link>
+        </Button>
+
+        <Button
+          asChild
+          size="sm"
+          variant="outline"
+          className="h-9 rounded-xl"
+        >
+          <Link
+            href={`/admin/academy/courses/${course.id}/lessons`}
+            aria-label={`Manage lessons for ${course.title}`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+          </Link>
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-9 rounded-xl"
+          onClick={() => onCopy(course)}
+          aria-label={`Copy public link for ${course.title}`}
+        >
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-emerald-500" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-9 rounded-xl"
+          disabled={busy}
+          onClick={() => onToggleFeature(course)}
+          aria-label={
+            course.is_featured
+              ? `Remove ${course.title} from featured`
+              : `Feature ${course.title}`
+          }
+        >
+          <Star
+            className={`h-3.5 w-3.5 ${
+              course.is_featured
+                ? 'fill-amber-400 text-amber-400'
+                : ''
+            }`}
+          />
+        </Button>
+
+        {course.status !== 'archived' && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-9 rounded-xl"
+            onClick={() => onArchive(course)}
+            aria-label={`Archive ${course.title}`}
+          >
+            <Archive className="h-3.5 w-3.5" />
+          </Button>
+        )}
+
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-9 rounded-xl border-destructive/20 text-destructive hover:bg-destructive/10"
+          onClick={() => onDelete(course)}
+          aria-label={`Delete ${course.title}`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function CoursesContent() {
   const router = useRouter();
+  const { user, isAdmin } = useAuth();
+  const { addError, addSuccess } = useToast();
 
-  const {
-    addError,
-    addSuccess,
-  } = useToast();
+  const supabase = useMemo(() => createClient(), []);
 
-  const {
-    isAdmin,
-  } = useAuth();
-
-  // ==========================================================
-  // STATE
-  // ==========================================================
+  const archiveDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
 
   const [courses, setCourses] = useState<Course[]>([]);
+  const [stats, setStats] = useState<CourseStats>({
+    total: 0,
+    published: 0,
+    draft: 0,
+    archived: 0,
+    enrollments: 0,
+    lessons: 0,
+    modules: 0,
+    averageRating: 0,
+    revenue: 0,
+  });
 
-  const [stats, setStats] =
-    useState<Stats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [busyCourseIds, setBusyCourseIds] = useState<Set<string>>(
+    new Set(),
+  );
 
-  const [isLoading, setIsLoading] =
-    useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [difficultyFilter, setDifficultyFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
-  const [searchQuery, setSearchQuery] =
-    useState('');
+  const [selectedCourses, setSelectedCourses] = useState<Set<string>>(
+    new Set(),
+  );
 
-  const [statusFilter, setStatusFilter] =
-    useState('all');
-
-  const [difficultyFilter, setDifficultyFilter] =
-    useState('all');
-
-  const [sortBy, setSortBy] =
-    useState('newest');
-
-  const [currentPage, setCurrentPage] =
-    useState(1);
-
-  const [totalCount, setTotalCount] =
-    useState(0);
-
-  const [selectedCourses, setSelectedCourses] =
-    useState<Set<string>>(new Set());
-
-  // ─── Archive dialog state ──────────────────────────────────
-  const [archiveDialogOpen, setArchiveDialogOpen] =
-    useState(false);
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   const [courseToArchive, setCourseToArchive] =
     useState<Course | null>(null);
-
-  const [isArchiving, setIsArchiving] =
-    useState(false);
-
-  // ─── Permanent delete dialog state ─────────────────────────
-  const [deleteDialogOpen, setDeleteDialogOpen] =
-    useState(false);
-
   const [courseToDelete, setCourseToDelete] =
     useState<Course | null>(null);
 
-  const [isDeleting, setIsDeleting] =
-    useState(false);
-
-  /*
-   * The least destructive mode is selected by default.
-   */
   const [deleteMode, setDeleteMode] =
     useState<CourseDeletionMode>('content_only');
 
-  // ─── Bulk state ────────────────────────────────────────────
-  const [isBulkActionOpen, setIsBulkActionOpen] =
-    useState(false);
+  const [bulkAction, setBulkAction] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const [copiedId, setCopiedId] =
-    useState<string | null>(null);
+  const totalPages = Math.max(
+    1,
+    Math.ceil(totalCount / ITEMS_PER_PAGE),
+  );
 
-  // ─── Refresh trigger ───────────────────────────────────────
-  const [refreshKey, setRefreshKey] =
-    useState(0);
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    statusFilter !== 'all' ||
+    difficultyFilter !== 'all';
 
-  const prevFilters = useRef({
-    searchQuery: '',
-    statusFilter: 'all',
-    difficultyFilter: 'all',
-    sortBy: 'newest',
-  });
-
-  // ==========================================================
-  // FETCH COURSES
-  // ==========================================================
+  /*
+   * Native dialog lifecycle.
+   *
+   * showModal() supplies native focus handling and Escape support.
+   * We synchronize native close events with React state.
+   */
 
   useEffect(() => {
-    if (!isAdmin) {
-      setIsLoading(false);
-      return;
+    const dialog = archiveDialogRef.current;
+
+    if (!dialog) return;
+
+    if (archiveDialogOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!archiveDialogOpen && dialog.open) {
+      dialog.close();
     }
+  }, [archiveDialogOpen]);
 
-    let cancelled = false;
+  useEffect(() => {
+    const dialog = deleteDialogRef.current;
 
-    const fetchData = async () => {
-      setIsLoading(true);
+    if (!dialog) return;
+
+    if (deleteDialogOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!deleteDialogOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [deleteDialogOpen]);
+
+  const fetchCourses = useCallback(
+    async (showRefreshIndicator = false) => {
+      if (showRefreshIndicator) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
 
       try {
+        /*
+         * Fetch the current page of courses.
+         *
+         * The related tables below match the academy schema:
+         * academy_modules -> academy_lessons
+         * academy_course_enrollments
+         */
+
         let query = supabase
           .from('academy_courses')
           .select(
             `
               *,
-              academy_modules(
+              academy_modules (
                 id,
                 course_id,
-                academy_lessons(
-                  id
-                )
+                academy_lessons (id)
               ),
-              academy_course_enrollments(
-                id
-              )
+              academy_course_enrollments (id)
             `,
-            {
-              count: 'exact',
-            }
+            { count: 'exact' },
           );
 
         if (searchQuery.trim()) {
-          const queryText =
-            searchQuery.trim();
+          const search = searchQuery.trim().replace(/[,%()]/g, ' ');
 
           query = query.or(
-            `title.ilike.%${queryText}%,short_description.ilike.%${queryText}%,description.ilike.%${queryText}%,category.ilike.%${queryText}%`
+            `title.ilike.%${search}%,short_description.ilike.%${search}%,description.ilike.%${search}%,category.ilike.%${search}%`,
           );
         }
 
         if (statusFilter !== 'all') {
-          query = query.eq(
-            'status',
-            statusFilter
-          );
+          query = query.eq('status', statusFilter);
         }
 
         if (difficultyFilter !== 'all') {
-          query = query.eq(
-            'difficulty',
-            difficultyFilter
-          );
+          query = query.eq('difficulty', difficultyFilter);
         }
 
         switch (sortBy) {
           case 'oldest':
-            query = query.order(
-              'created_at',
-              {
-                ascending: true,
-              }
-            );
-            break;
-
-          case 'popular':
-            query = query.order(
-              'created_at',
-              {
-                ascending: false,
-              }
-            );
-            break;
-
-          case 'rating':
-            query = query.order(
-              'created_at',
-              {
-                ascending: false,
-              }
-            );
+            query = query.order('created_at', {
+              ascending: true,
+            });
             break;
 
           case 'title':
-            query = query.order(
-              'title',
-              {
-                ascending: true,
-              }
-            );
+            query = query.order('title', {
+              ascending: true,
+            });
             break;
 
-          case 'newest':
-          default:
-            query = query.order(
-              'created_at',
-              {
-                ascending: false,
-              }
-            );
+          case 'popular':
+            query = query.order('enrolled_count', {
+              ascending: false,
+              nullsFirst: false,
+            });
             break;
+
+          case 'rating':
+            query = query.order('rating', {
+              ascending: false,
+              nullsFirst: false,
+            });
+            break;
+
+          default:
+            query = query.order('created_at', {
+              ascending: false,
+              nullsFirst: false,
+            });
         }
 
-        const from =
-          (currentPage - 1) *
-          ITEMS_PER_PAGE;
+        const from = (currentPage - 1) * ITEMS_PER_PAGE;
+        const to = from + ITEMS_PER_PAGE - 1;
 
-        const to =
-          from +
-          ITEMS_PER_PAGE -
-          1;
+        const {
+          data: courseData,
+          error: courseError,
+          count,
+        } = await query.range(from, to);
 
-        query = query.range(
-          from,
-          to
+        if (courseError) throw courseError;
+
+        const transformed: Course[] = (courseData || []).map(
+          (raw: Record<string, unknown>) => {
+            const modules = Array.isArray(raw.academy_modules)
+              ? (raw.academy_modules as {
+                  id: string;
+                  academy_lessons?: { id: string }[] | null;
+                }[])
+              : [];
+
+            const enrollments = Array.isArray(
+              raw.academy_course_enrollments,
+            )
+              ? raw.academy_course_enrollments
+              : [];
+
+            const lessonsCount = modules.reduce(
+              (total, module) =>
+                total + (module.academy_lessons?.length || 0),
+              0,
+            );
+
+            return {
+              ...raw,
+              id: String(raw.id),
+              title: String(raw.title || 'Untitled course'),
+              slug: String(raw.slug || ''),
+              status: String(raw.status || 'draft'),
+              lessons_count: lessonsCount,
+              modules_count: modules.length,
+              enrolled_count: Number(
+                raw.enrolled_count ?? enrollments.length,
+              ),
+              rating: Number(raw.rating || 0),
+              is_featured: Boolean(raw.is_featured),
+              is_free: Boolean(raw.is_free),
+              price: Number(raw.price || 0),
+            } as Course;
+          },
         );
 
-        const statsQuery =
+        setCourses(transformed);
+        setTotalCount(count || 0);
+
+        /*
+         * Fetch global course statistics separately so they are not
+         * limited to the current search, filters, or pagination.
+         */
+
+        const [
+          { data: allCourses, error: allCoursesError },
+          { count: moduleCount, error: moduleError },
+          { count: lessonCount, error: lessonError },
+          { data: enrollmentData, error: enrollmentError },
+        ] = await Promise.all([
           supabase
             .from('academy_courses')
             .select(
-              `
-                id,
-                status,
-                is_featured,
-                price,
-                is_free,
-                rating
-              `
-            );
+              'id, status, rating, price, is_free, academy_modules(id, academy_lessons(id))',
+            ),
 
-        const modulesQuery =
           supabase
             .from('academy_modules')
-            .select(
-              'id',
-              {
-                count: 'exact',
-                head: true,
-              }
-            );
+            .select('id', { count: 'exact', head: true }),
 
-        const lessonsQuery =
           supabase
             .from('academy_lessons')
-            .select(
-              'id',
-              {
-                count: 'exact',
-                head: true,
-              }
-            );
+            .select('id', { count: 'exact', head: true }),
 
-        const enrollmentsQuery =
           supabase
-            .from(
-              'academy_course_enrollments'
-            )
-            .select(
-              `
-                id,
-                course_id,
-                amount_paid,
-                payment_status,
-                status
-              `
-            );
-
-        const [
-          coursesResult,
-          statsResult,
-          modulesResult,
-          lessonsResult,
-          enrollmentsResult,
-        ] = await Promise.all([
-          query,
-          statsQuery,
-          modulesQuery,
-          lessonsQuery,
-          enrollmentsQuery,
+            .from('academy_course_enrollments')
+            .select('id, amount_paid, payment_status'),
         ]);
 
-        if (cancelled) {
-          return;
-        }
+        if (allCoursesError) throw allCoursesError;
+        if (moduleError) throw moduleError;
+        if (lessonError) throw lessonError;
+        if (enrollmentError) throw enrollmentError;
 
-        if (coursesResult.error) {
-          console.error(
-            'Error fetching courses:',
-            coursesResult.error
-          );
+        const all = allCourses || [];
 
-          addError(
-            'Failed to load courses'
-          );
+        const published = all.filter(
+          (course) => course.status === 'published',
+        ).length;
 
-          setCourses([]);
-          setTotalCount(0);
-        } else {
-          const rawCourses =
-            coursesResult.data || [];
+        const drafts = all.filter(
+          (course) => course.status === 'draft',
+        ).length;
 
-          const enrollments =
-            enrollmentsResult.error
-              ? []
-              : enrollmentsResult.data || [];
+        const archived = all.filter(
+          (course) => course.status === 'archived',
+        ).length;
 
-          const transformedCourses =
-            rawCourses.map(
-              (course: any) => {
-                const modules =
-                  course.academy_modules ||
-                  [];
+        const rated = all
+          .map((course) => Number(course.rating || 0))
+          .filter((rating) => rating > 0);
 
-                const lessonsCount =
-                  modules.reduce(
-                    (
-                      total: number,
-                      module: any
-                    ) => {
-                      return (
-                        total +
-                        (
-                          module.academy_lessons
-                            ?.length || 0
-                        )
-                      );
-                    },
-                    0
-                  );
+        const averageRating = rated.length
+          ? rated.reduce((sum, rating) => sum + rating, 0) /
+            rated.length
+          : 0;
 
-                const enrolledCount =
-                  course
-                    .academy_course_enrollments
-                    ?.length || 0;
+        const revenue = (enrollmentData || []).reduce(
+          (sum, enrollment) => {
+            const paymentStatus = String(
+              enrollment.payment_status || '',
+            ).toLowerCase();
 
-                const rating =
-                  Number(
-                    course.rating || 0
-                  );
-
-                return {
-                  ...course,
-
-                  modules_count:
-                    modules.length,
-
-                  lessons_count:
-                    lessonsCount,
-
-                  enrolled_count:
-                    enrolledCount,
-
-                  rating,
-                };
-              }
-            );
-
-          if (
-            sortBy === 'popular'
-          ) {
-            transformedCourses.sort(
-              (
-                a: Course,
-                b: Course
-              ) =>
-                b.enrolled_count -
-                a.enrolled_count
-            );
-          }
-
-          if (
-            sortBy === 'rating'
-          ) {
-            transformedCourses.sort(
-              (
-                a: Course,
-                b: Course
-              ) =>
-                b.rating -
-                a.rating
-            );
-          }
-
-          setCourses(
-            transformedCourses
-          );
-
-          setTotalCount(
-            coursesResult.count || 0
-          );
-        }
-
-        if (statsResult.error) {
-          console.error(
-            'Error fetching course stats:',
-            statsResult.error
-          );
-        } else {
-          const data =
-            statsResult.data || [];
-
-          const total =
-            data.length;
-
-          const published =
-            data.filter(
-              (course) =>
-                course.status ===
-                'published'
-            ).length;
-
-          const draft =
-            data.filter(
-              (course) =>
-                course.status ===
-                'draft'
-            ).length;
-
-          const archived =
-            data.filter(
-              (course) =>
-                course.status ===
-                'archived'
-            ).length;
-
-          const featured =
-            data.filter(
-              (course) =>
-                course.is_featured
-            ).length;
-
-          const ratings =
-            data
-              .map((course) =>
-                Number(
-                  course.rating || 0
-                )
+            if (
+              !['paid', 'completed', 'success'].includes(
+                paymentStatus,
               )
-              .filter(
-                (rating) =>
-                  rating > 0
-              );
+            ) {
+              return sum;
+            }
 
-          const avgRating =
-            ratings.length > 0
-              ? ratings.reduce(
-                  (
-                    sum,
-                    rating
-                  ) =>
-                    sum + rating,
-                  0
-                ) /
-                ratings.length
-              : 0;
+            return sum + Number(enrollment.amount_paid || 0);
+          },
+          0,
+        );
 
-          const enrollments =
-            enrollmentsResult.error
-              ? []
-              : enrollmentsResult.data ||
-                [];
-
-          const totalEnrollments =
-            enrollments.length;
-
-          const totalRevenue =
-            enrollments.reduce(
-              (
-                sum: number,
-                enrollment: any
-              ) => {
-                const paymentStatus =
-                  enrollment.payment_status;
-
-                const amount =
-                  Number(
-                    enrollment.amount_paid ||
-                      0
-                  );
-
-                if (
-                  paymentStatus ===
-                    'paid' ||
-                  paymentStatus ===
-                    'completed' ||
-                  paymentStatus ===
-                    'success'
-                ) {
-                  return sum + amount;
-                }
-
-                return sum;
-              },
-              0
-            );
-
-          setStats({
-            total,
-
-            published,
-
-            draft,
-
-            archived,
-
-            featured,
-
-            total_enrollments:
-              totalEnrollments,
-
-            total_lessons:
-              lessonsResult.count ||
-              0,
-
-            total_modules:
-              modulesResult.count ||
-              0,
-
-            avg_rating:
-              Math.round(
-                avgRating * 10
-              ) / 10,
-
-            total_revenue:
-              totalRevenue,
-          });
-        }
+        setStats({
+          total: all.length,
+          published,
+          draft: drafts,
+          archived,
+          enrollments: (enrollmentData || []).length,
+          modules: moduleCount || 0,
+          lessons: lessonCount || 0,
+          averageRating,
+          revenue,
+        });
       } catch (error) {
-        if (!cancelled) {
-          console.error(
-            'Error fetching academy courses:',
-            error
-          );
-
-          addError(
-            'Failed to load academy data'
-          );
-        }
+        console.error('[AdminCourses] Failed to fetch courses:', error);
+        addError('Failed to load courses. Please try again.');
       } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
+        setIsLoading(false);
+        setIsRefreshing(false);
       }
-    };
-
-    void fetchData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    isAdmin,
-    addError,
-    searchQuery,
-    statusFilter,
-    difficultyFilter,
-    sortBy,
-    currentPage,
-    refreshKey,
-  ]);
-
-  // ==========================================================
-  // RESET PAGINATION WHEN FILTERS CHANGE
-  // ==========================================================
-
-  useEffect(() => {
-    if (!isAdmin) {
-      return;
-    }
-
-    const currentFilters = {
+    },
+    [
+      supabase,
       searchQuery,
       statusFilter,
       difficultyFilter,
       sortBy,
-    };
+      currentPage,
+      addError,
+    ],
+  );
 
-    const previous =
-      prevFilters.current;
+  useEffect(() => {
+    if (!isAdmin) return;
 
-    const changed =
-      previous.searchQuery !==
-        currentFilters.searchQuery ||
-      previous.statusFilter !==
-        currentFilters.statusFilter ||
-      previous.difficultyFilter !==
-        currentFilters.difficultyFilter ||
-      previous.sortBy !==
-        currentFilters.sortBy;
+    void fetchCourses();
+  }, [isAdmin, fetchCourses]);
 
-    if (changed) {
-      prevFilters.current =
-        currentFilters;
+  /*
+   * Reset pagination and selection when the search or filters change.
+   */
 
-      if (currentPage !== 1) {
-        setCurrentPage(1);
+  useEffect(() => {
+    setCurrentPage(1);
+    setSelectedCourses(new Set());
+  }, [searchQuery, statusFilter, difficultyFilter, sortBy]);
+
+  useEffect(() => {
+    setSelectedCourses(new Set());
+  }, [currentPage]);
+
+  const visibleCourseIds = useMemo(
+    () => courses.map((course) => course.id),
+    [courses],
+  );
+
+  const allVisibleSelected =
+    visibleCourseIds.length > 0 &&
+    visibleCourseIds.every((id) => selectedCourses.has(id));
+
+  const toggleCourseSelection = (
+    id: string,
+    checked: boolean,
+  ) => {
+    setSelectedCourses((previous) => {
+      const next = new Set(previous);
+
+      if (checked) {
+        next.add(id);
+      } else {
+        next.delete(id);
       }
-    }
-  }, [
-    isAdmin,
-    searchQuery,
-    statusFilter,
-    difficultyFilter,
-    sortBy,
-    currentPage,
-  ]);
 
-  // ==========================================================
-  // REFRESH
-  // ==========================================================
-
-  const handleRefresh = () => {
-    setRefreshKey(
-      (previous) =>
-        previous + 1
-    );
+      return next;
+    });
   };
 
-  // ==========================================================
-  // OPEN ARCHIVE DIALOG
-  // ==========================================================
+  const toggleSelectAll = (checked: boolean) => {
+    setSelectedCourses((previous) => {
+      const next = new Set(previous);
+
+      for (const id of visibleCourseIds) {
+        if (checked) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+      }
+
+      return next;
+    });
+  };
+
+  const closeArchiveDialog = () => {
+    if (isArchiving) return;
+
+    setArchiveDialogOpen(false);
+    setCourseToArchive(null);
+  };
+
+  const closeDeleteDialog = () => {
+    if (isDeleting) return;
+
+    setDeleteDialogOpen(false);
+    setCourseToDelete(null);
+    setDeleteMode('content_only');
+  };
 
   const openArchiveDialog = (course: Course) => {
     setCourseToArchive(course);
     setArchiveDialogOpen(true);
   };
 
-  // ==========================================================
-  // OPEN DELETE DIALOG
-  // ==========================================================
-
   const openDeleteDialog = (course: Course) => {
-    if (isDeleting) {
-      return;
-    }
-
     setCourseToDelete(course);
-    // Reset to the least destructive option for each new deletion.
     setDeleteMode('content_only');
     setDeleteDialogOpen(true);
   };
 
-  // ==========================================================
-  // ARCHIVE COURSE
-  // ==========================================================
+  const handleArchive = async () => {
+    if (!courseToArchive || isArchiving) return;
 
-  const handleArchiveCourse =
-    async () => {
-      if (!courseToArchive) {
-        return;
-      }
+    setIsArchiving(true);
 
-      setIsArchiving(true);
+    try {
+      const { error } = await supabase
+        .from('academy_courses')
+        .update({
+          status: 'archived',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', courseToArchive.id);
 
-      try {
-        const {
-          error,
-        } = await supabase
-          .from('academy_courses')
-          .update({
-            status: 'archived',
-            updated_at:
-              new Date().toISOString(),
-          })
-          .eq(
-            'id',
-            courseToArchive.id
-          );
+      if (error) throw error;
 
-        if (error) {
-          throw error;
-        }
+      addSuccess(`"${courseToArchive.title}" has been archived.`);
 
-        addSuccess(
-          `Course "${courseToArchive.title}" archived successfully`
-        );
+      setArchiveDialogOpen(false);
+      setCourseToArchive(null);
 
-        setArchiveDialogOpen(false);
-
-        setCourseToArchive(null);
-
-        setSelectedCourses(
-          (previous) => {
-            const next =
-              new Set(previous);
-
-            next.delete(
-              courseToArchive.id
-            );
-
-            return next;
-          }
-        );
-
-        handleRefresh();
-      } catch (error) {
-        console.error(
-          'Error archiving course:',
-          error
-        );
-
-        addError(
-          'Failed to archive course'
-        );
-      } finally {
-        setIsArchiving(false);
-      }
-    };
-
-  // ============================================================
-  // PERMANENT / CONTENT DELETION
-  // Database transaction handles all dependent records.
-  // ============================================================
-
-  // ============================================================
-// PERMANENT / CONTENT DELETION
-// ============================================================
-
-const handleDeleteCoursePermanently = async () => {
-  // Prevent duplicate requests.
-  if (isDeleting) {
-    return;
-  }
-
-  // Validate the selected course explicitly.
-  if (!courseToDelete?.id) {
-    console.error(
-      'Course deletion aborted: no course is selected.',
-      {
-        courseToDelete,
-        deleteDialogOpen,
-        deleteMode,
-        isDeleting,
-      }
-    );
-
-    addError(
-      'No course is selected. Close this dialog and select a course again.'
-    );
-
-    return;
-  }
-
-  const course = courseToDelete;
-  const selectedMode = deleteMode;
-
-  console.info('Starting academy course deletion:', {
-    courseId: course.id,
-    courseTitle: course.title,
-    mode: selectedMode,
-  });
-
-  setIsDeleting(true);
-
-  try {
-    const { data, error } = await supabase.rpc(
-      'admin_delete_academy_course',
-      {
-        p_course_id: course.id,
-        p_mode: selectedMode,
-      }
-    );
-
-    if (error) {
-      console.error('Academy deletion RPC error:', {
-        code: error.code,
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
+      setSelectedCourses((previous) => {
+        const next = new Set(previous);
+        next.delete(courseToArchive.id);
+        return next;
       });
 
-      throw new Error(
-        error.message ||
-          'The database rejected the deletion request.'
-      );
+      await fetchCourses(true);
+    } catch (error) {
+      console.error('[AdminCourses] Archive failed:', error);
+      addError('Could not archive this course.');
+    } finally {
+      setIsArchiving(false);
     }
+  };
 
-    if (!data || data.success !== true) {
-      console.error(
-        'Unexpected academy deletion response:',
-        data
+  const handleDelete = async () => {
+    if (!courseToDelete || isDeleting) return;
+
+    setIsDeleting(true);
+
+    try {
+      /*
+       * Preserve the existing RPC contract.
+       * Deletion semantics are determined by the database function.
+       */
+
+      const { data, error } = await supabase.rpc(
+        'admin_delete_academy_course',
+        {
+          p_course_id: courseToDelete.id,
+          p_mode: deleteMode,
+        },
       );
 
-      throw new Error(
-        data?.error ||
-          data?.message ||
-          'The database did not confirm the deletion.'
+      if (error) throw error;
+
+      const result = data as
+        | {
+            success?: boolean;
+            message?: string;
+          }
+        | null;
+
+      if (!result || result.success !== true) {
+        throw new Error(
+          result?.message || 'The database did not confirm deletion.',
+        );
+      }
+
+      const successMessage: Record<CourseDeletionMode, string> = {
+        content_only: 'Course content deletion completed.',
+        content_and_activity:
+          'Course and learning activity deletion completed.',
+        everything:
+          'Course deletion completed using the selected mode.',
+      };
+
+      addSuccess(
+        result.message || successMessage[deleteMode],
       );
+
+      setDeleteDialogOpen(false);
+      setCourseToDelete(null);
+      setDeleteMode('content_only');
+
+      setSelectedCourses((previous) => {
+        const next = new Set(previous);
+        next.delete(courseToDelete.id);
+        return next;
+      });
+
+      await fetchCourses(true);
+    } catch (error) {
+      console.error('[AdminCourses] Delete failed:', error);
+
+      addError(
+        error instanceof Error
+          ? error.message
+          : 'Could not delete this course.',
+      );
+    } finally {
+      setIsDeleting(false);
     }
+  };
 
-    const successMessages: Record<
-      CourseDeletionMode,
-      string
-    > = {
-      content_only:
-        `"${course.title}" content was removed and the course was archived.`,
+  const handleToggleFeature = async (course: Course) => {
+    if (busyCourseIds.has(course.id)) return;
 
-      content_and_activity:
-        `"${course.title}" content and practice activity were removed, and the course was archived.`,
-
-      everything:
-        `"${course.title}" and its associated records were permanently deleted.`,
-    };
-
-    addSuccess(successMessages[selectedMode]);
-
-    setDeleteDialogOpen(false);
-    setCourseToDelete(null);
-    setDeleteMode('content_only');
-
-    setSelectedCourses((previous) => {
+    setBusyCourseIds((previous) => {
       const next = new Set(previous);
-      next.delete(course.id);
+      next.add(course.id);
       return next;
     });
 
-    handleRefresh();
-  } catch (error: unknown) {
-    console.error(
-      'Failed to delete academy course:',
-      error
-    );
+    try {
+      const { error } = await supabase
+        .from('academy_courses')
+        .update({
+          is_featured: !course.is_featured,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', course.id);
 
-    addError(
-      error instanceof Error
-        ? error.message
-        : 'An unexpected error occurred while deleting the course.'
-    );
-  } finally {
-    setIsDeleting(false);
-  }
-};
-  // ==========================================================
-  // BULK ACTION
-  // ==========================================================
+      if (error) throw error;
 
-  const handleBulkAction =
-    async (
-      action:
-        | 'publish'
-        | 'unpublish'
-        | 'archive'
-        | 'feature'
-        | 'unfeature'
-    ) => {
-      if (
-        selectedCourses.size ===
-        0
-      ) {
-        addError(
-          'No courses selected'
-        );
-
-        return;
-      }
-
-      setIsBulkActionOpen(false);
-
-      try {
-        const updates: Record<
-          string,
-          any
-        > = {
-          updated_at:
-            new Date().toISOString(),
-        };
-
-        switch (action) {
-          case 'publish':
-            updates.status =
-              'published';
-            break;
-
-          case 'unpublish':
-            updates.status =
-              'draft';
-            break;
-
-          case 'archive':
-            updates.status =
-              'archived';
-            break;
-
-          case 'feature':
-            updates.is_featured =
-              true;
-            break;
-
-          case 'unfeature':
-            updates.is_featured =
-              false;
-            break;
-        }
-
-        const {
-          error,
-        } = await supabase
-          .from('academy_courses')
-          .update(updates)
-          .in(
-            'id',
-            Array.from(
-              selectedCourses
-            )
-          );
-
-        if (error) {
-          throw error;
-        }
-
-        const actionLabel =
-          {
-            publish:
-              'published',
-
-            unpublish:
-              'unpublished',
-
-            archive:
-              'archived',
-
-            feature:
-              'featured',
-
-            unfeature:
-              'unfeatured',
-          }[action];
-
-        addSuccess(
-          `Successfully ${actionLabel} ${selectedCourses.size} course(s)`
-        );
-
-        setSelectedCourses(
-          new Set()
-        );
-
-        handleRefresh();
-      } catch (error) {
-        console.error(
-          'Error performing bulk action:',
-          error
-        );
-
-        addError(
-          'Failed to perform bulk action'
-        );
-      }
-    };
-
-  // ==========================================================
-  // SELECT ALL
-  // ==========================================================
-
-  const toggleSelectAll =
-    () => {
-      if (
-        courses.length > 0 &&
-        selectedCourses.size ===
-          courses.length
-      ) {
-        setSelectedCourses(
-          new Set()
-        );
-      } else {
-        setSelectedCourses(
-          new Set(
-            courses.map(
-              (course) =>
-                course.id
-            )
-          )
-        );
-      }
-    };
-
-  // ==========================================================
-  // SELECT COURSE
-  // ==========================================================
-
-  const toggleSelectCourse =
-    (id: string) => {
-      setSelectedCourses(
-        (previous) => {
-          const next =
-            new Set(previous);
-
-          if (
-            next.has(id)
-          ) {
-            next.delete(id);
-          } else {
-            next.add(id);
-          }
-
-          return next;
-        }
+      addSuccess(
+        course.is_featured
+          ? 'Course removed from featured courses.'
+          : 'Course marked as featured.',
       );
+
+      await fetchCourses(true);
+    } catch (error) {
+      console.error('[AdminCourses] Feature update failed:', error);
+      addError('Could not update the featured status.');
+    } finally {
+      setBusyCourseIds((previous) => {
+        const next = new Set(previous);
+        next.delete(course.id);
+        return next;
+      });
+    }
+  };
+
+  const handleCopyLink = async (course: Course) => {
+    if (!course.slug) {
+      addError('This course does not have a public slug.');
+      return;
+    }
+
+    try {
+      const origin = window.location.origin;
+      const url = `${origin}/academy/courses/${course.slug}`;
+
+      await navigator.clipboard.writeText(url);
+
+      setCopiedId(course.id);
+      addSuccess('Course link copied.');
+
+      window.setTimeout(() => {
+        setCopiedId((current) =>
+          current === course.id ? null : current,
+        );
+      }, 2000);
+    } catch (error) {
+      console.error('[AdminCourses] Copy failed:', error);
+      addError('Could not copy the course link.');
+    }
+  };
+
+  const handleBulkAction = async () => {
+    if (!bulkAction || selectedCourses.size === 0) return;
+
+    const ids = Array.from(selectedCourses);
+
+    const updateByAction: Record<
+      string,
+      Record<string, unknown>
+    > = {
+      publish: {
+        status: 'published',
+      },
+      unpublish: {
+        status: 'draft',
+      },
+      archive: {
+        status: 'archived',
+      },
+      feature: {
+        is_featured: true,
+      },
+      unfeature: {
+        is_featured: false,
+      },
     };
 
-  // ==========================================================
-  // COPY COURSE LINK
-  // ==========================================================
+    const updatePayload = updateByAction[bulkAction];
 
-  const copyCourseLink =
-    async (
-      slug: string
-    ) => {
-      try {
-        const url =
-          `${window.location.origin}/academy/courses/${slug}`;
+    if (!updatePayload) {
+      addError('Select a valid bulk action.');
+      return;
+    }
 
-        await navigator.clipboard.writeText(
-          url
-        );
+    try {
+      const { error } = await supabase
+        .from('academy_courses')
+        .update({
+          ...updatePayload,
+          updated_at: new Date().toISOString(),
+        })
+        .in('id', ids);
 
-        setCopiedId(slug);
+      if (error) throw error;
 
-        addSuccess(
-          'Course link copied to clipboard'
-        );
+      const labels: Record<string, string> = {
+        publish: 'published',
+        unpublish: 'moved to draft',
+        archive: 'archived',
+        feature: 'featured',
+        unfeature: 'removed from featured',
+      };
 
-        window.setTimeout(
-          () => {
-            setCopiedId(null);
-          },
-          3000
-        );
-      } catch (error) {
-        console.error(
-          'Copy error:',
-          error
-        );
-
-        addError(
-          'Failed to copy course link'
-        );
-      }
-    };
-
-  // ==========================================================
-  // FEATURE COURSE
-  // ==========================================================
-
-  const toggleFeatureCourse =
-    async (
-      courseId: string,
-      currentStatus: boolean
-    ) => {
-      try {
-        const {
-          error,
-        } = await supabase
-          .from('academy_courses')
-          .update({
-            is_featured:
-              !currentStatus,
-
-            updated_at:
-              new Date().toISOString(),
-          })
-          .eq(
-            'id',
-            courseId
-          );
-
-        if (error) {
-          throw error;
-        }
-
-        addSuccess(
-          currentStatus
-            ? 'Course unfeatured'
-            : 'Course featured'
-        );
-
-        handleRefresh();
-      } catch (error) {
-        console.error(
-          'Error toggling feature:',
-          error
-        );
-
-        addError(
-          'Failed to update course'
-        );
-      }
-    };
-
-  // ==========================================================
-  // CONFIG HELPERS
-  // ==========================================================
-
-  const getStatusConfig =
-    (status: string) => {
-      return (
-        STATUS_CONFIG[
-          status as keyof typeof STATUS_CONFIG
-        ] ||
-        STATUS_CONFIG.draft
+      addSuccess(
+        `${ids.length} course(s) ${labels[bulkAction]}.`,
       );
-    };
 
-  const getDifficultyConfig =
-    (
-      difficulty: string
-    ) => {
-      return (
-        DIFFICULTY_CONFIG[
-          difficulty as keyof typeof DIFFICULTY_CONFIG
-        ] ||
-        DIFFICULTY_CONFIG.beginner
-      );
-    };
+      setSelectedCourses(new Set());
+      setBulkAction('');
 
-  // ==========================================================
-  // LOADING
-  // ==========================================================
+      await fetchCourses(true);
+    } catch (error) {
+      console.error('[AdminCourses] Bulk action failed:', error);
+      addError('The bulk action could not be completed.');
+    }
+  };
 
-  if (isLoading) {
-    return (
-      <AdminCoursesSkeleton />
-    );
-  }
-
-  // ==========================================================
-  // ACCESS DENIED
-  // ==========================================================
+  const clearFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    setDifficultyFilter('all');
+    setSortBy('newest');
+    setCurrentPage(1);
+    setSelectedCourses(new Set());
+  };
 
   if (!isAdmin) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4">
-        <div className="text-center space-y-4">
-          <div className="h-20 w-20 rounded-full bg-muted/20 flex items-center justify-center border border-border/30 mx-auto">
-            <Lock className="h-10 w-10 text-muted-foreground/40" />
-          </div>
+      <div className="mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center px-5 text-center">
+        <ShieldAlert className="h-10 w-10 text-destructive" />
 
-          <h2 className="text-2xl font-bold">
-            Access Denied
-          </h2>
+        <h1 className="mt-4 text-xl font-semibold">
+          Administrator access required
+        </h1>
 
-          <p className="text-muted-foreground">
-            You don&apos;t have permission
-            to access this page.
-          </p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          You do not have permission to manage Academy courses.
+        </p>
 
-          <Button
-            onClick={() =>
-              router.push('/')
-            }
-            className="rounded-xl"
-          >
-            Go Home
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-5 rounded-xl"
+          onClick={() => router.push('/')}
+        >
+          Return home
+        </Button>
       </div>
     );
   }
 
-  // ==========================================================
-  // MAIN UI
-  // ==========================================================
+  const statCards = [
+    {
+      label: 'Total courses',
+      value: stats.total,
+      icon: BookOpen,
+      color: 'bg-primary/10 text-primary',
+    },
+    {
+      label: 'Published',
+      value: stats.published,
+      icon: CheckCircle2,
+      color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    },
+    {
+      label: 'Drafts',
+      value: stats.draft,
+      icon: FileText,
+      color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+    },
+    {
+      label: 'Enrollments',
+      value: stats.enrollments,
+      icon: Users,
+      color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
+    },
+    {
+      label: 'Modules',
+      value: stats.modules,
+      icon: Layers3,
+      color: 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
+    },
+    {
+      label: 'Lessons',
+      value: stats.lessons,
+      icon: GraduationCap,
+      color: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400',
+    },
+    {
+      label: 'Average rating',
+      value: stats.averageRating
+        ? stats.averageRating.toFixed(1)
+        : '—',
+      icon: Star,
+      color: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
+    },
+    {
+      label: 'Archived',
+      value: stats.archived,
+      icon: Archive,
+      color: 'bg-slate-500/10 text-slate-600 dark:text-slate-400',
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="mx-auto w-full max-w-[1800px] min-w-0 space-y-5 px-3 py-5 sm:space-y-7 sm:px-5 sm:py-7 lg:px-8">
+      {/* Header */}
 
-      {/* AMBIENT BACKGROUND */}
-
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 blur-[120px] rounded-full" />
-
-        <div className="absolute bottom-1/3 right-10 w-[400px] h-[400px] bg-sky-500/5 blur-[100px] rounded-full" />
-
-        <div className="absolute top-1/2 left-10 w-[300px] h-[300px] bg-purple-500/5 blur-[80px] rounded-full" />
-      </div>
-
-      {/* HEADER */}
-
-      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">
-                Manage Courses
-              </h1>
-
-              <p className="text-muted-foreground text-sm mt-1">
-                Create, edit, and manage all academy courses
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRefresh}
-                className="gap-2 rounded-xl"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Refresh
-              </Button>
-
-              <Link href="/admin/academy/courses/new">
-                <Button className="gap-2 rounded-xl shadow-lg shadow-primary/20">
-                  <Plus className="h-4 w-4" />
-                  New Course
-                </Button>
-              </Link>
-
-            </div>
-
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-primary">
+            <GraduationCap className="h-4 w-4" />
+            Academy management
           </div>
 
+          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+            Courses
+          </h1>
+
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Manage your learning content, course visibility, and
+            student engagement from one place.
+          </p>
         </div>
-      </div>
 
-      {/* STATS */}
-
-      {stats && (
-        <div className="container mx-auto px-4 py-6 max-w-7xl">
-
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
-
-            <StatCard
-              label="Courses"
-              value={stats.total}
-              icon={BookOpen}
-              color="primary"
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 flex-1 rounded-xl sm:flex-none"
+            disabled={isRefreshing}
+            onClick={() => void fetchCourses(true)}
+          >
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${
+                isRefreshing ? 'animate-spin' : ''
+              }`}
             />
+            Refresh
+          </Button>
 
-            <StatCard
-              label="Published"
-              value={stats.published}
-              icon={CheckCircle2}
-              color="emerald"
-            />
-
-            <StatCard
-              label="Draft"
-              value={stats.draft}
-              icon={FileText}
-              color="amber"
-            />
-
-            <StatCard
-              label="Archived"
-              value={stats.archived}
-              icon={Archive}
-              color="muted"
-            />
-
-            <StatCard
-              label="Featured"
-              value={stats.featured}
-              icon={Crown}
-              color="amber"
-            />
-
-            <StatCard
-              label="Modules"
-              value={stats.total_modules}
-              icon={ListIcon}
-              color="blue"
-            />
-
-            <StatCard
-              label="Lessons"
-              value={stats.total_lessons}
-              icon={BookOpen}
-              color="purple"
-            />
-
-            <StatCard
-              label="Enrollments"
-              value={stats.total_enrollments}
-              icon={Users}
-              color="emerald"
-            />
-
-          </div>
-
+          <Button
+            asChild
+            className="h-10 flex-1 rounded-xl sm:flex-none"
+          >
+            <Link href="/admin/academy/courses/new">
+              <Plus className="mr-2 h-4 w-4" />
+              New course
+            </Link>
+          </Button>
         </div>
-      )}
+      </header>
 
-      {/* FILTERS */}
+      {/* Statistics */}
 
-      <div className="container mx-auto px-4 pb-8 max-w-7xl">
+      <section
+        aria-label="Course statistics"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-8"
+      >
+        {statCards.map((stat) => {
+          const Icon = stat.icon;
 
-        <div className="flex flex-col md:flex-row gap-4 mb-6">
+          return (
+            <Card
+              key={stat.label}
+              className="min-w-0 rounded-2xl border-border/60 bg-card/70 p-3 shadow-sm sm:p-4"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] leading-4 text-muted-foreground sm:text-xs">
+                    {stat.label}
+                  </p>
 
-          <div className="relative flex-1">
+                  <p className="mt-2 truncate text-xl font-bold tracking-tight sm:text-2xl">
+                    {isLoading ? '—' : formatNumber(stat.value)}
+                  </p>
+                </div>
 
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${stat.color}`}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </section>
+
+      {/* Search and filters */}
+
+      <section className="rounded-2xl border border-border/60 bg-card/70 p-3 shadow-sm sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
             <Input
-              placeholder="Search courses by title, description, category..."
               value={searchQuery}
-              onChange={(event) =>
-                setSearchQuery(
-                  event.target.value
-                )
-              }
-              className="pl-9 h-10 bg-background/50 border-border/40 rounded-xl"
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search courses, descriptions, categories..."
+              aria-label="Search courses"
+              className="h-11 rounded-xl border-border/60 pl-9 pr-9"
             />
 
             {searchQuery && (
               <button
                 type="button"
-                onClick={() =>
-                  setSearchQuery('')
-                }
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
-
           </div>
 
-          <div className="flex gap-2 flex-wrap">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:w-auto">
+            <label className="min-w-0">
+              <span className="sr-only">Filter by status</span>
 
-            {/* STATUS — Native select */}
-            <select
-              value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value)
-              }
-              className={cn(nativeSelectClassName, 'w-[130px]')}
-              style={nativeSelectStyle}
-            >
-              <option value="all">All Status</option>
-              <option value="published">Published</option>
-              <option value="draft">Draft</option>
-              <option value="archived">Archived</option>
-            </select>
+              <select
+                value={statusFilter}
+                onChange={(event) =>
+                  setStatusFilter(event.target.value)
+                }
+                className={selectClasses}
+              >
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            {/* DIFFICULTY — Native select */}
-            <select
-              value={difficultyFilter}
-              onChange={(event) =>
-                setDifficultyFilter(event.target.value)
-              }
-              className={cn(nativeSelectClassName, 'w-[130px]')}
-              style={nativeSelectStyle}
-            >
-              <option value="all">All Levels</option>
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-              <option value="expert">Expert</option>
-            </select>
+            <label className="min-w-0">
+              <span className="sr-only">Filter by difficulty</span>
 
-            {/* SORT — Native select */}
-            <select
-              value={sortBy}
-              onChange={(event) =>
-                setSortBy(event.target.value)
-              }
-              className={cn(nativeSelectClassName, 'w-[130px]')}
-              style={nativeSelectStyle}
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              <select
+                value={difficultyFilter}
+                onChange={(event) =>
+                  setDifficultyFilter(event.target.value)
+                }
+                className={selectClasses}
+              >
+                {DIFFICULTY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
+            <label className="min-w-0">
+              <span className="sr-only">Sort courses</span>
+
+              <select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value)}
+                className={selectClasses}
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-
         </div>
 
-        {/* BULK ACTIONS */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Filter className="h-3.5 w-3.5" />
 
-        {selectedCourses.size > 0 && (
-          <div className="flex items-center gap-3 p-2 bg-primary/5 rounded-xl border border-primary/20 mb-4">
-
-            <span className="text-sm font-medium">
-              {selectedCourses.size}{' '}
-              course
-              {selectedCourses.size >
-              1
-                ? 's'
-                : ''}{' '}
-              selected
+            <span>
+              {isLoading
+                ? 'Loading courses...'
+                : `${formatNumber(totalCount)} course${totalCount === 1 ? '' : 's'} found`}
             </span>
 
-            <div className="h-4 w-px bg-border" />
-
-            <DropdownMenu
-              open={
-                isBulkActionOpen
-              }
-              onOpenChange={
-                setIsBulkActionOpen
-              }
-            >
-              <DropdownMenuTrigger
-                asChild
-              >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-2"
-                >
-                  Bulk Actions
-                  <ChevronDown className="h-3 w-3" />
-                </Button>
-              </DropdownMenuTrigger>
-
-              <DropdownMenuContent align="end">
-
-                <DropdownMenuLabel>
-                  Bulk Actions
-                </DropdownMenuLabel>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem
-                  onClick={() =>
-                    handleBulkAction(
-                      'publish'
-                    )
-                  }
-                >
-                  <CheckCircle2 className="h-4 w-4 mr-2 text-emerald-500" />
-                  Publish
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  onClick={() =>
-                    handleBulkAction(
-                      'unpublish'
-                    )
-                  }
-                >
-                  <FileText className="h-4 w-4 mr-2 text-amber-500" />
-                  Unpublish
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  onClick={() =>
-                    handleBulkAction(
-                      'archive'
-                    )
-                  }
-                >
-                  <Archive className="h-4 w-4 mr-2" />
-                  Archive
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  onClick={() =>
-                    handleBulkAction(
-                      'feature'
-                    )
-                  }
-                >
-                  <Crown className="h-4 w-4 mr-2 text-amber-500" />
-                  Feature
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  onClick={() =>
-                    handleBulkAction(
-                      'unfeature'
-                    )
-                  }
-                >
-                  <X className="h-4 w-4 mr-2" />
-                  Unfeature
-                </DropdownMenuItem>
-
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                setSelectedCourses(
-                  new Set()
-                )
-              }
-              className="text-muted-foreground"
-            >
-              <X className="h-3 w-3 mr-1" />
-              Clear
-            </Button>
-
+            {hasActiveFilters && (
+              <Badge variant="secondary" className="rounded-lg">
+                Filters active
+              </Badge>
+            )}
           </div>
-        )}
 
-        {/* RESULTS */}
-
-        <div className="flex items-center justify-between mb-4">
-
-          <p className="text-sm text-muted-foreground">
-            Showing{' '}
-            <span className="font-medium text-foreground">
-              {courses.length}
-            </span>{' '}
-            of{' '}
-            <span className="font-medium text-foreground">
-              {totalCount}
-            </span>{' '}
-            courses
-          </p>
-
-          {courses.length !==
-            totalCount && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setStatusFilter(
-                  'all'
-                );
-                setDifficultyFilter(
-                  'all'
-                );
-                setSortBy(
-                  'newest'
-                );
-              }}
-              className="text-xs"
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-xs font-medium text-primary hover:underline"
             >
               Clear filters
-            </Button>
+            </button>
           )}
-
         </div>
+      </section>
 
-        {/* TABLE */}
+      {/* Bulk actions */}
 
-        <Card className="overflow-hidden bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+      {selectedCourses.size > 0 && (
+        <section className="sticky top-2 z-20 flex flex-col gap-3 rounded-2xl border border-primary/20 bg-background/95 p-3 shadow-lg backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2 text-sm">
+            <CheckCircle2 className="h-4 w-4 text-primary" />
 
-          <div className="overflow-x-auto">
+            <span className="font-semibold">
+              {selectedCourses.size} selected
+            </span>
 
-            <table className="w-full text-sm">
+            <button
+              type="button"
+              onClick={() => setSelectedCourses(new Set())}
+              className="ml-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              Clear
+            </button>
+          </div>
 
-              <thead>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label>
+              <span className="sr-only">Choose bulk action</span>
 
-                <tr className="border-b border-border/50 bg-muted/20">
+              <select
+                value={bulkAction}
+                onChange={(event) => setBulkAction(event.target.value)}
+                className={selectClasses}
+              >
+                <option value="">Choose bulk action</option>
+                <option value="publish">Publish selected</option>
+                <option value="unpublish">Move to drafts</option>
+                <option value="archive">Archive selected</option>
+                <option value="feature">Feature selected</option>
+                <option value="unfeature">Unfeature selected</option>
+              </select>
+            </label>
 
-                  <th className="text-left px-4 py-3 w-10">
-                    <input
-                      type="checkbox"
-                      checked={
-                        courses.length >
-                          0 &&
-                        selectedCourses.size ===
-                          courses.length
-                      }
-                      onChange={
-                        toggleSelectAll
-                      }
-                      className="rounded border-border/60"
-                    />
-                  </th>
+            <Button
+              type="button"
+              onClick={() => void handleBulkAction()}
+              disabled={!bulkAction || isRefreshing}
+              className="h-10 rounded-xl"
+            >
+              Apply action
+            </Button>
+          </div>
+        </section>
+      )}
 
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Course
-                  </th>
+      {/* Course list */}
 
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Level
-                  </th>
+      <section aria-label="Courses list">
+        {isLoading ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:hidden">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <Card
+                key={index}
+                className="rounded-2xl border-border/60 p-4"
+              >
+                <div className="flex gap-3">
+                  <Skeleton className="h-14 w-14 rounded-xl" />
 
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Price
-                  </th>
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-20" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-3 w-2/3" />
+                  </div>
+                </div>
 
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Content
-                  </th>
+                <Skeleton className="mt-5 h-14 w-full rounded-xl" />
+                <Skeleton className="mt-3 h-9 w-full rounded-xl" />
+              </Card>
+            ))}
+          </div>
+        ) : courses.length === 0 ? (
+          <EmptyState
+            hasFilters={hasActiveFilters}
+            onClear={clearFilters}
+          />
+        ) : (
+          <>
+            {/* Mobile and tablet cards */}
 
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Enrollments
-                  </th>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:hidden">
+              {courses.map((course) => (
+                <CourseCard
+                  key={course.id}
+                  course={course}
+                  selected={selectedCourses.has(course.id)}
+                  busy={busyCourseIds.has(course.id)}
+                  onSelect={toggleCourseSelection}
+                  onArchive={openArchiveDialog}
+                  onDelete={openDeleteDialog}
+                  onToggleFeature={handleToggleFeature}
+                  onCopy={handleCopyLink}
+                  copied={copiedId === course.id}
+                />
+              ))}
+            </div>
 
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Rating
-                  </th>
+            {/* Desktop table */}
 
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Status
-                  </th>
+            <div className="hidden overflow-hidden rounded-2xl border border-border/60 bg-card/70 shadow-sm xl:block">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[1120px] border-collapse text-left text-sm">
+                  <thead className="border-b border-border/60 bg-muted/30">
+                    <tr>
+                      <th className="w-12 px-4 py-4">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all visible courses"
+                          checked={allVisibleSelected}
+                          onChange={(event) =>
+                            toggleSelectAll(event.target.checked)
+                          }
+                          className="h-4 w-4 cursor-pointer accent-primary"
+                        />
+                      </th>
 
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Created
-                  </th>
+                      <th className="px-4 py-4 font-medium text-muted-foreground">
+                        Course
+                      </th>
 
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Actions
-                  </th>
+                      <th className="px-4 py-4 font-medium text-muted-foreground">
+                        Status
+                      </th>
 
-                </tr>
+                      <th className="px-4 py-4 font-medium text-muted-foreground">
+                        Level
+                      </th>
 
-              </thead>
+                      <th className="px-4 py-4 font-medium text-muted-foreground">
+                        Content
+                      </th>
 
-              <tbody>
+                      <th className="px-4 py-4 font-medium text-muted-foreground">
+                        Students
+                      </th>
 
-                {courses.length > 0 ? (
-                  courses.map(
-                    (course) => {
-                      const statusConfig =
-                        getStatusConfig(
-                          course.status
-                        );
+                      <th className="px-4 py-4 font-medium text-muted-foreground">
+                        Rating
+                      </th>
 
-                      const difficultyConfig =
-                        getDifficultyConfig(
-                          course.difficulty
-                        );
+                      <th className="px-4 py-4 font-medium text-muted-foreground">
+                        Price
+                      </th>
 
-                      const StatusIcon =
-                        statusConfig.icon;
+                      <th className="px-4 py-4 font-medium text-muted-foreground">
+                        Created
+                      </th>
+
+                      <th className="px-4 py-4 text-right font-medium text-muted-foreground">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-border/50">
+                    {courses.map((course) => {
+                      const thumbnail =
+                        course.thumbnail_url ||
+                        course.image_url ||
+                        null;
 
                       return (
                         <tr
-                          key={
-                            course.id
-                          }
-                          className={cn(
-                            'border-b border-border/30 hover:bg-muted/10 transition-colors',
-                            selectedCourses.has(
-                              course.id
-                            ) &&
-                              'bg-primary/5'
-                          )}
+                          key={course.id}
+                          className="transition-colors hover:bg-muted/20"
                         >
-
-                          <td className="px-4 py-3">
-
+                          <td className="px-4 py-4">
                             <input
                               type="checkbox"
-                              checked={selectedCourses.has(
-                                course.id
-                              )}
-                              onChange={() =>
-                                toggleSelectCourse(
-                                  course.id
+                              aria-label={`Select ${course.title}`}
+                              checked={selectedCourses.has(course.id)}
+                              onChange={(event) =>
+                                toggleCourseSelection(
+                                  course.id,
+                                  event.target.checked,
                                 )
                               }
-                              className="rounded border-border/60"
+                              className="h-4 w-4 cursor-pointer accent-primary"
                             />
-
                           </td>
 
-                          <td className="px-4 py-3 min-w-[280px]">
+                          <td className="max-w-[300px] px-4 py-4">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-muted">
+                                {thumbnail ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={thumbnail}
+                                    alt=""
+                                    loading="lazy"
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <BookOpen className="h-5 w-5 text-muted-foreground" />
+                                )}
+                              </div>
 
-                            <div>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="truncate font-semibold">
+                                    {course.title}
+                                  </span>
 
-                              <div className="flex items-center gap-2">
+                                  {course.is_featured && (
+                                    <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" />
+                                  )}
+                                </div>
 
+                                <p className="mt-1 truncate text-xs text-muted-foreground">
+                                  {course.category || 'Uncategorized'}
+                                  {' · '}
+                                  /{course.slug}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <Badge
+                              variant="outline"
+                              className={`rounded-lg capitalize ${getStatusClasses(course.status)}`}
+                            >
+                              {course.status}
+                            </Badge>
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <Badge
+                              variant="secondary"
+                              className={`rounded-lg capitalize ${getDifficultyClasses(course.difficulty)}`}
+                            >
+                              {course.difficulty || '—'}
+                            </Badge>
+                          </td>
+
+                          <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground">
+                              {course.modules_count}
+                            </span>
+                            {' modules · '}
+                            <span className="font-medium text-foreground">
+                              {course.lessons_count}
+                            </span>
+                            {' lessons'}
+                          </td>
+
+                          <td className="px-4 py-4">
+                            {formatNumber(course.enrolled_count)}
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <span className="inline-flex items-center gap-1">
+                              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                              {course.rating > 0
+                                ? course.rating.toFixed(1)
+                                : '—'}
+                            </span>
+                          </td>
+
+                          <td className="whitespace-nowrap px-4 py-4 text-xs">
+                            {course.is_free
+                              ? 'Free'
+                              : formatCurrency(
+                                  Number(course.price || 0),
+                                  String(course.currency || 'USD'),
+                                )}
+                          </td>
+
+                          <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">
+                            {formatDate(course.created_at)}
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                asChild
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-9 w-9 rounded-xl"
+                                title="Edit course"
+                              >
                                 <Link
                                   href={`/admin/academy/courses/${course.id}/edit`}
-                                  className="font-medium hover:text-primary transition-colors"
                                 >
-                                  {course.title}
+                                  <Settings2 className="h-4 w-4" />
                                 </Link>
+                              </Button>
 
-                                {course.is_featured && (
-                                  <Crown className="h-3.5 w-3.5 text-amber-500" />
-                                )}
-
-                              </div>
-
-                              <div className="text-xs text-muted-foreground line-clamp-1 mt-1">
-                                {course.category ||
-                                  'Uncategorized'}
-                                {' • '}
-                                {course.estimated_duration ||
-                                  0}{' '}
-                                min
-                              </div>
-
-                              {course.instructor && (
-                                <div className="text-xs text-muted-foreground/60 mt-0.5">
-                                  By{' '}
-                                  {
-                                    course.instructor
-                                  }
-                                </div>
-                              )}
-
-                            </div>
-
-                          </td>
-
-                          <td className="px-4 py-3">
-
-                            <Badge
-                              className={cn(
-                                'text-[10px] font-medium border',
-                                difficultyConfig.color
-                              )}
-                            >
-                              {
-                                difficultyConfig.emoji
-                              }{' '}
-                              {
-                                difficultyConfig.label
-                              }
-                            </Badge>
-
-                          </td>
-
-                          <td className="px-4 py-3">
-
-                            {course.is_free ? (
-                              <span className="font-medium text-emerald-500">
-                                Free
-                              </span>
-                            ) : (
-                              <span className="font-medium">
-                                {formatCurrency(
-                                  Number(
-                                    course.price ||
-                                      0
-                                  ),
-                                  course.currency ||
-                                    'USD'
-                                )}
-                              </span>
-                            )}
-
-                          </td>
-
-                          <td className="px-4 py-3">
-
-                            <div className="space-y-1">
-
-                              <div className="flex items-center gap-1 text-xs">
-                                <ListIcon className="h-3.5 w-3.5 text-muted-foreground" />
-
-                                <span className="font-medium">
-                                  {
-                                    course.modules_count
-                                  }
-                                </span>
-
-                                <span className="text-muted-foreground">
-                                  modules
-                                </span>
-                              </div>
-
-                              <div className="flex items-center gap-1 text-xs">
-                                <BookOpen className="h-3.5 w-3.5 text-muted-foreground" />
-
-                                <span className="font-medium">
-                                  {
-                                    course.lessons_count
-                                  }
-                                </span>
-
-                                <span className="text-muted-foreground">
-                                  lessons
-                                </span>
-                              </div>
-
-                            </div>
-
-                          </td>
-
-                          <td className="px-4 py-3">
-
-                            <div className="flex items-center gap-1">
-
-                              <Users className="h-3.5 w-3.5 text-muted-foreground" />
-
-                              <span className="font-medium">
-                                {
-                                  course.enrolled_count
-                                }
-                              </span>
-
-                            </div>
-
-                          </td>
-
-                          <td className="px-4 py-3">
-
-                            <div className="flex items-center gap-1">
-
-                              <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-
-                              <span>
-                                {course.rating
-                                  ? course.rating.toFixed(
-                                      1
-                                    )
-                                  : '0.0'}
-                              </span>
-
-                            </div>
-
-                          </td>
-
-                          <td className="px-4 py-3">
-
-                            <Badge
-                              className={
-                                statusConfig.className
-                              }
-                            >
-                              <StatusIcon className="h-3 w-3 mr-1" />
-
-                              {
-                                statusConfig.label
-                              }
-                            </Badge>
-
-                          </td>
-
-                          <td className="px-4 py-3">
-
-                            <span className="text-xs text-muted-foreground">
-                              {formatDate(
-                                course.created_at
-                              )}
-                            </span>
-
-                          </td>
-
-                          <td className="px-4 py-3 text-right">
-
-                            <div className="flex items-center justify-end gap-0.5">
-
-                              <TooltipProvider>
-                                <Tooltip>
-
-                                  <TooltipTrigger
-                                    asChild
-                                  >
-                                    <Link
-                                      href={`/academy/courses/${course.slug}`}
-                                      target="_blank"
-                                    >
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8 text-muted-foreground hover:text-primary"
-                                      >
-                                        <ExternalLink className="h-4 w-4" />
-                                      </Button>
-                                    </Link>
-                                  </TooltipTrigger>
-
-                                  <TooltipContent>
-                                    View on site
-                                  </TooltipContent>
-
-                                </Tooltip>
-                              </TooltipProvider>
-
-                              <TooltipProvider>
-                                <Tooltip>
-
-                                  <TooltipTrigger
-                                    asChild
-                                  >
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-muted-foreground hover:text-primary"
-                                      onClick={() =>
-                                        copyCourseLink(
-                                          course.slug
-                                        )
-                                      }
-                                    >
-                                      {copiedId ===
-                                      course.slug ? (
-                                        <Check className="h-4 w-4 text-emerald-500" />
-                                      ) : (
-                                        <Copy className="h-4 w-4" />
-                                      )}
-                                    </Button>
-                                  </TooltipTrigger>
-
-                                  <TooltipContent>
-                                    Copy link
-                                  </TooltipContent>
-
-                                </Tooltip>
-                              </TooltipProvider>
-
-                              <TooltipProvider>
-                                <Tooltip>
-
-                                  <TooltipTrigger
-                                    asChild
-                                  >
-                                    <Link
-                                      href={`/admin/academy/courses/${course.id}/edit`}
-                                    >
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8 text-muted-foreground hover:text-primary"
-                                      >
-                                        <Edit className="h-4 w-4" />
-                                      </Button>
-                                    </Link>
-                                  </TooltipTrigger>
-
-                                  <TooltipContent>
-                                    Edit course
-                                  </TooltipContent>
-
-                                </Tooltip>
-                              </TooltipProvider>
-
-                              <DropdownMenu>
-
-                                <DropdownMenuTrigger
-                                  asChild
+                              <Button
+                                asChild
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-9 w-9 rounded-xl"
+                                title="Manage lessons"
+                              >
+                                <Link
+                                  href={`/admin/academy/courses/${course.id}/lessons`}
                                 >
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-muted-foreground hover:text-primary"
-                                  >
-                                    <MoreVertical className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
+                                  <BookOpen className="h-4 w-4" />
+                                </Link>
+                              </Button>
 
-                                <DropdownMenuContent align="end">
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-9 w-9 rounded-xl"
+                                title="Copy public link"
+                                onClick={() =>
+                                  void handleCopyLink(course)
+                                }
+                              >
+                                {copiedId === course.id ? (
+                                  <Check className="h-4 w-4 text-emerald-500" />
+                                ) : (
+                                  <Copy className="h-4 w-4" />
+                                )}
+                              </Button>
 
-                                  <DropdownMenuItem>
-                                    <Link
-                                      href={`/admin/academy/courses/${course.id}/lessons`}
-                                      className="flex items-center w-full"
-                                    >
-                                      <ListIcon className="h-4 w-4 mr-2" />
-                                      Manage Lessons
-                                    </Link>
-                                  </DropdownMenuItem>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-9 w-9 rounded-xl"
+                                title={
+                                  course.is_featured
+                                    ? 'Remove featured status'
+                                    : 'Feature course'
+                                }
+                                disabled={busyCourseIds.has(course.id)}
+                                onClick={() =>
+                                  void handleToggleFeature(course)
+                                }
+                              >
+                                <Star
+                                  className={`h-4 w-4 ${
+                                    course.is_featured
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : ''
+                                  }`}
+                                />
+                              </Button>
 
-                                  <DropdownMenuItem>
-                                    <Link
-                                      href={`/admin/academy/courses/${course.id}/exam`}
-                                      className="flex items-center w-full"
-                                    >
-                                      <Target className="h-4 w-4 mr-2" />
-                                      Manage Exams
-                                    </Link>
-                                  </DropdownMenuItem>
+                              {course.status !== 'archived' && (
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-9 w-9 rounded-xl"
+                                  title="Archive course"
+                                  onClick={() =>
+                                    openArchiveDialog(course)
+                                  }
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </Button>
+                              )}
 
-                                  <DropdownMenuSeparator />
-
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      toggleFeatureCourse(
-                                        course.id,
-                                        course.is_featured
-                                      )
-                                    }
-                                  >
-                                    {course.is_featured ? (
-                                      <>
-                                        <X className="h-4 w-4 mr-2" />
-                                        Unfeature
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Crown className="h-4 w-4 mr-2 text-amber-500" />
-                                        Feature
-                                      </>
-                                    )}
-                                  </DropdownMenuItem>
-
-                                  <DropdownMenuItem>
-                                    <Link
-                                      href={`/admin/academy/courses/${course.id}/duplicate`}
-                                      className="flex items-center w-full"
-                                    >
-                                      <Copy className="h-4 w-4 mr-2" />
-                                      Duplicate
-                                    </Link>
-                                  </DropdownMenuItem>
-
-                                  <DropdownMenuSeparator />
-
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      openArchiveDialog(course)
-                                    }
-                                  >
-                                    <Archive className="h-4 w-4 mr-2" />
-                                    Archive
-                                  </DropdownMenuItem>
-
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      openDeleteDialog(course)
-                                    }
-                                    className="text-rose-500 focus:text-rose-500"
-                                  >
-                                    <Trash2 className="h-4 w-4 mr-2" />
-                                    Delete Permanently
-                                  </DropdownMenuItem>
-
-                                </DropdownMenuContent>
-
-                              </DropdownMenu>
-
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-9 w-9 rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                title="Delete course"
+                                onClick={() =>
+                                  openDeleteDialog(course)
+                                }
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
                             </div>
-
                           </td>
-
                         </tr>
                       );
-                    }
-                  )
-                ) : (
-                  <tr>
-
-                    <td
-                      colSpan={10}
-                      className="px-4 py-16 text-center"
-                    >
-
-                      <div className="flex flex-col items-center gap-3">
-
-                        <div className="h-14 w-14 rounded-full bg-muted/20 flex items-center justify-center">
-                          <BookOpen className="h-7 w-7 text-muted-foreground/40" />
-                        </div>
-
-                        <p className="text-sm font-medium">
-                          No courses found
-                        </p>
-
-                        <p className="text-xs text-muted-foreground max-w-sm">
-                          {searchQuery ||
-                          statusFilter !==
-                            'all' ||
-                          difficultyFilter !==
-                            'all'
-                            ? 'Try adjusting your search or filters.'
-                            : 'Create your first academy course to get started.'}
-                        </p>
-
-                        {!searchQuery &&
-                          statusFilter ===
-                            'all' &&
-                          difficultyFilter ===
-                            'all' && (
-                            <Link href="/admin/academy/courses/new">
-                              <Button
-                                size="sm"
-                                className="mt-2 gap-2"
-                              >
-                                <Plus className="h-4 w-4" />
-                                Create Course
-                              </Button>
-                            </Link>
-                          )}
-
-                      </div>
-
-                    </td>
-
-                  </tr>
-                )}
-
-              </tbody>
-
-            </table>
-
-          </div>
-
-          {/* PAGINATION */}
-
-          {totalCount >
-            ITEMS_PER_PAGE && (
-            <div className="px-4 py-3 border-t border-border/50 bg-muted/10">
-
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
-
-                <p className="text-sm text-muted-foreground">
-                  Showing{' '}
-                  <span className="font-medium">
-                    {(currentPage -
-                      1) *
-                      ITEMS_PER_PAGE +
-                      1}
-                  </span>{' '}
-                  to{' '}
-                  <span className="font-medium">
-                    {Math.min(
-                      currentPage *
-                        ITEMS_PER_PAGE,
-                      totalCount
-                    )}
-                  </span>{' '}
-                  of{' '}
-                  <span className="font-medium">
-                    {totalCount}
-                  </span>{' '}
-                  courses
-                </p>
-
-                <div className="flex gap-2">
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setCurrentPage(
-                        (page) =>
-                          Math.max(
-                            1,
-                            page - 1
-                          )
-                      )
-                    }
-                    disabled={
-                      currentPage ===
-                      1
-                    }
-                    className="gap-1"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                    Previous
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setCurrentPage(
-                        (page) =>
-                          page + 1
-                      )
-                    }
-                    disabled={
-                      currentPage *
-                        ITEMS_PER_PAGE >=
-                      totalCount
-                    }
-                    className="gap-1"
-                  >
-                    Next
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-
-                </div>
-
+                    })}
+                  </tbody>
+                </table>
               </div>
-
             </div>
-          )}
+          </>
+        )}
+      </section>
 
-        </Card>
+      {/* Pagination */}
 
-      </div>
-
-      {/* =====================================================
-          ARCHIVE DIALOG
-      ===================================================== */}
-
-      <Dialog
-        open={
-          archiveDialogOpen
-        }
-        onOpenChange={
-          setArchiveDialogOpen
-        }
-      >
-
-        <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
-
-          <DialogHeader>
-
-            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
-
-              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                <Archive className="h-5 w-5 text-amber-500" />
-              </div>
-
-              Archive Course
-
-            </DialogTitle>
-
-            <DialogDescription>
-              Are you sure you want to archive{' '}
-              <strong>
-                &quot;
-                {
-                  courseToArchive?.title
-                }
-                &quot;
-              </strong>
-              ?
-            </DialogDescription>
-
-          </DialogHeader>
-
-          <div className="space-y-4 py-4">
-
-            <div className="p-4 bg-muted/20 rounded-xl border border-border/40 text-sm text-muted-foreground">
-
-              <p>
-                This action will:
-              </p>
-
-              <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
-
-                <li>
-                  Hide the course
-                  from public view
-                </li>
-
-                <li>
-                  Preserve all
-                  course data
-                </li>
-
-                <li>
-                  Preserve existing
-                  enrollments
-                </li>
-
-                <li>
-                  Allow the course
-                  to be restored later
-                </li>
-
-              </ul>
-
-            </div>
-
-            {courseToArchive &&
-              courseToArchive.enrolled_count >
-                0 && (
-                <div className="bg-amber-500/10 p-4 rounded-xl border border-amber-500/20 text-sm text-amber-500 flex items-start gap-2.5">
-
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-
-                  <span>
-                    This course has{' '}
-                    <strong>
-                      {
-                        courseToArchive.enrolled_count
-                      }
-                    </strong>{' '}
-                    enrollment(s).
-                    They will remain
-                    associated with
-                    the course.
-                  </span>
-
-                </div>
+      {!isLoading && totalCount > 0 && (
+        <footer className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card/60 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <p className="text-xs leading-5 text-muted-foreground">
+            Showing{' '}
+            <span className="font-medium text-foreground">
+              {(currentPage - 1) * ITEMS_PER_PAGE + 1}
+            </span>
+            {'–'}
+            <span className="font-medium text-foreground">
+              {Math.min(
+                currentPage * ITEMS_PER_PAGE,
+                totalCount,
               )}
+            </span>
+            {' of '}
+            <span className="font-medium text-foreground">
+              {formatNumber(totalCount)}
+            </span>
+            {' courses'}
+          </p>
 
-          </div>
+          <div className="flex items-center justify-between gap-3 sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-xl"
+              disabled={currentPage <= 1}
+              onClick={() =>
+                setCurrentPage((page) => Math.max(1, page - 1))
+              }
+            >
+              <ChevronLeft className="mr-1 h-4 w-4" />
+              Previous
+            </Button>
 
-          <DialogFooter className="gap-2">
+            <span className="min-w-[75px] text-center text-xs text-muted-foreground">
+              Page {currentPage} of {totalPages}
+            </span>
 
             <Button
+              type="button"
               variant="outline"
+              size="sm"
+              className="h-9 rounded-xl"
+              disabled={currentPage >= totalPages}
               onClick={() =>
-                setArchiveDialogOpen(
-                  false
+                setCurrentPage((page) =>
+                  Math.min(totalPages, page + 1),
                 )
               }
-              className="rounded-xl"
-              disabled={isArchiving}
             >
-              Cancel
+              Next
+              <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
+          </div>
+        </footer>
+      )}
 
-            <Button
-              onClick={
-                handleArchiveCourse
-              }
-              disabled={
-                isArchiving
-              }
-              className="rounded-xl gap-2 bg-amber-500 hover:bg-amber-600 text-white"
-            >
+      {/* Native archive confirmation */}
 
-              {isArchiving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Archiving...
-                </>
-              ) : (
-                <>
-                  <Archive className="h-4 w-4" />
-                  Archive Course
-                </>
-              )}
-
-            </Button>
-
-          </DialogFooter>
-
-        </DialogContent>
-
-      </Dialog>
-
-      {/* =====================================================
-          COURSE DELETION DIALOG
-      ===================================================== */}
-
-      <Dialog
-        open={deleteDialogOpen}
-        onOpenChange={(open) => {
-          if (isDeleting) {
-            return;
-          }
-
-          setDeleteDialogOpen(open);
-
-          if (!open) {
-            setCourseToDelete(null);
-            setDeleteMode('content_only');
-          }
-        }}
+      <NativeDialog
+        dialogRef={archiveDialogRef}
+        title="Archive course"
+        description="The course will be marked as archived. Review its status before continuing."
+        onClose={closeArchiveDialog}
       >
-        <DialogContent className="sm:max-w-lg rounded-3xl bg-card/95 backdrop-blur-2xl border-rose-500/30 shadow-2xl shadow-rose-500/10">
+        {courseToArchive && (
+          <>
+            <div className="rounded-xl border border-border/60 bg-muted/30 p-4">
+              <p className="break-words text-sm font-semibold">
+                {courseToArchive.title}
+              </p>
 
-          <DialogHeader>
-
-            <DialogTitle className="flex items-center gap-3 text-xl font-bold">
-
-              <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30">
-                <Trash2 className="h-5 w-5 text-rose-500" />
-              </div>
-
-              Manage Course Deletion
-
-            </DialogTitle>
-
-            <DialogDescription>
-              Choose what should happen to this course and its
-              associated student records.
-            </DialogDescription>
-
-          </DialogHeader>
-
-          <div className="space-y-5 py-3">
-
-            {courseToDelete && (
-              <div className="p-3 bg-muted/20 rounded-xl border border-border/40">
-
-                <p className="text-[11px] text-muted-foreground mb-1">
-                  Selected course
-                </p>
-
-                <p className="text-sm font-semibold text-foreground break-words">
-                  {courseToDelete.title}
-                </p>
-
-                <div className="grid grid-cols-3 gap-2 mt-3">
-
-                  <div className="rounded-lg bg-background/70 p-2">
-                    <p className="text-lg font-bold">
-                      {courseToDelete.modules_count}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      Modules
-                    </p>
-                  </div>
-
-                  <div className="rounded-lg bg-background/70 p-2">
-                    <p className="text-lg font-bold">
-                      {courseToDelete.lessons_count}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      Lessons
-                    </p>
-                  </div>
-
-                  <div className="rounded-lg bg-background/70 p-2">
-                    <p className="text-lg font-bold">
-                      {courseToDelete.enrolled_count}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      Enrollments
-                    </p>
-                  </div>
-
-                </div>
-
-              </div>
-            )}
-
-            <div className="space-y-2">
-
-              <label
-                htmlFor="course-deletion-mode"
-                className="text-sm font-semibold"
-              >
-                Deletion type
-              </label>
-
-              {/* DELETION MODE — Native select */}
-              <select
-                id="course-deletion-mode"
-                value={deleteMode}
-                onChange={(event) =>
-                  setDeleteMode(event.target.value as CourseDeletionMode)
-                }
-                disabled={isDeleting}
-                className={cn(
-                  nativeSelectClassName,
-                  'h-11 w-full'
-                )}
-                style={nativeSelectStyle}
-              >
-                <option value="content_only">
-                  Remove Content &amp; Preserve Records
-                </option>
-
-                <option value="content_and_activity">
-                  Remove Content &amp; Practice Activity
-                </option>
-
-                <option value="everything">
-                  Permanently Delete Everything
-                </option>
-              </select>
-
+              <p className="mt-1 text-xs text-muted-foreground">
+                This changes the course status to archived. It does
+                not, by itself, delete its database records.
+              </p>
             </div>
 
-            {deleteMode === 'content_only' && (
-              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 rounded-xl"
+                disabled={isArchiving}
+                onClick={closeArchiveDialog}
+              >
+                Cancel
+              </Button>
 
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+              <Button
+                type="button"
+                className="h-10 rounded-xl"
+                disabled={isArchiving}
+                onClick={() => void handleArchive()}
+              >
+                {isArchiving ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Archive className="mr-2 h-4 w-4" />
+                )}
+                Archive course
+              </Button>
+            </div>
+          </>
+        )}
+      </NativeDialog>
 
-                  <div>
-                    <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                      Recommended — Preserve student history
-                    </p>
+      {/* Native deletion confirmation */}
 
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Removes modules, lessons, and their associated
-                      progress records. The course record is retained
-                      and archived so enrollment and payment history
-                      can remain associated with it.
-                    </p>
-                  </div>
-                </div>
+      <NativeDialog
+        dialogRef={deleteDialogRef}
+        title="Delete course"
+        description="Choose exactly what the database deletion function should remove."
+        destructive
+        onClose={closeDeleteDialog}
+      >
+        {courseToDelete && (
+          <>
+            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4">
+              <p className="break-words text-sm font-semibold">
+                {courseToDelete.title}
+              </p>
 
-                <ul className="list-disc list-inside pl-6 text-xs text-muted-foreground space-y-1">
-                  <li>Preserves enrollment/payment records.</li>
-                  <li>Preserves exams and historical exam results.</li>
-                  <li>Preserves certificates and credentials.</li>
-                  <li>Retains existing practice activity but detaches it from the course.</li>
-                </ul>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                This action may permanently remove course content
+                or learner activity, depending on the selected mode.
+              </p>
+            </div>
 
-              </div>
-            )}
+            <fieldset className="mt-5 space-y-3">
+              <legend className="mb-3 text-sm font-semibold">
+                Deletion mode
+              </legend>
 
-            {deleteMode === 'content_and_activity' && (
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-2">
+              {DELETION_MODES.map((mode) => (
+                <label
+                  key={mode.value}
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                    deleteMode === mode.value
+                      ? 'border-primary/50 bg-primary/5'
+                      : 'border-border/60 hover:bg-muted/30'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="course-deletion-mode"
+                    value={mode.value}
+                    checked={deleteMode === mode.value}
+                    onChange={() => setDeleteMode(mode.value)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                  />
 
-                <div className="flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">
+                      {mode.label}
+                    </span>
 
-                  <div>
-                    <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">
-                      Remove learning and practice activity
-                    </p>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      {mode.description}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
 
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Removes modules, lessons, and practice sessions.
-                      The course remains archived so enrollment/payment
-                      records and historical exam results can be retained.
-                    </p>
-                  </div>
-                </div>
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
 
-                <p className="text-xs text-muted-foreground">
-                  Practice answers and questions associated with deleted
-                  practice sessions may also be removed by their
-                  configured foreign keys.
-                </p>
+              <p className="text-xs leading-5 text-muted-foreground">
+                {
+                  DELETION_MODES.find(
+                    (mode) => mode.value === deleteMode,
+                  )?.warning
+                }
+              </p>
+            </div>
 
-              </div>
-            )}
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 rounded-xl"
+                disabled={isDeleting}
+                onClick={closeDeleteDialog}
+              >
+                Cancel
+              </Button>
 
-            {deleteMode === 'everything' && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 space-y-3">
-
-                <div className="flex items-start gap-2">
-                  <AlertTriangle className="h-5 w-5 text-rose-500 shrink-0 mt-0.5" />
-
-                  <div>
-                    <p className="text-sm font-bold text-rose-500">
-                      Irreversible deletion
-                    </p>
-
-                    <p className="text-xs text-rose-500/90 mt-1">
-                      This option attempts to permanently remove the
-                      course and associated records, including historical
-                      exam attempts, results, credentials, certificates,
-                      and enrollment/payment history.
-                    </p>
-                  </div>
-                </div>
-
-                {courseToDelete &&
-                  courseToDelete.enrolled_count > 0 && (
-                    <p className="text-xs font-medium text-rose-500">
-                      Warning: this course has{' '}
-                      {courseToDelete.enrolled_count}{' '}
-                      enrollment record(s). Their payment history may
-                      be deleted by this operation.
-                    </p>
-                  )}
-
-                <p className="text-xs text-muted-foreground">
-                  Use this only when you have confirmed that the
-                  historical records are no longer required. Retention
-                  obligations and external payment-provider records
-                  must be considered separately.
-                </p>
-
-              </div>
-            )}
-
-          </div>
-
-          <DialogFooter className="gap-2 sm:gap-2">
-
-<Button
-  type="button"
-  variant="destructive"
-  onClick={handleDeleteCoursePermanently}
-  disabled={isDeleting}
-  className="rounded-xl gap-2"
->
-  {isDeleting ? (
-    <>
-      <Loader2 className="h-4 w-4 animate-spin" />
-      Processing...
-    </>
-  ) : deleteMode === 'everything' ? (
-    <>
-      <Trash2 className="h-4 w-4" />
-      Delete Everything
-    </>
-  ) : (
-    <>
-      <Archive className="h-4 w-4" />
-      Remove Selected Content
-    </>
-  )}
-</Button>
-
-          </DialogFooter>
-
-        </DialogContent>
-
-      </Dialog>
-
+              <Button
+                type="button"
+                variant="destructive"
+                className="h-10 rounded-xl"
+                disabled={isDeleting}
+                onClick={() => void handleDelete()}
+              >
+                {isDeleting ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="mr-2 h-4 w-4" />
+                )}
+                Confirm deletion
+              </Button>
+            </div>
+          </>
+        )}
+      </NativeDialog>
     </div>
   );
 }
-
-// ============================================================
-// STAT CARD
-// ============================================================
-
-interface StatCardProps {
-  label: string;
-  value: string | number;
-
-  icon: React.ComponentType<{
-    className?: string;
-  }>;
-
-  color?:
-    | 'primary'
-    | 'emerald'
-    | 'amber'
-    | 'blue'
-    | 'purple'
-    | 'muted';
-}
-
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  color = 'primary',
-}: StatCardProps) {
-  const colorClasses: Record<
-    string,
-    string
-  > = {
-    primary:
-      'bg-primary/5 text-primary border-primary/20',
-
-    emerald:
-      'bg-emerald-500/5 text-emerald-500 border-emerald-500/20',
-
-    amber:
-      'bg-amber-500/5 text-amber-500 border-amber-500/20',
-
-    blue:
-      'bg-blue-500/5 text-blue-500 border-blue-500/20',
-
-    purple:
-      'bg-purple-500/5 text-purple-500 border-purple-500/20',
-
-    muted:
-      'bg-muted/10 text-muted-foreground border-border/20',
-  };
-
-  return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
-
-      <div className="flex items-center gap-3">
-
-        <div
-          className={cn(
-            'h-9 w-9 rounded-lg flex items-center justify-center border',
-            colorClasses[color]
-          )}
-        >
-          <Icon className="h-4 w-4" />
-        </div>
-
-        <div className="min-w-0">
-
-          <p className="text-2xl font-bold truncate">
-            {value}
-          </p>
-
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider truncate">
-            {label}
-          </p>
-
-        </div>
-
-      </div>
-
-    </Card>
-  );
-}
-
-// ============================================================
-// SKELETON
-// ============================================================
-
-function AdminCoursesSkeleton() {
-  return (
-    <div className="min-h-screen bg-background">
-
-      <div className="container mx-auto px-4 py-6 max-w-7xl">
-
-        <div className="flex items-center justify-between">
-
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-4 w-64" />
-          </div>
-
-          <div className="flex gap-2">
-            <Skeleton className="h-10 w-24 rounded-xl" />
-            <Skeleton className="h-10 w-32 rounded-xl" />
-          </div>
-
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4 mt-6">
-
-          {Array.from({
-            length: 8,
-          }).map((_, index) => (
-            <Skeleton
-              key={index}
-              className="h-20 rounded-2xl"
-            />
-          ))}
-
-        </div>
-
-        <div className="mt-6">
-
-          <div className="flex flex-col md:flex-row gap-4">
-
-            <Skeleton className="h-10 flex-1 rounded-xl" />
-
-            <Skeleton className="h-10 w-[130px] rounded-xl" />
-
-            <Skeleton className="h-10 w-[130px] rounded-xl" />
-
-            <Skeleton className="h-10 w-[130px] rounded-xl" />
-
-          </div>
-
-          <Skeleton className="h-[500px] rounded-2xl mt-4" />
-
-        </div>
-
-      </div>
-
-    </div>
-  );
-}
-
-// ============================================================
-// ERROR BOUNDARY
-// ============================================================
 
 export default function AdminCoursesPage() {
   return (
-    <ErrorBoundary
-      variant="hero"
-      showReport={true}
-      onError={(error) => {
-        console.error(
-          'Admin courses page error:',
-          error
-        );
-      }}
-      onReset={() => {
-        window.location.reload();
-      }}
-    >
-      <AdminCoursesContent />
+    <ErrorBoundary variant="default" showReport>
+      <CoursesContent />
     </ErrorBoundary>
   );
 }
