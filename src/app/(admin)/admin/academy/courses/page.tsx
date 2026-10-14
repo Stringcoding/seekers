@@ -333,9 +333,6 @@ function AdminCoursesContent() {
   const [courseToDelete, setCourseToDelete] =
     useState<Course | null>(null);
 
-  const [deleteConfirmText, setDeleteConfirmText] =
-    useState('');
-
   const [isDeleting, setIsDeleting] =
     useState(false);
 
@@ -896,7 +893,6 @@ function AdminCoursesContent() {
 
   const openDeleteDialog = (course: Course) => {
     setCourseToDelete(course);
-    setDeleteConfirmText('');
     setDeleteDialogOpen(true);
   };
 
@@ -968,7 +964,7 @@ function AdminCoursesContent() {
     };
 
   // ==========================================================
-  // PERMANENTLY DELETE COURSE
+  // PERMANENTLY DELETE COURSE (NO CONFIRMATION TEXT REQUIRED)
   // ==========================================================
 
   const handleDeleteCoursePermanently =
@@ -977,24 +973,11 @@ function AdminCoursesContent() {
         return;
       }
 
-      // Require typing the exact title to confirm
-      if (
-        deleteConfirmText.trim() !==
-        courseToDelete.title.trim()
-      ) {
-        addError(
-          'Please type the exact course title to confirm'
-        );
-
-        return;
-      }
-
       setIsDeleting(true);
 
       try {
         // ====================================================
         // 1. Get all module IDs for this course
-        //    (needed to delete lessons manually if no cascade)
         // ====================================================
 
         const {
@@ -1022,7 +1005,6 @@ function AdminCoursesContent() {
 
         // ====================================================
         // 2. Delete lessons belonging to those modules
-        //    (safe even if FK cascades — deleting 0 rows)
         // ====================================================
 
         if (moduleIds.length > 0) {
@@ -1039,6 +1021,27 @@ function AdminCoursesContent() {
               lessonsDeleteError
             );
           }
+        }
+
+        // ====================================================
+        // 2b. Delete exams for this course
+        // ====================================================
+
+        const {
+          error: examsDeleteError,
+        } = await supabase
+          .from('academy_exams')
+          .delete()
+          .eq(
+            'course_id',
+            courseToDelete.id
+          );
+
+        if (examsDeleteError) {
+          console.warn(
+            'Exams delete warning:',
+            examsDeleteError
+          );
         }
 
         // ====================================================
@@ -1111,8 +1114,6 @@ function AdminCoursesContent() {
 
         setCourseToDelete(null);
 
-        setDeleteConfirmText('');
-
         setSelectedCourses(
           (previous) => {
             const next =
@@ -1133,7 +1134,6 @@ function AdminCoursesContent() {
           error
         );
 
-        // Friendly error messages
         if (
           error?.code === '23503'
         ) {
@@ -2359,7 +2359,6 @@ function AdminCoursesContent() {
 
                                   <DropdownMenuSeparator />
 
-                                  {/* ARCHIVE (soft delete, reversible) */}
                                   <DropdownMenuItem
                                     onClick={() =>
                                       openArchiveDialog(course)
@@ -2369,7 +2368,6 @@ function AdminCoursesContent() {
                                     Archive
                                   </DropdownMenuItem>
 
-                                  {/* DELETE PERMANENTLY (hard delete) */}
                                   <DropdownMenuItem
                                     onClick={() =>
                                       openDeleteDialog(course)
@@ -2681,20 +2679,12 @@ function AdminCoursesContent() {
       </Dialog>
 
       {/* =====================================================
-          PERMANENT DELETE DIALOG
+          PERMANENT DELETE DIALOG (NO TITLE CONFIRMATION)
       ===================================================== */}
 
       <Dialog
-        open={
-          deleteDialogOpen
-        }
-        onOpenChange={(open) => {
-          setDeleteDialogOpen(open);
-
-          if (!open) {
-            setDeleteConfirmText('');
-          }
-        }}
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
       >
 
         <DialogContent className="sm:max-w-md rounded-3xl bg-card/95 backdrop-blur-2xl border-rose-500/30 shadow-2xl shadow-rose-500/10">
@@ -2797,31 +2787,16 @@ function AdminCoursesContent() {
                 </div>
               )}
 
-            <div className="space-y-2">
-
-              <label className="text-xs font-medium text-muted-foreground">
-                Type{' '}
-                <strong className="text-foreground">
-                  {
-                    courseToDelete?.title
-                  }
-                </strong>{' '}
-                to confirm:
-              </label>
-
-              <Input
-                value={deleteConfirmText}
-                onChange={(e) =>
-                  setDeleteConfirmText(
-                    e.target.value
-                  )
-                }
-                placeholder="Type the course title..."
-                className="h-10 rounded-xl border-rose-500/30 focus-visible:ring-rose-500/50"
-                disabled={isDeleting}
-              />
-
-            </div>
+            {courseToDelete && (
+              <div className="p-3 bg-muted/20 rounded-xl border border-border/40">
+                <p className="text-[11px] text-muted-foreground mb-1">
+                  You are about to delete:
+                </p>
+                <p className="text-sm font-semibold text-foreground truncate">
+                  {courseToDelete.title}
+                </p>
+              </div>
+            )}
 
           </div>
 
@@ -2830,10 +2805,8 @@ function AdminCoursesContent() {
             <Button
               variant="outline"
               onClick={() => {
-                setDeleteDialogOpen(
-                  false
-                );
-                setDeleteConfirmText('');
+                setDeleteDialogOpen(false);
+                setCourseToDelete(null);
               }}
               className="rounded-xl"
               disabled={isDeleting}
@@ -2843,14 +2816,8 @@ function AdminCoursesContent() {
 
             <Button
               variant="destructive"
-              onClick={
-                handleDeleteCoursePermanently
-              }
-              disabled={
-                isDeleting ||
-                deleteConfirmText.trim() !==
-                  courseToDelete?.title.trim()
-              }
+              onClick={handleDeleteCoursePermanently}
+              disabled={isDeleting}
               className="rounded-xl gap-2"
             >
 
