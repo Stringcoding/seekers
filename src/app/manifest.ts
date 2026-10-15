@@ -1,10 +1,13 @@
 import type { MetadataRoute } from 'next';
-import { SITE_NAME, SITE_DEFAULT_DESCRIPTION } from '@/lib/constants/site';
+import {
+  SITE_NAME,
+  SITE_DEFAULT_DESCRIPTION,
+} from '@/lib/constants/site';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: SITE_NAME,
-    short_name: 'AI Seeker',
+    name: `${SITE_NAME} — AI Jobs & Career Learning`,
+    short_name: SITE_NAME,
     description: SITE_DEFAULT_DESCRIPTION,
     start_url: '/',
     display: 'standalone',
