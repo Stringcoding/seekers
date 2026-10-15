@@ -1,8 +1,9 @@
 // proxy.ts
-// Next.js 16 Proxy for Country Detection & URL Rewriting
+// Next.js 16 Proxy for Country Detection, URL Rewriting & Supabase Session Refresh
 // Production-ready with error handling, caching, and performance optimizations
 
 import { NextRequest, NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
 
 // ============================================================
 // CONSTANTS
@@ -214,11 +215,127 @@ export async function proxy(request: NextRequest) {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
-    try {
-        // ============================================================
-        // 1. DETECT COUNTRY
-        // ============================================================
+    // ============================================================
+    // 0. SUPABASE SESSION REFRESH
+    // ============================================================
+    //
+    // @supabase/ssr requires that cookies be refreshed on every
+    // navigation. The documented pattern is:
+    //
+    //   1. Create a mutable response.
+    //   2. Create a Supabase client whose cookie adapter reads from
+    //      `request.cookies` and writes to BOTH `request.cookies`
+    //      (so downstream code sees fresh values) and the response
+    //      (so the browser stores the rotated tokens).
+    //   3. Call supabase.auth.getUser() — this is what actually
+    //      triggers the token rotation if the access token has
+    //      expired and a valid refresh token exists.
+    //
+    // IMPORTANT:
+    //   - We do NOT make any authorization decisions in the proxy.
+    //     Route-level guards and RLS are still the source of truth.
+    //   - We do NOT block the request on auth failure. A user
+    //     with no session still gets the page; the page decides
+    //     whether to redirect to /sign-in.
+    //   - Errors are swallowed after logging so a transient
+    //     Supabase hiccup does not take down the whole site.
+    //
+    // This satisfies brief §7 (session management) and §8
+    // (session refresh continues to work).
 
+    let response = NextResponse.next({
+        request: {
+            headers: request.headers,
+        },
+    });
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseAnonKey) {
+        console.error(
+            '❌ [Proxy] Missing Supabase environment variables. Session refresh skipped.'
+        );
+    } else {
+        try {
+            const supabase = createServerClient(
+                supabaseUrl,
+                supabaseAnonKey,
+                {
+                    cookies: {
+                        getAll() {
+                            return request.cookies.getAll();
+                        },
+                        setAll(cookiesToSet) {
+                            // Mirror cookies onto the incoming request
+                            // so downstream server components reading
+                            // `cookies()` see the rotated values.
+                            cookiesToSet.forEach(
+                                ({ name, value }) => {
+                                    request.cookies.set(name, value);
+                                }
+                            );
+
+                            // Rebuild the outgoing response so it
+                            // carries the refreshed cookies back to
+                            // the browser.
+                            response = NextResponse.next({
+                                request: {
+                                    headers: request.headers,
+                                },
+                            });
+
+                            cookiesToSet.forEach(
+                                ({ name, value, options }) => {
+                                    response.cookies.set(
+                                        name,
+                                        value,
+                                        options
+                                    );
+                                }
+                            );
+                        },
+                    },
+                }
+            );
+
+            // getUser() refreshes the session if needed.
+            // Do not remove this call or the `await` — without it,
+            // Supabase does not have an opportunity to rotate
+            // expired tokens, and long sessions will silently
+            // drop to unauthenticated on the next request.
+            const { error: authError } =
+                await supabase.auth.getUser();
+
+            if (authError) {
+                // Expected for anonymous visitors — no log spam.
+                // Only log unexpected shapes (network, config).
+                const code = (authError as { code?: string }).code;
+                if (
+                    code !== 'no_session' &&
+                    code !== 'session_not_found' &&
+                    code !== 'refresh_token_not_found'
+                ) {
+                    console.error(
+                        '❌ [Proxy] Supabase session refresh error:',
+                        authError.message
+                    );
+                }
+            }
+        } catch (error) {
+            console.error(
+                '❌ [Proxy] Unexpected error during Supabase session refresh:',
+                error
+            );
+            // Swallow — continue without refreshing.
+        }
+    }
+
+    // ============================================================
+    // 1. DETECT COUNTRY
+    // ============================================================
+
+    try {
         const detectedCountry = getDetectedCountry(request);
         const cookieCountry = getCookieCountry(request);
 
@@ -226,13 +343,7 @@ export async function proxy(request: NextRequest) {
         const effectiveCountry = cookieCountry || detectedCountry;
 
         // ============================================================
-        // 2. CREATE RESPONSE
-        // ============================================================
-
-        const response = NextResponse.next();
-
-        // ============================================================
-        // 3. SET COOKIE (if not set or expired)
+        // 2. SET COOKIE (if not set or expired)
         // ============================================================
 
         const existingCookie = request.cookies.get(COUNTRY_COOKIE_NAME);
@@ -254,7 +365,7 @@ export async function proxy(request: NextRequest) {
         }
 
         // ============================================================
-        // 4. SET HEADERS FOR SERVER COMPONENTS
+        // 3. SET HEADERS FOR SERVER COMPONENTS
         // ============================================================
 
         // User's selected country (from cookie or detected)
@@ -268,7 +379,7 @@ export async function proxy(request: NextRequest) {
         response.headers.set('x-is-using-detected', String(isUsingDetected));
 
         // ============================================================
-        // 5. URL REWRITING FOR SEO (Country Pages)
+        // 4. URL REWRITING FOR SEO (Country Pages)
         // ============================================================
 
         // Handle /jobs/[country] URLs
@@ -319,7 +430,7 @@ export async function proxy(request: NextRequest) {
         }
 
         // ============================================================
-        // 6. CACHE HEADERS
+        // 5. CACHE HEADERS
         // ============================================================
 
         // Cache country-specific pages
@@ -331,7 +442,7 @@ export async function proxy(request: NextRequest) {
         }
 
         // ============================================================
-        // 7. PERFORMANCE LOGGING (development only)
+        // 6. PERFORMANCE LOGGING (development only)
         // ============================================================
 
         if (process.env.NODE_ENV === 'development') {
@@ -393,13 +504,14 @@ export const preferredRegion = 'auto';
  * Proxy Configuration for AI Seeker
  *
  * Features:
- * 1. IP-based country detection via Vercel headers
- * 2. Cookie persistence for anonymous users
- * 3. Header propagation for server components
- * 4. URL rewriting for SEO-friendly country pages
- * 5. Cache optimization for country pages
- * 6. Error handling with graceful fallback
- * 7. Performance logging in development
+ * 1. Supabase session refresh (Supabase SSR cookie rotation)
+ * 2. IP-based country detection via Vercel headers
+ * 3. Cookie persistence for anonymous users
+ * 4. Header propagation for server components
+ * 5. URL rewriting for SEO-friendly country pages
+ * 6. Cache optimization for country pages
+ * 7. Error handling with graceful fallback
+ * 8. Performance logging in development
  *
  * Priority Hierarchy:
  * 1. Cookie (user's saved preference)
@@ -411,4 +523,10 @@ export const preferredRegion = 'auto';
  * - /jobs/[country]/[category]   → Country + category page
  * - /categories/[country]        → Country categories page
  * - /companies/[country]         → Country companies page
+ *
+ * SESSION REFRESH NOTES:
+ * - This proxy runs on every non-static request.
+ * - It uses the official @supabase/ssr cookie adapter pattern.
+ * - It never blocks a request on auth failure.
+ * - It is compatible with the existing /auth/callback route.
  */
