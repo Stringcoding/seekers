@@ -272,35 +272,34 @@ const jsonLd = {
 // ROOT LAYOUT
 // ============================================================
 //
-// IMPORTANT — what this layout does NOT render:
+// This is the ROOT layout. It provides only:
+//   - HTML document structure (<html>, <body>)
+//   - Global fonts (Inter, Plus Jakarta Sans)
+//   - Global SEO metadata + JSON-LD
+//   - App-wide providers (Theme, Auth, Country, Toast)
 //
-//   This is the ROOT layout. It provides only:
-//     - HTML document structure (<html>, <body>)
-//     - Global fonts (Inter, Plus Jakarta Sans)
-//     - Global SEO metadata + JSON-LD
-//     - App-wide providers (Theme, Auth, Country, Toast)
+// It does NOT render the public Header or Footer.
 //
-//   It does NOT render the public Header, Footer, or MobileNav.
+// Chrome is provided by the child layouts in each route group:
 //
-//   Public chrome (header/footer/mobile nav) lives in the
-//   route group layout:
+//   Public pages:    src/app/(public)/layout.tsx
+//                    (renders <LayoutContent /> which supplies
+//                     Header + Footer for public routes)
 //
-//       src/app/(public)/layout.tsx
+//   Dashboard:       src/app/(dashboard)/layout.tsx
 //
-//   Admin chrome lives in:
+//   Admin:           src/app/(admin)/admin/layout.tsx
+//                    (and nested academy layout)
 //
-//       src/app/(admin)/admin/layout.tsx
+//   Auth routes:     no layout — bare pages
+//                    (/sign-in, /sign-up, /forgot-password, ...)
 //
-//   Dashboard chrome lives in:
-//
-//       src/app/(dashboard)/layout.tsx
-//
-//   This separation is what prevents the public chrome from
-//   flashing on /admin and /dashboard before route-level guards
-//   run.
+// LayoutContent is pathname-aware: even if a protected or auth
+// route somehow renders inside a public layout, the chrome is
+// skipped. This prevents the public header/footer from flashing
+// on /admin before route-level guards run.
 //
 // ============================================================
-
 export default function RootLayout({
   children,
 }: Readonly<{
