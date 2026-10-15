@@ -813,7 +813,7 @@ export const AuthProvider = ({
               // and sends the user to /dashboard (or /admin).
               // We therefore do NOT router.push() here.
               redirectTo:
-                `${window.location.origin}/auth/callback`,
+                `${window.location.origin}/callback`,
               scopes,
               // Prompt for account selection every time.
               // Prevents silently reusing the last Google
