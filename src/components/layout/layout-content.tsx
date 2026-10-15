@@ -1,92 +1,119 @@
+// src/components/layout/layout-content.tsx
+
 'use client';
 
+import React, { useMemo } from 'react';
 import { usePathname } from 'next/navigation';
-import Header from './header';
-import Footer from './footer';
 import { cn } from '@/lib/utils/cn';
 
-// ✅ Dynamic import for AdminHeader to avoid potential issues
-import dynamic from 'next/dynamic';
+import { Header } from '@/components/layout/header';
+import { Footer } from '@/components/layout/footer';
 
-const AdminHeader = dynamic(() => import('./admin-header'), {
-  ssr: false,
-  loading: () => (
-    <div className="h-16 border-b border-white/10 dark:border-white/5 bg-background/80 backdrop-blur-xl animate-pulse" />
-  ),
-});
+// ============================================================
+// TYPES
+// ============================================================
 
 interface LayoutContentProps {
   children: React.ReactNode;
+  className?: string;
 }
 
-export function LayoutContent({ children }: LayoutContentProps) {
-  const pathname = usePathname() || '';
-  
-  // ✅ Routes where header and footer should be hidden (auth pages)
-  const hideHeaderFooterRoutes = [
-    '/sign-in',
-    '/sign-up',
-    '/forgot-password',
-    '/reset-password',
-  ];
-  
-  // ✅ Admin routes (show admin header instead of regular header)
-  const adminRoutes = [
-    '/admin',
-  ];
-  
-  // ✅ Dashboard routes
-  const dashboardRoutes = [
-    '/dashboard',
-  ];
-  
-  const shouldHideHeaderFooter = hideHeaderFooterRoutes.some((route) => 
-    pathname === route || pathname.startsWith(route)
+// ============================================================
+// ROUTE CLASSIFICATION
+// ============================================================
+//
+// LayoutContent renders globally from the root layout, so it
+// must decide at runtime whether to show public chrome.
+//
+//   PUBLIC    -> Header + Footer
+//   PROTECTED -> no chrome (dashboard / admin own their own)
+//   AUTH      -> no chrome at all
+//
+// Only these prefixes suppress the public chrome. Everything
+// else — including `/` and every (public) route — renders the
+// header and footer exactly as before.
+
+const PROTECTED_PREFIXES = [
+  '/dashboard',
+  '/admin',
+] as const;
+
+const AUTH_PREFIXES = [
+  '/sign-in',
+  '/sign-up',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/auth',
+] as const;
+
+function matchesPrefix(
+  pathname: string,
+  prefixes: readonly string[]
+): boolean {
+  return prefixes.some(
+    (prefix) =>
+      pathname === prefix ||
+      pathname.startsWith(`${prefix}/`)
   );
-  
-  const isAdminRoute = adminRoutes.some((route) => 
-    pathname === route || pathname.startsWith(route)
+}
+
+function shouldRenderPublicChrome(pathname: string): boolean {
+  if (matchesPrefix(pathname, PROTECTED_PREFIXES)) return false;
+  if (matchesPrefix(pathname, AUTH_PREFIXES)) return false;
+  return true;
+}
+
+// ============================================================
+// COMPONENT
+// ============================================================
+
+export function LayoutContent({
+  children,
+  className,
+}: LayoutContentProps) {
+  const pathname = usePathname();
+
+  const renderChrome = useMemo(
+    () => shouldRenderPublicChrome(pathname ?? '/'),
+    [pathname]
   );
-  
-  const isDashboardRoute = dashboardRoutes.some((route) => 
-    pathname === route || pathname.startsWith(route)
-  );
-  
-  // Determine which header to show
-  const showAdminHeader = !shouldHideHeaderFooter && isAdminRoute;
-  const showRegularHeader = !shouldHideHeaderFooter && !isAdminRoute;
-  const showFooter = !shouldHideHeaderFooter;
-  
+
+  // ----------------------------------------------------------
+  // CHROME-LESS ROUTES
+  // ----------------------------------------------------------
+  //
+  // /dashboard/* and /admin/* return children untouched.
+  // Their own layouts supply whatever chrome they need.
+  //
+  // /sign-in, /sign-up, /forgot-password, /reset-password,
+  // /verify-email, /auth/* also return bare children.
+
+  if (!renderChrome) {
+    return <>{children}</>;
+  }
+
+  // ----------------------------------------------------------
+  // PUBLIC CHROME
+  // ----------------------------------------------------------
+  //
+  // Header renders its own mobile drawer, so no separate
+  // MobileNav component is mounted here.
+
   return (
-    <div className="relative flex min-h-screen flex-col bg-background selection:bg-primary/25 selection:text-primary">
-      {/* Ambient enterprise background glow effect */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-b from-primary/8 via-primary/2 to-transparent pointer-events-none blur-3xl -z-10" />
+    <div
+      className={cn(
+        'relative flex min-h-screen flex-col bg-background',
+        className
+      )}
+    >
+      <Header />
 
-      {/* Skip to main content for accessibility */}
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-primary focus:text-primary-foreground focus:px-4 focus:py-2.5 focus:rounded-xl focus:shadow-xl focus:ring-4 focus:ring-primary/40 transition-all font-semibold text-xs tracking-wide"
-      >
-        Skip to main content
-      </a>
-
-      {/* ✅ Conditionally render appropriate header */}
-      {showAdminHeader && <AdminHeader />}
-      {showRegularHeader && <Header />}
-
-      <main 
-        id="main-content" 
-        className={cn(
-          "flex-1 flex flex-col transition-all duration-300 w-full",
-          // ✅ Add padding-top only when header is visible
-          !shouldHideHeaderFooter && "pt-16 md:pt-20"
-        )}
-      >
+      <main className="flex-1">
         {children}
       </main>
 
-      {/* ✅ Conditionally render Footer */}
-      {showFooter && <Footer />}
+      <Footer />
     </div>
   );
 }
