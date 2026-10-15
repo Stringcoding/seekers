@@ -357,37 +357,31 @@ export default function SignUpPage() {
   // HANDLE SIGN UP
   // ============================================================
 
-  const handleSubmit = async (
-    e: React.FormEvent<HTMLFormElement>
-  ) => {
-    e.preventDefault();
+const handleSubmit = async (
+  e: React.FormEvent<HTMLFormElement>
+) => {
+  e.preventDefault();
 
-    console.group('[AI Seeker Signup] Debug');
+  console.group('[AI Seeker Signup]');
 
-    console.log('Started at:', new Date().toISOString());
+  try {
+    console.log('Signup started:', new Date().toISOString());
     console.log('Country loading:', isCountryLoading);
-    console.log('Selected country:', selectedCountry);
+    console.log('Country selected:', Boolean(selectedCountry));
     console.log('Email provided:', Boolean(formData.email.trim()));
-    console.log('Username provided:', Boolean(formData.username.trim()));
 
     if (isCountryLoading) {
-      console.warn('Blocked: country detection is still running.');
-      console.groupEnd();
       addInfo('Please wait while we determine your country.');
       return;
     }
 
     if (!validateForm()) {
-      console.warn('Blocked: form validation failed.');
-      console.log('Validation errors:', errors);
-      console.groupEnd();
+      console.warn('Form validation failed:', errors);
       addError('Please fix the errors before continuing');
       return;
     }
 
     if (!selectedCountry) {
-      console.error('Blocked: selectedCountry is empty.');
-      console.groupEnd();
       addError(
         'We could not determine your country. Please try again.'
       );
@@ -396,134 +390,120 @@ export default function SignUpPage() {
 
     setIsLoading(true);
 
-    try {
-      console.log('Calling signUp()...');
+    console.log('Calling auth provider signUp()...');
 
-      const result = await signUp(
-        formData.email.trim(),
-        formData.password,
-        {
-          full_name: formData.fullName.trim(),
-          username: formData.username.trim(),
-          country: selectedCountry,
-        }
+    const result = await signUp(
+      formData.email.trim(),
+      formData.password,
+      {
+        full_name: formData.fullName.trim(),
+        username: formData.username.trim(),
+        country: selectedCountry,
+      }
+    );
+
+    console.log('Raw signup result:', result);
+
+    if (!result || typeof result !== 'object') {
+      console.error('Unexpected signup result:', result);
+
+      addError(
+        'Signup returned an unexpected response. Please try again.'
       );
+      return;
+    }
 
-      console.log('Raw signUp result:', result);
-      console.log('Result type:', typeof result);
+    const { error, data } = result;
 
-      if (result == null) {
-        console.error('signUp() returned null or undefined.');
-        addError(
-          'Signup returned no result. Check the auth provider console logs.'
+    if (error) {
+      console.error('Signup error:', error);
+
+      console.error('Error details:', {
+        name: error.name,
+        message: error.message,
+        status: error.status,
+        code: error.code,
+        details: error.details,
+        hint: error.hint,
+        keys: Object.keys(error),
+      });
+
+      try {
+        console.error(
+          'Serialized error:',
+          JSON.stringify(
+            error,
+            Object.getOwnPropertyNames(error),
+            2
+          )
         );
-        setIsLoading(false);
-        console.groupEnd();
-        return;
-      }
-
-      console.log('Result keys:', Object.keys(result));
-
-      const error = result.error;
-
-      if (error) {
-        console.error('Signup error object:', error);
-        console.error('Error message:', error.message);
-        console.error('Error name:', error.name);
-        console.error('Error status:', error.status);
-        console.error('Error code:', error.code);
-        console.error('Error details:', error.details);
-        console.error('Error hint:', error.hint);
-
-        try {
-          console.error(
-            'All error properties:',
-            JSON.stringify(
-              error,
-              Object.getOwnPropertyNames(error),
-              2
-            )
-          );
-        } catch (serializationError) {
-          console.error(
-            'Error serialization failed:',
-            serializationError
-          );
-        }
-
-        const message =
-          typeof error.message === 'string' && error.message.trim()
-            ? error.message
-            : 'Account creation failed. Check the browser console for details.';
-
-        if (
-          message.toLowerCase().includes('user already registered')
-        ) {
-          addError(
-            'An account with this email already exists. Please sign in.'
-          );
-        } else if (
-          message.toLowerCase().includes('username')
-        ) {
-          addError(
-            'This username may already be taken. Please choose another one.'
-          );
-        } else {
-          addError(message);
-        }
-
-        setIsLoading(false);
-        console.groupEnd();
-        return;
-      }
-
-      console.log('Signup returned no error.');
-      console.log('Returned data:', result.data);
-
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(
-          'ai-seeker-verification-email',
-          formData.email.trim()
+      } catch (serializationError) {
+        console.error(
+          'Could not serialize signup error:',
+          serializationError
         );
-      }
-
-      setIsSignUpSuccess(true);
-
-      addSuccess(
-        'Account created successfully! Please verify your email.'
-      );
-
-      window.setTimeout(() => {
-        router.push('/verify-email');
-      }, 1500);
-    } catch (err: unknown) {
-      console.error('Signup threw an exception:', err);
-
-      if (err instanceof Error) {
-        console.error('Exception name:', err.name);
-        console.error('Exception message:', err.message);
-        console.error('Exception stack:', err.stack);
-        console.error('Exception cause:', err.cause);
-      } else {
-        console.error('Exception type:', typeof err);
-
-        try {
-          console.error('Serialized exception:', JSON.stringify(err));
-        } catch {
-          console.error('Exception could not be serialized.');
-        }
       }
 
       const message =
-        err instanceof Error && err.message
-          ? err.message
-          : 'An unexpected error occurred. Check the browser console.';
+        typeof error.message === 'string' && error.message.trim()
+          ? error.message
+          : 'Account creation failed. Check the browser console for details.';
 
-      addError(message);
-      setIsLoading(false);
-      console.groupEnd();
+      if (
+        message.toLowerCase().includes('user already registered')
+      ) {
+        addError(
+          'An account with this email already exists. Please sign in.'
+        );
+      } else if (message.toLowerCase().includes('username')) {
+        addError(
+          'This username may already be taken. Please choose another one.'
+        );
+      } else {
+        addError(message);
+      }
+
+      return;
     }
-  };
+
+    console.log('Signup completed without a returned error.');
+    console.log('Signup data:', data);
+
+    localStorage.setItem(
+      'ai-seeker-verification-email',
+      formData.email.trim()
+    );
+
+    setIsSignUpSuccess(true);
+
+    addSuccess(
+      'Account created successfully! Please verify your email.'
+    );
+
+    window.setTimeout(() => {
+      router.push('/verify-email');
+    }, 1500);
+  } catch (err: unknown) {
+    console.error('Signup threw an exception:', err);
+
+    if (err instanceof Error) {
+      console.error('Exception name:', err.name);
+      console.error('Exception message:', err.message);
+      console.error('Exception stack:', err.stack);
+      console.error('Exception cause:', err.cause);
+    }
+
+    const message =
+      err instanceof Error && err.message
+        ? err.message
+        : 'An unexpected error occurred. Check the browser console.';
+
+    addError(message);
+  } finally {
+    setIsLoading(false);
+    console.groupEnd();
+  }
+};
 
       // ========================================================
       // SIGN UP ERROR
