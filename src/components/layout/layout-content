@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils/cn';
 
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
-import { MobileNav } from '@/components/layout/mobile-nav';
 
 // ============================================================
 // TYPES
@@ -29,7 +28,7 @@ interface LayoutContentProps {
 //
 // Routes are grouped by the chrome they should render:
 //
-//   PUBLIC    -> Header + MobileNav + Footer     (marketing, jobs, academy, etc.)
+//   PUBLIC    -> Header + Footer                 (marketing, jobs, academy, etc.)
 //   PROTECTED -> no chrome from this component   (dashboard + admin own their own)
 //   AUTH      -> no chrome at all                (sign-in, sign-up, callback, etc.)
 //
@@ -115,8 +114,8 @@ export function LayoutContent({
   // layout at all. We return children untouched so their
   // layouts keep full control over the screen.
   //
-  // This is what prevents the public header/footer/mobile nav
-  // from flashing on /admin before the admin guard redirects.
+  // This is what prevents the public header/footer from
+  // flashing on /admin before the admin guard redirects.
 
   if (!renderChrome) {
     return <>{children}</>;
@@ -133,11 +132,10 @@ export function LayoutContent({
         className
       )}
     >
-      {/* Public Header (desktop nav + country switcher + auth actions) */}
+      {/* Public Header
+          NOTE: Header renders its own mobile drawer internally,
+          so we do NOT render a separate MobileNav component here. */}
       <Header />
-
-      {/* Mobile slide-out nav (renders its own trigger inside Header) */}
-      <MobileNav />
 
       {/* Page content — grows to fill remaining space so the
           footer stays at the bottom on short pages. */}
