@@ -36,6 +36,34 @@ export interface AuthUser extends User {
   };
 }
 
+// =============================================
+// OAUTH PROVIDERS
+// =============================================
+//
+// Only providers listed here can be requested
+// by the UI. Adding LinkedIn later is a one-line
+// change to this map plus one button.
+//
+// Supabase provider identifiers:
+//   - Google     -> 'google'
+//   - LinkedIn   -> 'linkedin_oidc'  (OpenID Connect)
+//   - GitHub     -> 'github'
+//
+// Scopes are requested at the provider level so
+// we never accidentally ask for more than
+// "openid email profile".
+
+export type OAuthProvider =
+  | 'google'
+  | 'linkedin_oidc'
+  | 'github';
+
+const PROVIDER_SCOPES: Record<OAuthProvider, string> = {
+  google: 'openid email profile',
+  linkedin_oidc: 'openid profile email',
+  github: 'read:user user:email',
+};
+
 export interface AuthContextType {
   user: AuthUser | null;
   session: Session | null;
@@ -60,8 +88,8 @@ export interface AuthContextType {
   signOut: () => Promise<void>;
 
   signInWithProvider: (
-    provider: 'google' | 'github' | 'linkedin'
-  ) => Promise<void>;
+    provider: OAuthProvider
+  ) => Promise<{ error: AuthError | null }>;
 
   resetPassword: (
     email: string
@@ -741,29 +769,92 @@ export const AuthProvider = ({
 
   const signInWithProvider = useCallback(
     async (
-      provider:
-        | 'google'
-        | 'github'
-        | 'linkedin'
-    ) => {
+      provider: OAuthProvider
+    ): Promise<{ error: AuthError | null }> => {
       try {
+        // Guard: only allow providers we have explicitly
+        // whitelisted. Protects against accidental future
+        // misuse of this function with an arbitrary string.
+        const scopes = PROVIDER_SCOPES[provider];
+
+        if (!scopes) {
+          return {
+            error: new AuthError(
+              `Unsupported OAuth provider: ${provider}`,
+              undefined,
+              'unsupported_provider'
+            ),
+          };
+        }
+
+        // Ensure we have an origin. This function is
+        // client-only; the guard is defensive.
+        if (
+          typeof window === 'undefined' ||
+          !window.location?.origin
+        ) {
+          return {
+            error: new AuthError(
+              'OAuth sign-in is only available in the browser.',
+              undefined,
+              'no_browser_origin'
+            ),
+          };
+        }
+
         const { error } =
           await supabase.auth.signInWithOAuth({
             provider,
             options: {
+              // NOTE:
+              // The browser leaves this page when the
+              // redirect to the provider starts. On return,
+              // /auth/callback performs the code exchange
+              // and sends the user to /dashboard (or /admin).
+              // We therefore do NOT router.push() here.
               redirectTo:
                 `${window.location.origin}/auth/callback`,
+              scopes,
+              // Prompt for account selection every time.
+              // Prevents silently reusing the last Google
+              // session, which is what most users expect
+              // when they explicitly click "Continue with".
+              queryParams: {
+                prompt: 'select_account',
+              },
             },
           });
 
         if (error) {
-          throw error;
+          // Do not throw — the UI needs to display the
+          // message. Swallowing or throwing here would
+          // make brief §8 (understandable error messages)
+          // impossible to satisfy.
+          return { error };
         }
+
+        // The redirect is now in flight. Return success;
+        // the page will unload momentarily.
+        return { error: null };
       } catch (error) {
         console.error(
-          `Error signing in with ${provider}:`,
+          `[auth] OAuth initiation failed for ${provider}:`,
           error
         );
+
+        // Normalize unknown throws into an AuthError so
+        // callers only ever see one error shape.
+        if (error instanceof AuthError) {
+          return { error };
+        }
+
+        return {
+          error: new AuthError(
+            'Could not start sign-in. Please try again.',
+            undefined,
+            'oauth_init_failed'
+          ),
+        };
       }
     },
     [supabase]
