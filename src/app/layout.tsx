@@ -1,4 +1,4 @@
-// app/layout.tsx
+// src/app/layout.tsx
 
 import type { Metadata, Viewport } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
@@ -10,17 +10,21 @@ import { ToastProvider } from '@/providers/toast-provider';
 import { LayoutContent } from '@/components/layout/layout-content';
 import { cn } from '@/lib/utils/cn';
 
-// ============================================================
-// SITE CONFIGURATION
-// ============================================================
-
-const SITE_URL = 'https://aiseeker.online';
-const SITE_NAME = 'AI Seeker';
-const SITE_TITLE =
-  'AI Seeker - Find Premium Remote AI Training & Data Annotation Jobs';
-const SITE_DESCRIPTION =
-  'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms. Join 10,000+ AI professionals building the future.';
-const OG_IMAGE = `${SITE_URL}/og-image.JPG`;
+// CHANGED: import all site constants from single source of truth
+import {
+  SITE_URL,
+  SITE_NAME,
+  SITE_DEFAULT_TITLE,
+  SITE_DEFAULT_DESCRIPTION,
+  SITE_TITLE_TEMPLATE,
+  SITE_OG_IMAGE,
+  SITE_OG_IMAGE_WIDTH,
+  SITE_OG_IMAGE_HEIGHT,
+  SITE_OG_IMAGE_ALT,
+  SITE_LOCALE,
+  SITE_TWITTER,
+  SITE_ORG,
+} from '@/lib/constants/site';
 
 // ============================================================
 // FONTS
@@ -46,35 +50,13 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
 
   title: {
-    default: SITE_TITLE,
-    template: '%s | AI Seeker',
+    default: SITE_DEFAULT_TITLE,
+    template: SITE_TITLE_TEMPLATE,
   },
 
-  description: SITE_DESCRIPTION,
+  description: SITE_DEFAULT_DESCRIPTION,
 
-  keywords: [
-    'AI jobs',
-    'remote AI jobs',
-    'remote AI training',
-    'data annotation jobs',
-    'data labeling jobs',
-    'machine learning jobs',
-    'AI trainer jobs',
-    'AI training jobs',
-    'prompt engineering jobs',
-    'LLM training',
-    'AI data labeling',
-    'remote work',
-    'AI career',
-    'artificial intelligence jobs',
-  ],
-
-  authors: [
-    {
-      name: 'AI Seeker Team',
-    },
-  ],
-
+  authors: [{ name: `${SITE_NAME} Team` }],
   creator: SITE_NAME,
   publisher: SITE_NAME,
 
@@ -84,14 +66,8 @@ export const metadata: Metadata = {
 
   icons: {
     icon: [
-      {
-        url: '/favicon.ico',
-        sizes: 'any',
-      },
-      {
-        url: '/Logoicon.svg',
-        type: 'image/svg+xml',
-      },
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/Logoicon.svg', type: 'image/svg+xml' },
     ],
     apple: {
       url: '/apple-touch-icon.png',
@@ -100,11 +76,20 @@ export const metadata: Metadata = {
     },
   },
 
-  manifest: '/manifest.json',
+  // CHANGED: Next.js serves /manifest.webmanifest from app/manifest.ts
+  manifest: '/manifest.webmanifest',
 
   // ============================================================
   // ROBOTS
   // ============================================================
+  //
+  // NOTE: This is a permissive default. Individual routes are
+  // expected to override this. Protected routes (/admin, /dashboard,
+  // /sign-in, etc.) set `robots: { index: false }` in their own
+  // layouts.
+  //
+  // We do NOT set a sitewide canonical here — every page must
+  // declare its own canonical URL in its generateMetadata.
 
   robots: {
     index: true,
@@ -124,18 +109,17 @@ export const metadata: Metadata = {
 
   openGraph: {
     type: 'website',
-    locale: 'en_US',
+    locale: SITE_LOCALE,
     url: SITE_URL,
     siteName: SITE_NAME,
-    title: 'AI Seeker - Find Premium Remote AI Training Jobs',
-    description:
-      'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms.',
+    title: SITE_DEFAULT_TITLE,
+    description: SITE_DEFAULT_DESCRIPTION,
     images: [
       {
-        url: OG_IMAGE,
-        width: 1200,
-        height: 630,
-        alt: 'AI Seeker - Premium AI Training Job Board',
+        url: SITE_OG_IMAGE,
+        width: SITE_OG_IMAGE_WIDTH,
+        height: SITE_OG_IMAGE_HEIGHT,
+        alt: SITE_OG_IMAGE_ALT,
         type: 'image/jpeg',
       },
     ],
@@ -147,43 +131,21 @@ export const metadata: Metadata = {
 
   twitter: {
     card: 'summary_large_image',
-    title: 'AI Seeker - Find Premium Remote AI Training Jobs',
-    description:
-      'Discover high-paying remote AI training, data annotation, and machine learning jobs from top global platforms.',
+    title: SITE_DEFAULT_TITLE,
+    description: SITE_DEFAULT_DESCRIPTION,
     images: [
       {
-        url: OG_IMAGE,
-        width: 1200,
-        height: 630,
-        alt: 'AI Seeker - Premium AI Training Job Board',
+        url: SITE_OG_IMAGE,
+        width: SITE_OG_IMAGE_WIDTH,
+        height: SITE_OG_IMAGE_HEIGHT,
+        alt: SITE_OG_IMAGE_ALT,
       },
     ],
-    creator: '@aiseeker',
-    site: '@aiseeker',
+    creator: SITE_TWITTER,
+    site: SITE_TWITTER,
   },
-
-  // ============================================================
-  // CANONICAL
-  // ============================================================
-
-  alternates: {
-    canonical: SITE_URL,
-  },
-
-  // ============================================================
-  // CATEGORY
-  // ============================================================
 
   category: 'technology',
-
-  // ============================================================
-  // VERIFICATION
-  // ============================================================
-
-  verification: {
-    google: 'your-google-site-verification-code-here',
-    yandex: 'your-yandex-verification-code-here',
-  },
 };
 
 // ============================================================
@@ -192,14 +154,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    {
-      media: '(prefers-color-scheme: light)',
-      color: '#ffffff',
-    },
-    {
-      media: '(prefers-color-scheme: dark)',
-      color: '#0a0a0a',
-    },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
   ],
   width: 'device-width',
   initialScale: 1,
@@ -208,92 +164,61 @@ export const viewport: Viewport = {
 };
 
 // ============================================================
-// JSON-LD STRUCTURED DATA
+// JSON-LD — Organization + WebSite only
 // ============================================================
+//
+// NOTE: This root JSON-LD is now MINIMAL and page-agnostic.
+// Previously it also contained:
+//   - a duplicate Organization block (removed)
+//   - a hardcoded BreadcrumbList (removed — breadcrumbs are now
+//     page-specific and will be rendered per-page in Phase B)
+//   - a generic WebPage schema (removed — belongs on pages)
+//
+// Only the two schema types that are truly sitewide remain here.
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  name: SITE_NAME,
-  url: SITE_URL,
-  description: SITE_DESCRIPTION,
-
-  potentialAction: {
-    '@type': 'SearchAction',
-    target: {
-      '@type': 'EntryPoint',
-      urlTemplate: `${SITE_URL}/jobs?search={search_term_string}`,
-    },
-    'query-input': 'required name=search_term_string',
-  },
-
-  sameAs: [
-    'https://twitter.com/aiseeker',
-    'https://linkedin.com/company/aiseeker',
-    'https://github.com/aiseeker',
-  ],
-
-  publisher: {
+const siteJsonLd = [
+  {
+    '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: SITE_NAME,
-    logo: {
-      '@type': 'ImageObject',
-      url: `${SITE_URL}/Logoicon.svg`,
+    name: SITE_ORG.name,
+    url: SITE_ORG.url,
+    logo: SITE_ORG.logo,
+    description: SITE_DEFAULT_DESCRIPTION,
+    email: SITE_ORG.email,
+    sameAs: [...SITE_ORG.sameAs],
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'Customer Support',
+      email: SITE_ORG.email,
+      availableLanguage: ['English'],
     },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
     url: SITE_URL,
-    description: SITE_DESCRIPTION,
+    description: SITE_DEFAULT_DESCRIPTION,
+    inLanguage: 'en',
+    publisher: {
+      '@type': 'Organization',
+      name: SITE_ORG.name,
+      url: SITE_ORG.url,
+      logo: SITE_ORG.logo,
+    },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${SITE_URL}/jobs?q={search_term_string}`,
+      },
+      'query-input': 'required name=search_term_string',
+    },
   },
-
-  breadcrumb: {
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      {
-        '@type': 'ListItem',
-        position: 1,
-        name: 'Home',
-        item: `${SITE_URL}/`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 2,
-        name: 'Jobs',
-        item: `${SITE_URL}/jobs`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 3,
-        name: 'AI Training',
-        item: `${SITE_URL}/jobs?category=ai-training`,
-      },
-    ],
-  },
-};
+];
 
 // ============================================================
 // ROOT LAYOUT
-// ============================================================
-//
-// This is the ROOT layout. It provides:
-//   - HTML document structure (<html>, <body>)
-//   - Global fonts (Inter, Plus Jakarta Sans)
-//   - Global SEO metadata + JSON-LD
-//   - App-wide providers (Theme, Auth, Country, Toast)
-//   - <LayoutContent>, which renders the public Header + Footer
-//     on public routes and skips chrome on protected/auth routes.
-//
-// <LayoutContent> is pathname-aware:
-//   - Renders Header + Footer on public routes:
-//       /, /jobs, /about, /academy, /blog, /companies, ...
-//   - Returns children untouched (no chrome) on protected routes:
-//       /dashboard/*, /admin/*
-//     so those layouts can render their own chrome.
-//   - Returns children untouched on auth routes:
-//       /sign-in, /sign-up, /forgot-password, /reset-password,
-//       /verify-email, /auth/*
-//
-// This is what prevents the public header/footer from flashing
-// on /admin or /dashboard before route-level guards run.
-//
 // ============================================================
 
 export default function RootLayout({
@@ -305,90 +230,29 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(
-        inter.variable,
-        plusJakarta.variable,
-        'antialiased'
-      )}
+      className={cn(inter.variable, plusJakarta.variable, 'antialiased')}
     >
       <head>
-        {/* Main JSON-LD */}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(jsonLd),
-          }}
-        />
+        {/* Root JSON-LD (Organization + WebSite only) */}
+        {siteJsonLd.map((schema, index) => (
+          <script
+            key={index}
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(schema),
+            }}
+          />
+        ))}
 
-        {/* Organization JSON-LD */}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              '@context': 'https://schema.org',
-              '@type': 'Organization',
-              name: SITE_NAME,
-              url: SITE_URL,
-              logo: `${SITE_URL}/Logoicon.svg`,
-              description: SITE_DESCRIPTION,
-              contactPoint: {
-                '@type': 'ContactPoint',
-                contactType: 'Customer Support',
-                email: 'support@aiseeker.com',
-                availableLanguage: ['English'],
-              },
-              sameAs: [
-                'https://twitter.com/aiseeker',
-                'https://linkedin.com/company/aiseeker',
-                'https://github.com/aiseeker',
-              ],
-            }),
-          }}
-        />
-
-        {/* WebPage Schema */}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              '@context': 'https://schema.org',
-              '@type': 'WebPage',
-              name: SITE_TITLE,
-              description: SITE_DESCRIPTION,
-              url: SITE_URL,
-              inLanguage: 'en-US',
-              about: {
-                '@type': 'Thing',
-                name: 'AI Jobs & Training',
-              },
-            }),
-          }}
-        />
-
-        {/* Bing Verification */}
-        <meta
-          name="msvalidate.01"
-          content="your-bing-verification-code-here"
-        />
-
-        {/* Facebook Domain Verification */}
-        <meta
-          name="facebook-domain-verification"
-          content="your-facebook-code-here"
-        />
+        {/* CHANGED: removed placeholder verification meta tags */}
       </head>
 
       <body className="min-h-screen bg-background font-sans antialiased">
-        <ThemeProvider
-          defaultTheme="light"
-          enableSystem={false}
-        >
+        <ThemeProvider defaultTheme="light" enableSystem={false}>
           <AuthProvider>
             <CountryProvider>
               <ToastProvider>
-                <LayoutContent>
-                  {children}
-                </LayoutContent>
+                <LayoutContent>{children}</LayoutContent>
               </ToastProvider>
             </CountryProvider>
           </AuthProvider>
