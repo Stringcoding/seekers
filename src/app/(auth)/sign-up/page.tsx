@@ -357,28 +357,44 @@ export default function SignUpPage() {
   // HANDLE SIGN UP
   // ============================================================
 
+  // ============================================================
+  // HANDLE SIGN UP — DEBUG VERSION
+  // ============================================================
+
   const handleSubmit = async (
     e: React.FormEvent<HTMLFormElement>
   ) => {
     e.preventDefault();
 
+    console.group('[AI Seeker Signup] Submission started');
+    console.log('Timestamp:', new Date().toISOString());
+    console.log('Country loading:', isCountryLoading);
+    console.log('Selected country:', selectedCountry);
+    console.log('Email provided:', Boolean(formData.email.trim()));
+    console.log('Username provided:', Boolean(formData.username.trim()));
+
     // Prevent submitting while country detection is running
     if (isCountryLoading) {
-      addInfo(
-        'Please wait while we determine your country.'
-      );
+      console.warn('[AI Seeker Signup] Country detection is still running.');
+      console.groupEnd();
+
+      addInfo('Please wait while we determine your country.');
       return;
     }
 
     if (!validateForm()) {
-      addError(
-        'Please fix the errors before continuing'
-      );
+      console.warn('[AI Seeker Signup] Form validation failed.');
+      console.log('Validation errors:', errors);
+      console.groupEnd();
+
+      addError('Please fix the errors before continuing');
       return;
     }
 
-    // Safety check
     if (!selectedCountry) {
+      console.error('[AI Seeker Signup] No country selected.');
+      console.groupEnd();
+
       addError(
         'We could not determine your country. Please try again.'
       );
@@ -388,7 +404,9 @@ export default function SignUpPage() {
     setIsLoading(true);
 
     try {
-      const { error } = await signUp(
+      console.log('[AI Seeker Signup] Calling signUp()...');
+
+      const signUpResult = await signUp(
         formData.email.trim(),
         formData.password,
         {
@@ -397,6 +415,141 @@ export default function SignUpPage() {
           country: selectedCountry,
         }
       );
+
+      // Log the complete returned result, without logging the password.
+      console.log('[AI Seeker Signup] Raw signUp result:', signUpResult);
+
+      const { error } = signUpResult;
+
+      if (error) {
+        console.error('[AI Seeker Signup] Supabase returned an error.');
+        console.error('Raw error object:', error);
+
+        console.error('Error properties:', {
+          name: error.name,
+          message: error.message,
+          status: error.status,
+          code: error.code,
+          details: error.details,
+          hint: error.hint,
+          cause: error.cause,
+        });
+
+        console.error(
+          'Enumerable error keys:',
+          Object.keys(error)
+        );
+
+        try {
+          console.error(
+            'Serialized error:',
+            JSON.stringify(error, Object.getOwnPropertyNames(error), 2)
+          );
+        } catch (serializationError) {
+          console.error(
+            'Could not serialize the returned error:',
+            serializationError
+          );
+        }
+
+        const message =
+          typeof error.message === 'string' && error.message.trim()
+            ? error.message
+            : 'Failed to create account. Check the browser console for details.';
+
+        if (
+          message.toLowerCase().includes('user already registered')
+        ) {
+          addError(
+            'An account with this email already exists. Please sign in.'
+          );
+        } else if (
+          message.toLowerCase().includes('username')
+        ) {
+          addError(
+            'This username may already be taken. Please choose another one.'
+          );
+        } else {
+          addError(message);
+        }
+
+        setIsLoading(false);
+        console.groupEnd();
+        return;
+      }
+
+      console.log(
+        '[AI Seeker Signup] signUp() completed without a returned error.'
+      );
+      console.log(
+        '[AI Seeker Signup] Returned data:',
+        signUpResult?.data
+      );
+
+      // Save verification email
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(
+          'ai-seeker-verification-email',
+          formData.email.trim()
+        );
+      }
+
+      // Success state
+      setIsSignUpSuccess(true);
+
+      addSuccess(
+        'Account created successfully! Please verify your email.'
+      );
+
+      console.log('[AI Seeker Signup] Redirecting to /verify-email.');
+
+      window.setTimeout(() => {
+        router.push('/verify-email');
+      }, 1500);
+    } catch (err: unknown) {
+      console.error(
+        '[AI Seeker Signup] An exception was thrown during signup.'
+      );
+      console.error('Raw caught exception:', err);
+
+      if (err instanceof Error) {
+        console.error('Exception name:', err.name);
+        console.error('Exception message:', err.message);
+        console.error('Exception stack:', err.stack);
+        console.error('Exception cause:', err.cause);
+      } else {
+        console.error('Exception type:', typeof err);
+
+        try {
+          console.error(
+            'Serialized exception:',
+            JSON.stringify(
+              err,
+              err && typeof err === 'object'
+                ? Object.getOwnPropertyNames(err)
+                : undefined,
+              2
+            )
+          );
+        } catch (serializationError) {
+          console.error(
+            'Could not serialize exception:',
+            serializationError
+          );
+        }
+      }
+
+      const errorMessage =
+        err instanceof Error && err.message
+          ? err.message
+          : 'An unexpected error occurred. Check the browser console for details.';
+
+      addError(errorMessage);
+      setIsLoading(false);
+      console.groupEnd();
+    }
+  };
+
 
       // ========================================================
       // SIGN UP ERROR
