@@ -33,10 +33,6 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { useCountry } from '@/providers/country-provider';
 
-// ============================================================
-// GOOGLE ICON
-// ============================================================
-
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" width="16" height="16" {...props}>
@@ -60,10 +56,6 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-// ============================================================
-// PASSWORD STRENGTH
-// ============================================================
-
 const checkPasswordStrength = (password: string) => {
   let score = 0;
 
@@ -78,35 +70,19 @@ const checkPasswordStrength = (password: string) => {
 
 const getPasswordStrengthLabel = (score: number) => {
   if (score <= 1) {
-    return {
-      label: 'Weak',
-      color: 'text-destructive',
-      bar: 'bg-destructive',
-    };
+    return { label: 'Weak', color: 'text-destructive', bar: 'bg-destructive' };
   }
 
   if (score <= 2) {
-    return {
-      label: 'Fair',
-      color: 'text-amber-500',
-      bar: 'bg-amber-500',
-    };
+    return { label: 'Fair', color: 'text-amber-500', bar: 'bg-amber-500' };
   }
 
   if (score <= 3) {
-    return {
-      label: 'Good',
-      color: 'text-blue-500',
-      bar: 'bg-blue-500',
-    };
+    return { label: 'Good', color: 'text-blue-500', bar: 'bg-blue-500' };
   }
 
   if (score <= 4) {
-    return {
-      label: 'Strong',
-      color: 'text-emerald-500',
-      bar: 'bg-emerald-500',
-    };
+    return { label: 'Strong', color: 'text-emerald-500', bar: 'bg-emerald-500' };
   }
 
   return {
@@ -115,10 +91,6 @@ const getPasswordStrengthLabel = (score: number) => {
     bar: 'bg-emerald-600',
   };
 };
-
-// ============================================================
-// FORM TYPE
-// ============================================================
 
 type FormData = {
   fullName: string;
@@ -130,28 +102,17 @@ type FormData = {
 
 type FormErrors = Partial<Record<keyof FormData | 'terms', string>>;
 
-// ============================================================
-// SIGN UP PAGE
-// ============================================================
-
 export default function SignUpPage() {
   const router = useRouter();
-
   const { signUp } = useAuth();
   const { addError, addSuccess, addInfo } = useToast();
 
-  // IMPORTANT:
-  // CountryProvider exposes selectedCountry, not country.
   const {
     selectedCountry,
     selectedCountryName,
     selectedCountryFlag,
     isLoading: isCountryLoading,
   } = useCountry();
-
-  // ============================================================
-  // FORM STATE
-  // ============================================================
 
   const [formData, setFormData] = useState<FormData>({
     fullName: '',
@@ -163,37 +124,22 @@ export default function SignUpPage() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
   const [isLoading, setIsLoading] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
-
   const [errors, setErrors] = useState<FormErrors>({});
   const [touched, setTouched] = useState<
     Partial<Record<keyof FormData, boolean>>
   >({});
-
   const [isSignUpSuccess, setIsSignUpSuccess] = useState(false);
 
-  // ============================================================
-  // PASSWORD STATE
-  // ============================================================
-
   const passwordStrength = checkPasswordStrength(formData.password);
-
-  const passwordStrengthInfo =
-    getPasswordStrengthLabel(passwordStrength);
+  const passwordStrengthInfo = getPasswordStrengthLabel(passwordStrength);
 
   const passwordMatch =
     !formData.confirmPassword ||
     formData.password === formData.confirmPassword;
 
-  // ============================================================
-  // HANDLE INPUT CHANGE
-  // ============================================================
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
 
     setFormData((prev) => ({
@@ -204,23 +150,14 @@ export default function SignUpPage() {
     if (errors[name as keyof FormErrors]) {
       setErrors((prev) => {
         const next = { ...prev };
-
         delete next[name as keyof FormErrors];
-
         return next;
       });
     }
   };
 
-  // ============================================================
-  // VALIDATE FIELD
-  // ============================================================
-
-  const validateField = (
-    field: keyof FormData
-  ): boolean => {
+  const validateField = (field: keyof FormData): boolean => {
     let errorMsg = '';
-
     const val = formData[field].trim();
 
     switch (field) {
@@ -238,19 +175,15 @@ export default function SignUpPage() {
         } else if (val.length < 3) {
           errorMsg = 'Username must be at least 3 characters';
         } else if (!/^[a-zA-Z0-9_]+$/.test(val)) {
-          errorMsg =
-            'Letters, numbers, and underscores only';
+          errorMsg = 'Letters, numbers, and underscores only';
         }
         break;
 
       case 'email':
         if (!val) {
           errorMsg = 'Email is required';
-        } else if (
-          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)
-        ) {
-          errorMsg =
-            'Please enter a valid email address';
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+          errorMsg = 'Please enter a valid email address';
         }
         break;
 
@@ -258,8 +191,7 @@ export default function SignUpPage() {
         if (!formData.password) {
           errorMsg = 'Password is required';
         } else if (formData.password.length < 8) {
-          errorMsg =
-            'Password must be at least 8 characters';
+          errorMsg = 'Password must be at least 8 characters';
         }
         break;
 
@@ -287,10 +219,6 @@ export default function SignUpPage() {
     return !errorMsg;
   };
 
-  // ============================================================
-  // HANDLE BLUR
-  // ============================================================
-
   const handleBlur = (field: keyof FormData) => {
     setTouched((prev) => ({
       ...prev,
@@ -299,10 +227,6 @@ export default function SignUpPage() {
 
     validateField(field);
   };
-
-  // ============================================================
-  // VALIDATE FORM
-  // ============================================================
 
   const validateForm = (): boolean => {
     const fields: (keyof FormData)[] = [
@@ -315,7 +239,6 @@ export default function SignUpPage() {
 
     let isValid = true;
 
-    // Mark all fields touched
     setTouched({
       fullName: true,
       username: true,
@@ -325,9 +248,7 @@ export default function SignUpPage() {
     });
 
     fields.forEach((field) => {
-      const fieldValid = validateField(field);
-
-      if (!fieldValid) {
+      if (!validateField(field)) {
         isValid = false;
       }
     });
@@ -335,17 +256,14 @@ export default function SignUpPage() {
     if (!acceptTerms) {
       setErrors((prev) => ({
         ...prev,
-        terms:
-          'You must accept the terms and conditions',
+        terms: 'You must accept the terms and conditions',
       }));
 
       isValid = false;
     } else {
       setErrors((prev) => {
         const next = { ...prev };
-
         delete next.terms;
-
         return next;
       });
     }
@@ -354,268 +272,189 @@ export default function SignUpPage() {
   };
 
   // ============================================================
-  // HANDLE SIGN UP
+  // SIGNUP HANDLER — single try/catch/finally, detailed logging
   // ============================================================
 
-const handleSubmit = async (
-  e: React.FormEvent<HTMLFormElement>
-) => {
-  e.preventDefault();
+  const handleSubmit = async (
+    e: React.FormEvent<HTMLFormElement>,
+  ) => {
+    e.preventDefault();
 
-  console.group('[AI Seeker Signup]');
+    console.group('[AI Seeker Signup]');
+    console.log('Timestamp:', new Date().toISOString());
 
-  try {
-    console.log('Signup started:', new Date().toISOString());
-    console.log('Country loading:', isCountryLoading);
-    console.log('Country selected:', Boolean(selectedCountry));
-    console.log('Email provided:', Boolean(formData.email.trim()));
+    try {
+      console.log('Country loading:', isCountryLoading);
+      console.log('Country selected:', Boolean(selectedCountry));
+      console.log('Email provided:', Boolean(formData.email.trim()));
 
-    if (isCountryLoading) {
-      addInfo('Please wait while we determine your country.');
-      return;
-    }
+      if (isCountryLoading) {
+        addInfo('Please wait while we determine your country.');
+        return;
+      }
 
-    if (!validateForm()) {
-      console.warn('Form validation failed:', errors);
-      addError('Please fix the errors before continuing');
-      return;
-    }
+      if (!validateForm()) {
+        console.warn('Signup stopped: form validation failed.');
+        addError('Please fix the errors before continuing.');
+        return;
+      }
 
-    if (!selectedCountry) {
-      addError(
-        'We could not determine your country. Please try again.'
-      );
-      return;
-    }
+      if (!selectedCountry) {
+        console.error('Signup stopped: no country was selected.');
+        addError(
+          'We could not determine your country. Please try again.',
+        );
+        return;
+      }
 
-    setIsLoading(true);
+      setIsLoading(true);
 
-    console.log('Calling auth provider signUp()...');
-
-    const result = await signUp(
-      formData.email.trim(),
-      formData.password,
-      {
+      const email = formData.email.trim();
+      const metadata = {
         full_name: formData.fullName.trim(),
         username: formData.username.trim(),
         country: selectedCountry,
-      }
-    );
+      };
 
-    console.log('Raw signup result:', result);
+      // Never log the password or the full form data.
+      console.log('Calling auth provider signUp().');
+      console.log('Signup email:', email);
+      console.log('Signup metadata:', metadata);
 
-    if (!result || typeof result !== 'object') {
-      console.error('Unexpected signup result:', result);
+      const result = await signUp(email, formData.password, metadata);
 
-      addError(
-        'Signup returned an unexpected response. Please try again.'
-      );
-      return;
-    }
+      console.log('Signup provider returned:', Boolean(result));
 
-    const { error, data } = result;
-
-    if (error) {
-      console.error('Signup error:', error);
-
-      console.error('Error details:', {
-        name: error.name,
-        message: error.message,
-        status: error.status,
-        code: error.code,
-        details: error.details,
-        hint: error.hint,
-        keys: Object.keys(error),
-      });
-
-      try {
-        console.error(
-          'Serialized error:',
-          JSON.stringify(
-            error,
-            Object.getOwnPropertyNames(error),
-            2
-          )
-        );
-      } catch (serializationError) {
-        console.error(
-          'Could not serialize signup error:',
-          serializationError
-        );
-      }
-
-      const message =
-        typeof error.message === 'string' && error.message.trim()
-          ? error.message
-          : 'Account creation failed. Check the browser console for details.';
-
-      if (
-        message.toLowerCase().includes('user already registered')
-      ) {
+      if (!result || typeof result !== 'object') {
+        console.error('Unexpected signup response:', result);
         addError(
-          'An account with this email already exists. Please sign in.'
+          'Signup returned an unexpected response. Check the browser console.',
         );
-      } else if (message.toLowerCase().includes('username')) {
-        addError(
-          'This username may already be taken. Please choose another one.'
-        );
-      } else {
-        addError(message);
+        return;
       }
 
-      return;
-    }
-
-    console.log('Signup completed without a returned error.');
-    console.log('Signup data:', data);
-
-    localStorage.setItem(
-      'ai-seeker-verification-email',
-      formData.email.trim()
-    );
-
-    setIsSignUpSuccess(true);
-
-    addSuccess(
-      'Account created successfully! Please verify your email.'
-    );
-
-    window.setTimeout(() => {
-      router.push('/verify-email');
-    }, 1500);
-  } catch (err: unknown) {
-    console.error('Signup threw an exception:', err);
-
-    if (err instanceof Error) {
-      console.error('Exception name:', err.name);
-      console.error('Exception message:', err.message);
-      console.error('Exception stack:', err.stack);
-      console.error('Exception cause:', err.cause);
-    }
-
-    const message =
-      err instanceof Error && err.message
-        ? err.message
-        : 'An unexpected error occurred. Check the browser console.';
-
-    addError(message);
-  } finally {
-    setIsLoading(false);
-    console.groupEnd();
-  }
-};
-
-      // ========================================================
-      // SIGN UP ERROR
-      // ========================================================
+      const { error, data } = result;
 
       if (error) {
-        const message =
-          error.message ||
-          'Failed to create account';
+        const signupError = error as {
+          name?: string;
+          message?: string;
+          status?: number;
+          code?: string;
+          details?: string;
+          hint?: string;
+        };
 
-        if (
-          message
-            .toLowerCase()
-            .includes('user already registered')
-        ) {
-          addError(
-            'An account with this email already exists. Please sign in.'
+        console.error('Signup failed.');
+        console.error('Error name:', signupError.name);
+        console.error('Error message:', signupError.message);
+        console.error('Error status:', signupError.status);
+        console.error('Error code:', signupError.code);
+        console.error('Error details:', signupError.details);
+        console.error('Error hint:', signupError.hint);
+
+        try {
+          console.error(
+            'Serialized signup error:',
+            JSON.stringify(
+              error,
+              Object.getOwnPropertyNames(error),
+              2,
+            ),
           );
-        } else if (
-          message
-            .toLowerCase()
-            .includes('username')
-        ) {
+        } catch (serializationError) {
+          console.error(
+            'Could not serialize signup error:',
+            serializationError,
+          );
+        }
+
+        const message =
+          typeof signupError.message === 'string' &&
+          signupError.message.trim()
+            ? signupError.message
+            : 'Account creation failed. Check the browser console for details.';
+
+        const lowerMessage = message.toLowerCase();
+
+        if (lowerMessage.includes('user already registered')) {
           addError(
-            'This username may already be taken. Please choose another one.'
+            'An account with this email already exists. Please sign in.',
+          );
+        } else if (lowerMessage.includes('username')) {
+          addError(
+            'This username may already be taken. Please choose another one.',
           );
         } else {
           addError(message);
         }
 
-        setIsLoading(false);
         return;
       }
 
-      // ========================================================
-      // SAVE VERIFICATION EMAIL
-      // ========================================================
+      console.log('Signup returned no error.');
+      console.log('Signup data available:', Boolean(data));
 
       if (typeof window !== 'undefined') {
-        localStorage.setItem(
+        window.localStorage.setItem(
           'ai-seeker-verification-email',
-          formData.email.trim()
+          email,
         );
       }
-
-      // ========================================================
-      // SUCCESS
-      // ========================================================
 
       setIsSignUpSuccess(true);
 
       addSuccess(
-        'Account created successfully! Please verify your email.'
+        'Account created successfully! Please verify your email.',
       );
 
-      // Redirect after a short delay
       window.setTimeout(() => {
         router.push('/verify-email');
       }, 1500);
     } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error
+      console.error('Signup threw an exception:', err);
+
+      if (err instanceof Error) {
+        console.error('Exception name:', err.name);
+        console.error('Exception message:', err.message);
+        console.error('Exception stack:', err.stack);
+
+        if (err.cause !== undefined) {
+          console.error('Exception cause:', err.cause);
+        }
+      }
+
+      const message =
+        err instanceof Error && err.message
           ? err.message
-          : 'An unexpected error occurred';
+          : 'An unexpected error occurred. Check the browser console.';
 
-      addError(errorMessage);
-
+      addError(message);
+    } finally {
       setIsLoading(false);
+      console.groupEnd();
     }
   };
 
-  // ============================================================
-  // RENDER
-  // ============================================================
-
   return (
     <div className="min-h-screen bg-background relative overflow-hidden flex">
-      {/* ======================================================
-          AMBIENT BACKGROUND
-      ====================================================== */}
-
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
-
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-[120px] pointer-events-none" />
 
-      {/* ======================================================
-          LEFT SIDE
-      ====================================================== */}
-
+      {/* LEFT SIDE */}
       <div className="flex-1 flex items-center justify-center px-4 py-12 relative z-10">
         <div className="w-full max-w-md bg-background/60 backdrop-blur-xl border border-white/10 dark:border-white/5 p-8 rounded-3xl shadow-2xl shadow-primary/5">
-
-          {/* ==================================================
-              LOGO
-          ================================================== */}
-
+          {/* LOGO */}
           <div className="flex items-center gap-3 mb-8">
-            <Link
-              href="/"
-              className="flex items-center gap-2 group"
-            >
+            <Link href="/" className="flex items-center gap-2 group">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-primary/80 flex items-center justify-center shadow-lg shadow-primary/30 group-hover:shadow-primary/50 transition-all group-hover:scale-105">
                 <Sparkles className="h-5 w-5 text-white" />
               </div>
 
               <div className="flex flex-col">
                 <span className="text-xl font-bold font-heading text-foreground tracking-tight">
-                  AI<span className="text-primary">
-                    Seeker
-                  </span>
+                  AI<span className="text-primary">Seeker</span>
                 </span>
-
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wider leading-none">
                   Create Account
                 </span>
@@ -623,15 +462,10 @@ const handleSubmit = async (
             </Link>
           </div>
 
-          {/* ==================================================
-              SUCCESS STATE
-          ================================================== */}
-
+          {/* SUCCESS STATE */}
           {isSignUpSuccess ? (
             <div className="space-y-6 animate-in fade-in-50 duration-500">
-
               <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center backdrop-blur-md">
-
                 <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 flex items-center justify-center mb-4 shadow-inner">
                   <MailCheck className="h-8 w-8 text-emerald-500" />
                 </div>
@@ -641,38 +475,30 @@ const handleSubmit = async (
                 </h3>
 
                 <p className="text-muted-foreground text-sm">
-                  We've sent a verification link to
+                  We&apos;ve sent a verification link to
                   <br />
-
                   <span className="font-medium text-foreground">
                     {formData.email}
                   </span>
                 </p>
 
                 <p className="text-xs text-muted-foreground mt-4">
-                  Click the link in the email to verify
-                  your account and start exploring
-                  opportunities.
+                  Click the link in the email to verify your account and
+                  start exploring opportunities.
                 </p>
               </div>
 
               <div className="flex flex-col gap-3">
-
                 <Button
                   type="button"
-                  onClick={() =>
-                    router.push('/verify-email')
-                  }
+                  onClick={() => router.push('/verify-email')}
                   className="w-full gap-2 shadow-lg shadow-primary/20"
                 >
                   <Mail className="h-4 w-4" />
                   Go to Verification Page
                 </Button>
 
-                <Link
-                  href="/sign-in"
-                  className="w-full"
-                >
+                <Link href="/sign-in" className="w-full">
                   <Button
                     type="button"
                     variant="outline"
@@ -681,54 +507,37 @@ const handleSubmit = async (
                     Back to Sign In
                   </Button>
                 </Link>
-
               </div>
 
               <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3 backdrop-blur-md">
-
                 <AlertCircle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
-
                 <p className="text-xs text-amber-600 dark:text-amber-400">
-                  Didn't receive the email? Check your
-                  spam folder or request a new one on
-                  the verification page.
+                  Didn&apos;t receive the email? Check your spam folder or
+                  request a new one on the verification page.
                 </p>
-
               </div>
             </div>
           ) : (
             <>
-              {/* ==================================================
-                  HEADER
-              ================================================== */}
-
+              {/* HEADER */}
               <div className="mb-6">
-
                 <h1 className="text-2xl md:text-3xl font-bold font-heading tracking-tight">
                   Get Started Free
                 </h1>
-
                 <p className="text-muted-foreground text-sm mt-1.5">
-                  Join thousands of AI professionals
-                  finding elite remote roles
+                  Join thousands of AI professionals finding elite remote
+                  roles
                 </p>
-
               </div>
 
-              {/* ==================================================
-                  SOCIAL AUTH
-              ================================================== */}
-
+              {/* SOCIAL AUTH */}
               <div className="grid grid-cols-2 gap-3 mb-6">
-
                 <Button
                   type="button"
                   variant="outline"
                   className="gap-2 border-white/10 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all"
                   onClick={() =>
-                    addInfo(
-                      'Google sign-up coming soon!'
-                    )
+                    addInfo('Google sign-up coming soon!')
                   }
                 >
                   <GoogleIcon />
@@ -740,173 +549,118 @@ const handleSubmit = async (
                   variant="outline"
                   className="gap-2 border-white/10 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all"
                   onClick={() =>
-                    addInfo(
-                      'GitHub sign-up coming soon!'
-                    )
+                    addInfo('GitHub sign-up coming soon!')
                   }
                 >
                   <FaGithub className="h-4 w-4" />
                   <span>GitHub</span>
                 </Button>
-
               </div>
 
-              {/* ==================================================
-                  DIVIDER
-              ================================================== */}
-
+              {/* DIVIDER */}
               <div className="relative mb-6">
-
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-white/10" />
                 </div>
-
                 <div className="relative flex justify-center text-xs uppercase">
-
                   <span className="bg-background/80 px-2 text-muted-foreground font-medium tracking-wider">
                     Or continue with email
                   </span>
-
                 </div>
               </div>
 
-              {/* ==================================================
-                  FORM
-              ================================================== */}
-
-              <form
-                onSubmit={handleSubmit}
-                className="space-y-4"
-              >
-
-                {/* ==================================================
-                    FULL NAME
-                ================================================== */}
-
+              {/* FORM */}
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {/* FULL NAME */}
                 <div>
-
                   <label
                     htmlFor="fullName"
                     className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                   >
-                    Full Name{' '}
-                    <span className="text-destructive">
-                      *
-                    </span>
+                    Full Name <span className="text-destructive">*</span>
                   </label>
 
                   <div className="relative">
-
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-
                     <Input
                       id="fullName"
                       name="fullName"
                       placeholder="John Doe"
                       value={formData.fullName}
                       onChange={handleChange}
-                      onBlur={() =>
-                        handleBlur('fullName')
-                      }
+                      onBlur={() => handleBlur('fullName')}
                       autoComplete="name"
                       className={cn(
                         'pl-9 bg-background/40 border-white/10 backdrop-blur-md focus:border-primary',
                         touched.fullName &&
                           errors.fullName &&
-                          'border-destructive focus-visible:ring-destructive'
+                          'border-destructive focus-visible:ring-destructive',
                       )}
                     />
-
                   </div>
 
-                  {touched.fullName &&
-                    errors.fullName && (
-                      <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        {errors.fullName}
-                      </p>
-                    )}
-
+                  {touched.fullName && errors.fullName && (
+                    <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.fullName}
+                    </p>
+                  )}
                 </div>
 
-                {/* ==================================================
-                    USERNAME
-                ================================================== */}
-
+                {/* USERNAME */}
                 <div>
-
                   <label
                     htmlFor="username"
                     className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                   >
-                    Username{' '}
-                    <span className="text-destructive">
-                      *
-                    </span>
+                    Username <span className="text-destructive">*</span>
                   </label>
 
                   <div className="relative">
-
                     <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-
                     <Input
                       id="username"
                       name="username"
                       placeholder="johndoe"
                       value={formData.username}
                       onChange={handleChange}
-                      onBlur={() =>
-                        handleBlur('username')
-                      }
+                      onBlur={() => handleBlur('username')}
                       autoComplete="username"
                       className={cn(
                         'pl-9 bg-background/40 border-white/10 backdrop-blur-md focus:border-primary',
                         touched.username &&
                           errors.username &&
-                          'border-destructive focus-visible:ring-destructive'
+                          'border-destructive focus-visible:ring-destructive',
                       )}
                     />
-
                   </div>
 
-                  {touched.username &&
-                    errors.username && (
-                      <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        {errors.username}
-                      </p>
-                    )}
+                  {touched.username && errors.username && (
+                    <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.username}
+                    </p>
+                  )}
 
-                  {!errors.username &&
-                    formData.username.length >= 3 && (
-                      <p className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
-                        <CheckCircle className="h-3 w-3" />
-                        Username looks valid
-                      </p>
-                    )}
-
+                  {!errors.username && formData.username.length >= 3 && (
+                    <p className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
+                      <CheckCircle className="h-3 w-3" />
+                      Username looks valid
+                    </p>
+                  )}
                 </div>
 
-                {/* ==================================================
-                    EMAIL
-                ================================================== */}
-
+                {/* EMAIL */}
                 <div>
-
                   <label
                     htmlFor="email"
                     className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                   >
-                    Email Address{' '}
-                    <span className="text-destructive">
-                      *
-                    </span>
+                    Email Address <span className="text-destructive">*</span>
                   </label>
 
                   <div className="relative">
-
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-
                     <Input
                       id="email"
                       name="email"
@@ -914,85 +668,59 @@ const handleSubmit = async (
                       placeholder="john@example.com"
                       value={formData.email}
                       onChange={handleChange}
-                      onBlur={() =>
-                        handleBlur('email')
-                      }
+                      onBlur={() => handleBlur('email')}
                       autoComplete="email"
                       className={cn(
                         'pl-9 bg-background/40 border-white/10 backdrop-blur-md focus:border-primary',
                         touched.email &&
                           errors.email &&
-                          'border-destructive focus-visible:ring-destructive'
+                          'border-destructive focus-visible:ring-destructive',
                       )}
                     />
-
                   </div>
 
-                  {touched.email &&
-                    errors.email && (
-                      <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        {errors.email}
-                      </p>
-                    )}
-
+                  {touched.email && errors.email && (
+                    <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.email}
+                    </p>
+                  )}
                 </div>
 
-                {/* ==================================================
-                    PASSWORD
-                ================================================== */}
-
+                {/* PASSWORD */}
                 <div>
-
                   <label
                     htmlFor="password"
                     className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                   >
-                    Password{' '}
-                    <span className="text-destructive">
-                      *
-                    </span>
+                    Password <span className="text-destructive">*</span>
                   </label>
 
                   <div className="relative">
-
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-
                     <Input
                       id="password"
                       name="password"
-                      type={
-                        showPassword
-                          ? 'text'
-                          : 'password'
-                      }
+                      type={showPassword ? 'text' : 'password'}
                       placeholder="Create a strong password"
                       value={formData.password}
                       onChange={handleChange}
-                      onBlur={() =>
-                        handleBlur('password')
-                      }
+                      onBlur={() => handleBlur('password')}
                       autoComplete="new-password"
                       className={cn(
                         'pl-9 pr-10 bg-background/40 border-white/10 backdrop-blur-md focus:border-primary',
                         touched.password &&
                           errors.password &&
-                          'border-destructive focus-visible:ring-destructive'
+                          'border-destructive focus-visible:ring-destructive',
                       )}
                     />
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setShowPassword(
-                          (prev) => !prev
-                        )
-                      }
+                      onClick={() => setShowPassword((prev) => !prev)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                       aria-label={
-                        showPassword
-                          ? 'Hide password'
-                          : 'Show password'
+                        showPassword ? 'Hide password' : 'Show password'
                       }
                     >
                       {showPassword ? (
@@ -1001,48 +729,33 @@ const handleSubmit = async (
                         <Eye className="h-4 w-4" />
                       )}
                     </button>
-
                   </div>
-
-                  {/* PASSWORD STRENGTH */}
 
                   {formData.password && (
                     <div className="mt-2 space-y-1.5">
-
                       <div className="flex items-center gap-2">
-
                         <div className="flex-1 h-1.5 rounded-full bg-muted/80 overflow-hidden">
-
                           <div
                             className={cn(
                               'h-full rounded-full transition-all duration-500',
-                              passwordStrengthInfo.bar
+                              passwordStrengthInfo.bar,
                             )}
                             style={{
-                              width: `${
-                                (passwordStrength / 5) *
-                                100
-                              }%`,
+                              width: `${(passwordStrength / 5) * 100}%`,
                             }}
                           />
-
                         </div>
-
                         <span
                           className={cn(
                             'text-xs font-medium',
-                            passwordStrengthInfo.color
+                            passwordStrengthInfo.color,
                           )}
                         >
-                          {
-                            passwordStrengthInfo.label
-                          }
+                          {passwordStrengthInfo.label}
                         </span>
-
                       </div>
 
                       <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-
                         <span
                           className={
                             passwordStrength >= 1
@@ -1050,12 +763,8 @@ const handleSubmit = async (
                               : ''
                           }
                         >
-                          {passwordStrength >= 1
-                            ? '✓'
-                            : '○'}{' '}
-                          8+ chars
+                          {passwordStrength >= 1 ? '✓' : '○'} 8+ chars
                         </span>
-
                         <span
                           className={
                             passwordStrength >= 3
@@ -1063,12 +772,9 @@ const handleSubmit = async (
                               : ''
                           }
                         >
-                          {passwordStrength >= 3
-                            ? '✓'
-                            : '○'}{' '}
-                          Mixed case & number
+                          {passwordStrength >= 3 ? '✓' : '○'} Mixed case
+                          &amp; number
                         </span>
-
                         <span
                           className={
                             passwordStrength >= 4
@@ -1076,77 +782,53 @@ const handleSubmit = async (
                               : ''
                           }
                         >
-                          {passwordStrength >= 4
-                            ? '✓'
-                            : '○'}{' '}
-                          Special char
+                          {passwordStrength >= 4 ? '✓' : '○'} Special char
                         </span>
-
                       </div>
                     </div>
                   )}
 
-                  {touched.password &&
-                    errors.password && (
-                      <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        {errors.password}
-                      </p>
-                    )}
-
+                  {touched.password && errors.password && (
+                    <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      {errors.password}
+                    </p>
+                  )}
                 </div>
 
-                {/* ==================================================
-                    CONFIRM PASSWORD
-                ================================================== */}
-
+                {/* CONFIRM PASSWORD */}
                 <div>
-
                   <label
                     htmlFor="confirmPassword"
                     className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                   >
                     Confirm Password{' '}
-                    <span className="text-destructive">
-                      *
-                    </span>
+                    <span className="text-destructive">*</span>
                   </label>
 
                   <div className="relative">
-
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-
                     <Input
                       id="confirmPassword"
                       name="confirmPassword"
-                      type={
-                        showConfirmPassword
-                          ? 'text'
-                          : 'password'
-                      }
+                      type={showConfirmPassword ? 'text' : 'password'}
                       placeholder="Confirm your password"
                       value={formData.confirmPassword}
                       onChange={handleChange}
-                      onBlur={() =>
-                        handleBlur(
-                          'confirmPassword'
-                        )
-                      }
+                      onBlur={() => handleBlur('confirmPassword')}
                       autoComplete="new-password"
                       className={cn(
                         'pl-9 pr-10 bg-background/40 border-white/10 backdrop-blur-md focus:border-primary',
                         formData.confirmPassword &&
                           !passwordMatch &&
-                          'border-destructive focus-visible:ring-destructive'
+                          'border-destructive focus-visible:ring-destructive',
                       )}
                     />
 
                     <button
                       type="button"
                       onClick={() =>
-                        setShowConfirmPassword(
-                          (prev) => !prev
-                        )
+                        setShowConfirmPassword((prev) => !prev)
                       }
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                       aria-label={
@@ -1161,112 +843,91 @@ const handleSubmit = async (
                         <Eye className="h-4 w-4" />
                       )}
                     </button>
-
                   </div>
 
-                  {formData.confirmPassword &&
-                    !passwordMatch && (
-                      <p className="text-xs text-destructive mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        Passwords do not match
-                      </p>
-                    )}
+                  {formData.confirmPassword && !passwordMatch && (
+                    <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" />
+                      Passwords do not match
+                    </p>
+                  )}
 
-                  {formData.confirmPassword &&
-                    passwordMatch && (
-                      <p className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
-                        <CheckCircle className="h-3 w-3" />
-                        Passwords match
-                      </p>
-                    )}
-
+                  {formData.confirmPassword && passwordMatch && (
+                    <p className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
+                      <CheckCircle className="h-3 w-3" />
+                      Passwords match
+                    </p>
+                  )}
                 </div>
 
-                {/* ==================================================
-                    COUNTRY
-                ================================================== */}
-
+                {/* COUNTRY */}
                 <div className="p-3 rounded-xl bg-muted/20 border border-white/5">
-
                   <div className="flex items-center gap-3">
-
                     <div className="text-2xl">
-                      {isCountryLoading
-                        ? '🌍'
-                        : selectedCountryFlag}
+                      {isCountryLoading ? '🌍' : selectedCountryFlag}
                     </div>
 
                     <div className="flex-1">
-
                       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                         Registration Country
                       </p>
-
                       <p className="text-sm font-medium">
                         {isCountryLoading
                           ? 'Detecting your country...'
                           : selectedCountryName}
                       </p>
-
                     </div>
 
                     {isCountryLoading && (
                       <Loader2 className="h-4 w-4 animate-spin text-primary" />
                     )}
-
                   </div>
-
                 </div>
 
-                {/* ==================================================
-                    TERMS
-                ================================================== */}
-
+                {/* TERMS */}
                 <div className="flex items-start gap-3 pt-1">
-
                   <button
                     type="button"
                     role="checkbox"
                     aria-checked={acceptTerms}
-                    onClick={() =>
-                      setAcceptTerms(
-                        (prev) => !prev
-                      )
-                    }
+                    onClick={() => {
+                      const nextValue = !acceptTerms;
+                      setAcceptTerms(nextValue);
+
+                      if (nextValue) {
+                        setErrors((prev) => {
+                          const next = { ...prev };
+                          delete next.terms;
+                          return next;
+                        });
+                      }
+                    }}
                     className={cn(
                       'mt-0.5 w-5 h-5 flex-shrink-0 rounded border-2 transition-all flex items-center justify-center',
                       acceptTerms
                         ? 'bg-primary border-primary text-primary-foreground shadow-sm shadow-primary/30'
-                        : 'border-muted-foreground/30 hover:border-primary/50 bg-background/50'
+                        : 'border-muted-foreground/30 hover:border-primary/50 bg-background/50',
                     )}
                   >
-                    {acceptTerms && (
-                      <Check className="h-3.5 w-3.5" />
-                    )}
+                    {acceptTerms && <Check className="h-3.5 w-3.5" />}
                   </button>
 
                   <div>
-
                     <p className="text-xs text-muted-foreground leading-relaxed">
-
                       I agree to the{' '}
-
                       <Link
                         href="/terms"
                         className="text-primary hover:underline font-medium"
                       >
                         Terms of Service
-                      </Link>
-
-                      {' '}and{' '}
-
+                      </Link>{' '}
+                      and{' '}
                       <Link
                         href="/privacy"
                         className="text-primary hover:underline font-medium"
                       >
                         Privacy Policy
                       </Link>
-
                     </p>
 
                     {errors.terms && (
@@ -1274,23 +935,15 @@ const handleSubmit = async (
                         {errors.terms}
                       </p>
                     )}
-
                   </div>
-
                 </div>
 
-                {/* ==================================================
-                    SUBMIT
-                ================================================== */}
-
+                {/* SUBMIT */}
                 <Button
                   type="submit"
                   className="w-full gap-2 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all mt-2"
                   size="lg"
-                  disabled={
-                    isLoading ||
-                    isCountryLoading
-                  }
+                  disabled={isLoading || isCountryLoading}
                 >
                   {isLoading ? (
                     <>
@@ -1311,84 +964,52 @@ const handleSubmit = async (
                   )}
                 </Button>
 
-                {/* ==================================================
-                    SIGN IN
-                ================================================== */}
-
+                {/* SIGN IN */}
                 <p className="text-center text-xs text-muted-foreground pt-2">
-
                   Already have an account?{' '}
-
                   <Link
                     href="/sign-in"
                     className="text-primary hover:underline font-semibold"
                   >
                     Sign In
                   </Link>
-
                 </p>
-
               </form>
             </>
           )}
 
-          {/* ======================================================
-              TRUST INDICATORS
-          ====================================================== */}
-
+          {/* TRUST INDICATORS */}
           <div className="mt-8 p-3.5 rounded-2xl bg-muted/20 border border-white/5 backdrop-blur-sm">
-
             <div className="flex items-center justify-around text-[11px] text-muted-foreground font-medium">
-
               <span className="flex items-center gap-1.5">
                 <Shield className="h-3.5 w-3.5 text-primary" />
                 Secure
               </span>
-
               <span className="flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5 text-primary" />
                 10K+ Members
               </span>
-
               <span className="flex items-center gap-1.5">
                 <Briefcase className="h-3.5 w-3.5 text-primary" />
                 1,622+ Jobs
               </span>
-
             </div>
           </div>
-
         </div>
       </div>
 
-      {/* ========================================================
-          RIGHT SIDE
-      ======================================================== */}
-
+      {/* RIGHT SIDE */}
       <div className="hidden lg:flex flex-1 bg-gradient-to-br from-primary via-primary-700 to-indigo-950 text-white relative overflow-hidden items-center justify-center p-16">
-
-        {/* Background effects */}
-
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
-
           <div className="absolute -top-32 -right-32 w-96 h-96 bg-white/10 rounded-full blur-[100px]" />
-
           <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-primary-foreground/10 rounded-full blur-[100px]" />
-
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-white/5 rounded-full blur-[140px]" />
-
         </div>
 
-        {/* Content */}
-
         <div className="relative z-10 max-w-xl mx-auto flex flex-col justify-center">
-
           <Badge className="bg-white/15 backdrop-blur-md text-white border-white/20 w-fit mb-6 px-3 py-1 shadow-inner">
-
             <Sparkles className="h-3.5 w-3.5 mr-1.5 text-primary-foreground animate-pulse" />
-
             Join 10,000+ AI Professionals
-
           </Badge>
 
           <h2 className="text-4xl md:text-5xl font-bold font-heading mb-4 tracking-tight leading-tight">
@@ -1396,71 +1017,51 @@ const handleSubmit = async (
           </h2>
 
           <p className="text-white/80 text-base md:text-lg mb-8 leading-relaxed font-light">
-            Create your free account and discover
-            high-paying AI training opportunities,
-            RLHF roles, and freelance contracts from
-            top companies worldwide.
+            Create your free account and discover high-paying AI training
+            opportunities, RLHF roles, and freelance contracts from top
+            companies worldwide.
           </p>
 
-          {/* Features */}
-
           <div className="space-y-3.5 mb-8">
-
             {[
               'Access 1,622+ remote AI training & annotation jobs',
               'Get matched with top AI labs & enterprises',
               'Save jobs and track applications in real-time',
               'Join an elite community of AI developers & domain experts',
-            ].map((feature, index) => (
-              <div
-                key={index}
-                className="flex items-center gap-3"
-              >
-
+            ].map((feature) => (
+              <div key={feature} className="flex items-center gap-3">
                 <div className="w-6 h-6 rounded-full bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20">
                   <Check className="h-3.5 w-3.5 text-white" />
                 </div>
-
                 <span className="text-white/90 text-sm font-medium">
                   {feature}
                 </span>
-
               </div>
             ))}
-
           </div>
 
-          {/* Testimonial */}
-
           <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl">
-
             <p className="text-sm text-white/90 italic font-light">
-              "AI Seeker helped me secure my dream AI
-              training role in just 2 weeks. The curated
-              listings and modern platform are unmatched!"
+              &quot;AI Seeker helped me secure my dream AI training role in
+              just 2 weeks. The curated listings and modern platform are
+              unmatched!&quot;
             </p>
 
             <div className="flex items-center gap-3 mt-4">
-
               <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-white/20 to-white/40 backdrop-blur-md flex items-center justify-center text-sm font-bold border border-white/30 shadow">
                 JD
               </div>
 
               <div>
-
                 <div className="text-sm font-semibold tracking-wide">
                   John Doe
                 </div>
-
                 <div className="text-xs text-white/70">
-                  AI Trainer & Developer
+                  AI Trainer &amp; Developer
                 </div>
-
               </div>
-
             </div>
           </div>
-
         </div>
       </div>
     </div>
