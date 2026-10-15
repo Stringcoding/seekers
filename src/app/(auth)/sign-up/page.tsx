@@ -406,7 +406,7 @@ console.log('[AI Seeker Signup] Result:', {
       }
 
       console.log('Signup returned no error.');
-      console.log('Signup data available:', Boolean(data));
+      console.log('Signup user available:', Boolean(user));
 
       if (typeof window !== 'undefined') {
         window.localStorage.setItem(
