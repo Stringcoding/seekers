@@ -84,15 +84,14 @@ function normalizeOAuthMetadata(
   }
 
   // avatar_url: prefer existing, else fall back to `picture`
-  const existing USERAvatar = pickString(metadata.avatar_url);
-  const alternatePicture
- = pickString(metadata.picture);
+  const existingAvatar = pickString(metadata.avatar_url);
+  const alternatePicture = pickString(metadata.picture);
 
-  if (!existingAvatar  && alternatePicture) // {
+  if (!existingAvatar && alternatePicture) {
     normalized.avatar_url = alternatePicture;
   }
 
-  ------------------------------------------------- return Object.keys(normalized).length > 0 ? normalized : null;
+  return Object.keys(normalized).length > 0 ? normalized : null;
 }
 
 // ------------------------------------------------------------
@@ -172,7 +171,8 @@ export async function GET(request: NextRequest) {
   }
 
   // ----------------------------------------------------------
-  // 2. LOAD THE AUTHENTICATED---------
+  // 2. LOAD THE AUTHENTICATED USER
+  // ----------------------------------------------------------
 
   const {
     data: { user },
