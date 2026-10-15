@@ -19,7 +19,6 @@ import {
   Check,
   Rocket
 } from 'lucide-react';
-import { FaGithub } from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -52,10 +51,22 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
+// Inline LinkedIn Icon
+function LinkedInIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" {...props}>
+      <path
+        fill="#0A66C2"
+        d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"
+      />
+    </svg>
+  );
+}
+
 function SignInContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { signIn, user, isAdmin } = useAuth();
+  const { signIn, signInWithProvider, user, isAdmin } = useAuth();
   const { addError, addSuccess, addInfo } = useToast();
 
   const redirectTo = searchParams.get('redirect') || searchParams.get('redirect_to') || '/dashboard';
@@ -68,6 +79,7 @@ function SignInContent() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isVerificationSuccess, setIsVerificationSuccess] = useState(false);
@@ -179,12 +191,48 @@ function SignInContent() {
     }
   };
 
+  // ============================================================
+  // OAUTH SIGN-IN HANDLER (Google)
+  // ============================================================
+
   const handleGoogleSignIn = async () => {
-    addInfo('Google sign-in integration ready');
+    if (isGoogleLoading) {
+      return;
+    }
+
+    setIsGoogleLoading(true);
+
+    try {
+      const { error } = await signInWithProvider('google');
+
+      if (error) {
+        const message =
+          typeof error.message === 'string' && error.message.trim()
+            ? error.message
+            : 'Could not start Google sign-in. Please try again.';
+
+        addError(message);
+        setIsGoogleLoading(false);
+      }
+
+      // On success, the browser is redirecting to Google.
+      // We intentionally do not reset isLoading here —
+      // the page will unload momentarily.
+    } catch (err) {
+      console.error('[AI Seeker Signin] Google sign-in failed:', err);
+
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not start Google sign-in. Please try again.';
+
+      addError(message);
+      setIsGoogleLoading(false);
+    }
   };
 
-  const handleGithubSignIn = async () => {
-    addInfo('GitHub sign-in integration ready');
+  const handleLinkedInSignIn = () => {
+    addInfo('LinkedIn sign-in coming soon!');
   };
 
   return (
@@ -255,18 +303,24 @@ function SignInContent() {
               variant="outline"
               className="gap-2 border-white/10 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all"
               onClick={handleGoogleSignIn}
+              disabled={isGoogleLoading || isLoading}
+              aria-busy={isGoogleLoading}
             >
-              <GoogleIcon />
-              <span>Google</span>
+              {isGoogleLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <GoogleIcon />
+              )}
+              <span>{isGoogleLoading ? 'Connecting…' : 'Google'}</span>
             </Button>
             <Button
               type="button"
               variant="outline"
               className="gap-2 border-white/10 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all"
-              onClick={handleGithubSignIn}
+              onClick={handleLinkedInSignIn}
             >
-              <FaGithub className="h-4 w-4" />
-              <span>GitHub</span>
+              <LinkedInIcon />
+              <span>LinkedIn</span>
             </Button>
           </div>
 
