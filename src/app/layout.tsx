@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/providers/theme-provider';
 import { AuthProvider } from '@/providers/auth-provider';
 import { CountryProvider } from '@/providers/country-provider';
 import { ToastProvider } from '@/providers/toast-provider';
+import { LayoutContent } from '@/components/layout/layout-content';
 import { cn } from '@/lib/utils/cn';
 
 // ============================================================
@@ -272,34 +273,29 @@ const jsonLd = {
 // ROOT LAYOUT
 // ============================================================
 //
-// This is the ROOT layout. It provides only:
+// This is the ROOT layout. It provides:
 //   - HTML document structure (<html>, <body>)
 //   - Global fonts (Inter, Plus Jakarta Sans)
 //   - Global SEO metadata + JSON-LD
 //   - App-wide providers (Theme, Auth, Country, Toast)
+//   - <LayoutContent>, which renders the public Header + Footer
+//     on public routes and skips chrome on protected/auth routes.
 //
-// It does NOT render the public Header or Footer.
+// <LayoutContent> is pathname-aware:
+//   - Renders Header + Footer on public routes:
+//       /, /jobs, /about, /academy, /blog, /companies, ...
+//   - Returns children untouched (no chrome) on protected routes:
+//       /dashboard/*, /admin/*
+//     so those layouts can render their own chrome.
+//   - Returns children untouched on auth routes:
+//       /sign-in, /sign-up, /forgot-password, /reset-password,
+//       /verify-email, /auth/*
 //
-// Chrome is provided by the child layouts in each route group:
-//
-//   Public pages:    src/app/(public)/layout.tsx
-//                    (renders <LayoutContent /> which supplies
-//                     Header + Footer for public routes)
-//
-//   Dashboard:       src/app/(dashboard)/layout.tsx
-//
-//   Admin:           src/app/(admin)/admin/layout.tsx
-//                    (and nested academy layout)
-//
-//   Auth routes:     no layout — bare pages
-//                    (/sign-in, /sign-up, /forgot-password, ...)
-//
-// LayoutContent is pathname-aware: even if a protected or auth
-// route somehow renders inside a public layout, the chrome is
-// skipped. This prevents the public header/footer from flashing
-// on /admin before route-level guards run.
+// This is what prevents the public header/footer from flashing
+// on /admin or /dashboard before route-level guards run.
 //
 // ============================================================
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -390,7 +386,9 @@ export default function RootLayout({
           <AuthProvider>
             <CountryProvider>
               <ToastProvider>
-                {children}
+                <LayoutContent>
+                  {children}
+                </LayoutContent>
               </ToastProvider>
             </CountryProvider>
           </AuthProvider>
