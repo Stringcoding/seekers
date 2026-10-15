@@ -333,7 +333,20 @@ export default function SignUpPage() {
         return;
       }
 
-      const { error, data } = result;
+      const { error, user } = result;
+
+console.log('[AI Seeker Signup] Result:', {
+  hasError: Boolean(error),
+  hasUser: Boolean(user),
+  error: error
+    ? {
+        name: error.name,
+        message: error.message,
+        status: error.status,
+        code: error.code,
+      }
+    : null,
+});
 
       if (error) {
         const signupError = error as {
