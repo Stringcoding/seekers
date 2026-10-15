@@ -872,7 +872,7 @@ export const AuthProvider = ({
             email,
             {
               redirectTo:
-                `${window.location.origin}/auth/reset-password`,
+                `${window.location.origin}/reset-password`,
             }
           );
 
