@@ -1,0 +1,154 @@
+// src/components/layout/layout-content.tsx
+
+'use client';
+
+import React, { useMemo } from 'react';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils/cn';
+
+import { Header } from '@/components/layout/header';
+import { Footer } from '@/components/layout/footer';
+import { MobileNav } from '@/components/layout/mobile-nav';
+
+// ============================================================
+// TYPES
+// ============================================================
+
+interface LayoutContentProps {
+  children: React.ReactNode;
+  /**
+   * Optional className applied to the outer wrapper when chrome
+   * is rendered. Ignored on chrome-less routes.
+   */
+  className?: string;
+}
+
+// ============================================================
+// ROUTE CLASSIFICATION
+// ============================================================
+//
+// Routes are grouped by the chrome they should render:
+//
+//   PUBLIC    -> Header + MobileNav + Footer     (marketing, jobs, academy, etc.)
+//   PROTECTED -> no chrome from this component   (dashboard + admin own their own)
+//   AUTH      -> no chrome at all                (sign-in, sign-up, callback, etc.)
+//
+// This is the single source of truth for "does this route get
+// the public marketing chrome?". Add new prefixes here when new
+// top-level sections are introduced.
+//
+// NOTE:
+//   We deliberately check by pathname prefix here instead of
+//   relying on route groups, because:
+//     1. Route groups in Next.js App Router do not exist at
+//        runtime — they only affect the file tree.
+//     2. Some routes (e.g. /academy/checkout) are not inside
+//        (public) but still need the public header.
+//     3. Some routes (e.g. /verify/[credentialNumber]) are
+//        top-level and need public chrome.
+//
+// Prefixes below are ordered most-specific-first where overlap
+// is possible.
+
+const PROTECTED_PREFIXES = [
+  '/dashboard',
+  '/admin',
+] as const;
+
+const AUTH_PREFIXES = [
+  '/sign-in',
+  '/sign-up',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/auth',
+] as const;
+
+function matchesPrefix(
+  pathname: string,
+  prefixes: readonly string[]
+): boolean {
+  return prefixes.some(
+    (prefix) =>
+      pathname === prefix ||
+      pathname.startsWith(`${prefix}/`)
+  );
+}
+
+function isProtectedRoute(pathname: string): boolean {
+  return matchesPrefix(pathname, PROTECTED_PREFIXES);
+}
+
+function isAuthRoute(pathname: string): boolean {
+  return matchesPrefix(pathname, AUTH_PREFIXES);
+}
+
+function shouldRenderPublicChrome(pathname: string): boolean {
+  if (isProtectedRoute(pathname)) return false;
+  if (isAuthRoute(pathname)) return false;
+  return true;
+}
+
+// ============================================================
+// COMPONENT
+// ============================================================
+
+export function LayoutContent({
+  children,
+  className,
+}: LayoutContentProps) {
+  const pathname = usePathname();
+
+  // Recompute only when the pathname actually changes. Cheap,
+  // but keeps renders predictable.
+  const renderChrome = useMemo(
+    () => shouldRenderPublicChrome(pathname ?? '/'),
+    [pathname]
+  );
+
+  // ----------------------------------------------------------
+  // CHROME-LESS ROUTES
+  // ----------------------------------------------------------
+  //
+  // Protected routes (/dashboard, /admin) and auth routes
+  // (/sign-in, /sign-up, ...) render their own layout, or no
+  // layout at all. We return children untouched so their
+  // layouts keep full control over the screen.
+  //
+  // This is what prevents the public header/footer/mobile nav
+  // from flashing on /admin before the admin guard redirects.
+
+  if (!renderChrome) {
+    return <>{children}</>;
+  }
+
+  // ----------------------------------------------------------
+  // PUBLIC CHROME
+  // ----------------------------------------------------------
+
+  return (
+    <div
+      className={cn(
+        'relative flex min-h-screen flex-col bg-background',
+        className
+      )}
+    >
+      {/* Public Header (desktop nav + country switcher + auth actions) */}
+      <Header />
+
+      {/* Mobile slide-out nav (renders its own trigger inside Header) */}
+      <MobileNav />
+
+      {/* Page content — grows to fill remaining space so the
+          footer stays at the bottom on short pages. */}
+      <main className="flex-1">
+        {children}
+      </main>
+
+      {/* Public Footer */}
+      <Footer />
+    </div>
+  );
+}
+
+export default LayoutContent;
