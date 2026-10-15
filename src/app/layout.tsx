@@ -7,14 +7,13 @@ import { ThemeProvider } from '@/providers/theme-provider';
 import { AuthProvider } from '@/providers/auth-provider';
 import { CountryProvider } from '@/providers/country-provider';
 import { ToastProvider } from '@/providers/toast-provider';
-import { LayoutContent } from '@/components/layout/layout-content';
 import { cn } from '@/lib/utils/cn';
 
 // ============================================================
 // SITE CONFIGURATION
 // ============================================================
 
-const SITE_URL = 'https://seekers-theta.vercel.app';
+const SITE_URL = 'https://aiseeker.online';
 const SITE_NAME = 'AI Seeker';
 const SITE_TITLE =
   'AI Seeker - Find Premium Remote AI Training & Data Annotation Jobs';
@@ -177,15 +176,12 @@ export const metadata: Metadata = {
   category: 'technology',
 
   // ============================================================
-  // VERIFICATION - ✅ FIXED: Only standard keys
+  // VERIFICATION
   // ============================================================
 
   verification: {
     google: 'your-google-site-verification-code-here',
     yandex: 'your-yandex-verification-code-here',
-    // ✅ 'msvalidate.01' - Not supported in Next.js Metadata type
-    // ✅ 'facebook-domain-verification' - Not supported in Next.js Metadata type
-    // ✅ Use alternative method below for Bing and Facebook
   },
 };
 
@@ -275,6 +271,35 @@ const jsonLd = {
 // ============================================================
 // ROOT LAYOUT
 // ============================================================
+//
+// IMPORTANT — what this layout does NOT render:
+//
+//   This is the ROOT layout. It provides only:
+//     - HTML document structure (<html>, <body>)
+//     - Global fonts (Inter, Plus Jakarta Sans)
+//     - Global SEO metadata + JSON-LD
+//     - App-wide providers (Theme, Auth, Country, Toast)
+//
+//   It does NOT render the public Header, Footer, or MobileNav.
+//
+//   Public chrome (header/footer/mobile nav) lives in the
+//   route group layout:
+//
+//       src/app/(public)/layout.tsx
+//
+//   Admin chrome lives in:
+//
+//       src/app/(admin)/admin/layout.tsx
+//
+//   Dashboard chrome lives in:
+//
+//       src/app/(dashboard)/layout.tsx
+//
+//   This separation is what prevents the public chrome from
+//   flashing on /admin and /dashboard before route-level guards
+//   run.
+//
+// ============================================================
 
 export default function RootLayout({
   children,
@@ -345,11 +370,17 @@ export default function RootLayout({
           }}
         />
 
-        {/* ✅ ALTERNATIVE: Bing Verification via meta tag */}
-        <meta name="msvalidate.01" content="your-bing-verification-code-here" />
+        {/* Bing Verification */}
+        <meta
+          name="msvalidate.01"
+          content="your-bing-verification-code-here"
+        />
 
-        {/* ✅ ALTERNATIVE: Facebook Domain Verification via meta tag */}
-        <meta name="facebook-domain-verification" content="your-facebook-code-here" />
+        {/* Facebook Domain Verification */}
+        <meta
+          name="facebook-domain-verification"
+          content="your-facebook-code-here"
+        />
       </head>
 
       <body className="min-h-screen bg-background font-sans antialiased">
@@ -360,9 +391,7 @@ export default function RootLayout({
           <AuthProvider>
             <CountryProvider>
               <ToastProvider>
-                <LayoutContent>
-                  {children}
-                </LayoutContent>
+                {children}
               </ToastProvider>
             </CountryProvider>
           </AuthProvider>
