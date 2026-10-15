@@ -8,10 +8,16 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: '*',
         allow: '/',
         disallow: [
+          // Protected / private areas
           ...NOINDEX_ROUTE_PREFIXES,
-          // Block common junk params that create duplicate content
+
+          // Prevent crawlers from burning budget on filter permutations.
+          // The canonical URLs are still in the sitemap; these params
+          // just create duplicate content variations.
           '/*?*sort=',
           '/*?*page=',
+          '/*?*remote=',
+          '/*?*type=',
         ],
       },
     ],
