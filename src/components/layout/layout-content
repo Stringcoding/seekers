@@ -15,10 +15,6 @@ import { Footer } from '@/components/layout/footer';
 
 interface LayoutContentProps {
   children: React.ReactNode;
-  /**
-   * Optional className applied to the outer wrapper when chrome
-   * is rendered. Ignored on chrome-less routes.
-   */
   className?: string;
 }
 
@@ -26,28 +22,16 @@ interface LayoutContentProps {
 // ROUTE CLASSIFICATION
 // ============================================================
 //
-// Routes are grouped by the chrome they should render:
+// LayoutContent renders globally from the root layout, so it
+// must decide at runtime whether to show public chrome.
 //
-//   PUBLIC    -> Header + Footer                 (marketing, jobs, academy, etc.)
-//   PROTECTED -> no chrome from this component   (dashboard + admin own their own)
-//   AUTH      -> no chrome at all                (sign-in, sign-up, callback, etc.)
+//   PUBLIC    -> Header + Footer
+//   PROTECTED -> no chrome (dashboard / admin own their own)
+//   AUTH      -> no chrome at all
 //
-// This is the single source of truth for "does this route get
-// the public marketing chrome?". Add new prefixes here when new
-// top-level sections are introduced.
-//
-// NOTE:
-//   We deliberately check by pathname prefix here instead of
-//   relying on route groups, because:
-//     1. Route groups in Next.js App Router do not exist at
-//        runtime — they only affect the file tree.
-//     2. Some routes (e.g. /academy/checkout) are not inside
-//        (public) but still need the public header.
-//     3. Some routes (e.g. /verify/[credentialNumber]) are
-//        top-level and need public chrome.
-//
-// Prefixes below are ordered most-specific-first where overlap
-// is possible.
+// Only these prefixes suppress the public chrome. Everything
+// else — including `/` and every (public) route — renders the
+// header and footer exactly as before.
 
 const PROTECTED_PREFIXES = [
   '/dashboard',
@@ -74,17 +58,9 @@ function matchesPrefix(
   );
 }
 
-function isProtectedRoute(pathname: string): boolean {
-  return matchesPrefix(pathname, PROTECTED_PREFIXES);
-}
-
-function isAuthRoute(pathname: string): boolean {
-  return matchesPrefix(pathname, AUTH_PREFIXES);
-}
-
 function shouldRenderPublicChrome(pathname: string): boolean {
-  if (isProtectedRoute(pathname)) return false;
-  if (isAuthRoute(pathname)) return false;
+  if (matchesPrefix(pathname, PROTECTED_PREFIXES)) return false;
+  if (matchesPrefix(pathname, AUTH_PREFIXES)) return false;
   return true;
 }
 
@@ -98,8 +74,6 @@ export function LayoutContent({
 }: LayoutContentProps) {
   const pathname = usePathname();
 
-  // Recompute only when the pathname actually changes. Cheap,
-  // but keeps renders predictable.
   const renderChrome = useMemo(
     () => shouldRenderPublicChrome(pathname ?? '/'),
     [pathname]
@@ -109,13 +83,11 @@ export function LayoutContent({
   // CHROME-LESS ROUTES
   // ----------------------------------------------------------
   //
-  // Protected routes (/dashboard, /admin) and auth routes
-  // (/sign-in, /sign-up, ...) render their own layout, or no
-  // layout at all. We return children untouched so their
-  // layouts keep full control over the screen.
+  // /dashboard/* and /admin/* return children untouched.
+  // Their own layouts supply whatever chrome they need.
   //
-  // This is what prevents the public header/footer from
-  // flashing on /admin before the admin guard redirects.
+  // /sign-in, /sign-up, /forgot-password, /reset-password,
+  // /verify-email, /auth/* also return bare children.
 
   if (!renderChrome) {
     return <>{children}</>;
@@ -124,6 +96,9 @@ export function LayoutContent({
   // ----------------------------------------------------------
   // PUBLIC CHROME
   // ----------------------------------------------------------
+  //
+  // Header renders its own mobile drawer, so no separate
+  // MobileNav component is mounted here.
 
   return (
     <div
@@ -132,18 +107,12 @@ export function LayoutContent({
         className
       )}
     >
-      {/* Public Header
-          NOTE: Header renders its own mobile drawer internally,
-          so we do NOT render a separate MobileNav component here. */}
       <Header />
 
-      {/* Page content — grows to fill remaining space so the
-          footer stays at the bottom on short pages. */}
       <main className="flex-1">
         {children}
       </main>
 
-      {/* Public Footer */}
       <Footer />
     </div>
   );
