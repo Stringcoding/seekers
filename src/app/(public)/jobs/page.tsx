@@ -19,6 +19,9 @@ import {
 // CHANGED: import SITE_URL from single source of truth
 import { SITE_URL } from '@/lib/constants/site';
 
+// CHANGED: import the SEO resolver that reads from admin settings
+import { resolveMetadata } from '@/lib/seo/resolve-metadata';
+
 import {
   Award,
   Briefcase,
@@ -184,10 +187,15 @@ function isWorldwideCountry(countryParam?: string): boolean {
 // METADATA
 // ============================================================
 //
-// CHANGED: all URLs now use SITE_URL (aiseeker.online) instead of
-// the hardcoded aiseeker.com. Canonical URLs added. Filter/pagination
-// params explicitly excluded from canonical so all pages in a filtered
-// view point at the clean base URL.
+// Metadata now resolves through the SEO admin system:
+//   1. Hard-coded mandatory rules (never overridable)
+//   2. Page-level override (from /admin/seo/pages)
+//   3. Content-derived (country / worldwide / generic)
+//   4. Global defaults (from /admin/seo/settings)
+//
+// The first branch that supplies a value wins. Canonical URLs
+// always point at the clean base URL for the filter variant, so
+// pagination and sort params don't produce duplicate content.
 
 export async function generateMetadata({
   searchParams,
@@ -197,62 +205,75 @@ export async function generateMetadata({
   const isWorldwide = isWorldwideCountry(countryParam);
   const countryCode = getCountryFromUrl(countryParam);
 
-  // ----------------------------------------------------------
-  // WORLDWIDE FILTER
-  // ----------------------------------------------------------
-  if (isWorldwide) {
-    const canonical = `${SITE_URL}/jobs?country=worldwide`;
-    return {
-      title: '🌍 Worldwide AI Jobs',
-      description:
-        'Browse worldwide AI training, data annotation, machine learning, and remote AI jobs from verified platforms and companies.',
-      alternates: { canonical },
-      openGraph: {
+  // -----------------------------------------------------------------
+  // Build the content-derived fallback (used if no admin override).
+  // -----------------------------------------------------------------
+  const contentMetadata = isWorldwide
+    ? {
         title: '🌍 Worldwide AI Jobs',
         description:
-          'Browse worldwide AI training, data annotation, and remote AI opportunities.',
-        url: canonical,
-        type: 'website',
-      },
-    };
-  }
+          'Browse worldwide AI training, data annotation, machine learning, and remote AI jobs from verified platforms and companies.',
+      }
+    : countryCode
+      ? {
+          title: `${getCountryFlag(countryCode) || '🌍'} AI Jobs in ${
+            getCountryName(countryCode) || countryCode
+          }`,
+          description: `Browse AI training, data annotation, machine learning, and remote AI jobs available in ${
+            getCountryName(countryCode) || countryCode
+          }.`,
+        }
+      : {
+          title: 'AI Jobs',
+          description:
+            'Browse AI training, data annotation, machine learning, and remote AI jobs personalized to your location.',
+        };
 
-  // ----------------------------------------------------------
-  // COUNTRY FILTER
-  // ----------------------------------------------------------
-  if (countryCode) {
-    const countryName = getCountryName(countryCode) || countryCode;
-    const countryFlag = getCountryFlag(countryCode) || '🌍';
-    const canonical = `${SITE_URL}/jobs?country=${countryParam}`;
+  // -----------------------------------------------------------------
+  // Determine the canonical path for this filter variant.
+  // -----------------------------------------------------------------
+  const canonicalPath = isWorldwide
+    ? '/jobs?country=worldwide'
+    : countryCode
+      ? `/jobs?country=${countryParam}`
+      : '/jobs';
 
-    return {
-      title: `${countryFlag} AI Jobs in ${countryName}`,
-      description: `Browse AI training, data annotation, machine learning, and remote AI jobs available in ${countryName}.`,
-      alternates: { canonical },
-      openGraph: {
-        title: `${countryFlag} AI Jobs in ${countryName}`,
-        description: `Browse AI opportunities available in ${countryName}, plus worldwide opportunities.`,
-        url: canonical,
-        type: 'website',
-      },
-    };
-  }
+  // -----------------------------------------------------------------
+  // Resolve via the SEO admin system.
+  // -----------------------------------------------------------------
+  const resolved = await resolveMetadata({
+    path: '/jobs',
+    contentMetadata,
+  });
 
-  // ----------------------------------------------------------
-  // DEFAULT (unfiltered jobs listing)
-  // ----------------------------------------------------------
-  const canonical = `${SITE_URL}/jobs`;
+  // -----------------------------------------------------------------
+  // Build final Metadata. Canonical is per-filter-variant so that
+  // /jobs, /jobs?country=nigeria, and /jobs?country=worldwide each
+  // self-canonicalize rather than collapse into one URL.
+  // -----------------------------------------------------------------
+  const finalCanonical = resolved.canonical && !resolved.canonical.endsWith('/jobs')
+    ? resolved.canonical // admin set an explicit canonical — respect it
+    : `${SITE_URL}${canonicalPath}`;
+
   return {
-    title: 'AI Jobs',
-    description:
-      'Browse AI training, data annotation, machine learning, and remote AI jobs personalized to your location.',
-    alternates: { canonical },
+    title: resolved.title ?? contentMetadata.title,
+    description: resolved.description ?? contentMetadata.description,
+    alternates: {
+      canonical: finalCanonical,
+    },
+    robots: {
+      index: resolved.robotsIndex,
+      follow: resolved.robotsFollow,
+    },
     openGraph: {
-      title: 'AI Jobs',
+      title: resolved.ogTitle ?? resolved.title ?? contentMetadata.title,
       description:
-        'Find verified AI training, data annotation, and machine learning opportunities.',
-      url: canonical,
+        resolved.ogDescription ??
+        resolved.description ??
+        contentMetadata.description,
+      url: finalCanonical,
       type: 'website',
+      ...(resolved.ogImage ? { images: [{ url: resolved.ogImage }] } : {}),
     },
   };
 }
