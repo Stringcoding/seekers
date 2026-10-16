@@ -102,11 +102,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ACADEMY COURSES
   // ----------------------------------------------------------
   const { data: courses, error: coursesError } = await supabase
-    .from('academy_courses')
-    .select('slug, updated_at, created_at, status')
-    .eq('status', 'published')
-    .order('updated_at', { ascending: false })
-    .limit(MAX_URLS_PER_TYPE);
+  .from('academy_courses')
+  .select('slug, updated_at, created_at')
+  .eq('status', 'published')
+  .order('updated_at', { ascending: false })
+  .limit(MAX_URLS_PER_TYPE);
 
   if (coursesError) {
     console.error('[sitemap] academy_courses query failed:', coursesError.message);
