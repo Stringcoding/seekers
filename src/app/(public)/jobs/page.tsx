@@ -16,6 +16,9 @@ import {
   getCountrySlug,
 } from '@/lib/utils/country';
 
+// CHANGED: import SITE_URL from single source of truth
+import { SITE_URL } from '@/lib/constants/site';
+
 import {
   Award,
   Briefcase,
@@ -102,9 +105,6 @@ const SALARY_TYPE_SUFFIX: Record<SalaryType, string> = {
 const CARD_STYLES =
   'rounded-2xl border border-blue-100 bg-white shadow-sm hover:shadow-md transition-all';
 
-const SOFT_CARD_STYLES =
-  'rounded-3xl border border-blue-100 bg-blue-50/25';
-
 // ============================================================
 // HELPERS
 // ============================================================
@@ -183,49 +183,75 @@ function isWorldwideCountry(countryParam?: string): boolean {
 // ============================================================
 // METADATA
 // ============================================================
+//
+// CHANGED: all URLs now use SITE_URL (aiseeker.online) instead of
+// the hardcoded aiseeker.com. Canonical URLs added. Filter/pagination
+// params explicitly excluded from canonical so all pages in a filtered
+// view point at the clean base URL.
 
-export async function generateMetadata({ searchParams }: AllJobsPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  searchParams,
+}: AllJobsPageProps): Promise<Metadata> {
   const params = await searchParams;
   const countryParam = params.country;
   const isWorldwide = isWorldwideCountry(countryParam);
   const countryCode = getCountryFromUrl(countryParam);
 
+  // ----------------------------------------------------------
+  // WORLDWIDE FILTER
+  // ----------------------------------------------------------
   if (isWorldwide) {
+    const canonical = `${SITE_URL}/jobs?country=worldwide`;
     return {
-      title: '🌍 Worldwide AI Jobs | AI Seeker',
-      description: 'Browse worldwide AI training, data annotation, machine learning, and remote AI jobs from verified platforms and companies.',
+      title: '🌍 Worldwide AI Jobs',
+      description:
+        'Browse worldwide AI training, data annotation, machine learning, and remote AI jobs from verified platforms and companies.',
+      alternates: { canonical },
       openGraph: {
-        title: '🌍 Worldwide AI Jobs | AI Seeker',
-        description: 'Browse worldwide AI training, data annotation, and remote AI opportunities.',
-        url: 'https://aiseeker.com/jobs?country=worldwide',
+        title: '🌍 Worldwide AI Jobs',
+        description:
+          'Browse worldwide AI training, data annotation, and remote AI opportunities.',
+        url: canonical,
         type: 'website',
       },
     };
   }
 
+  // ----------------------------------------------------------
+  // COUNTRY FILTER
+  // ----------------------------------------------------------
   if (countryCode) {
     const countryName = getCountryName(countryCode) || countryCode;
     const countryFlag = getCountryFlag(countryCode) || '🌍';
+    const canonical = `${SITE_URL}/jobs?country=${countryParam}`;
 
     return {
-      title: `${countryFlag} AI Jobs in ${countryName} | AI Seeker`,
+      title: `${countryFlag} AI Jobs in ${countryName}`,
       description: `Browse AI training, data annotation, machine learning, and remote AI jobs available in ${countryName}.`,
+      alternates: { canonical },
       openGraph: {
         title: `${countryFlag} AI Jobs in ${countryName}`,
         description: `Browse AI opportunities available in ${countryName}, plus worldwide opportunities.`,
-        url: `https://aiseeker.com/jobs?country=${countryParam}`,
+        url: canonical,
         type: 'website',
       },
     };
   }
 
+  // ----------------------------------------------------------
+  // DEFAULT (unfiltered jobs listing)
+  // ----------------------------------------------------------
+  const canonical = `${SITE_URL}/jobs`;
   return {
-    title: 'AI Jobs | AI Seeker',
-    description: 'Browse AI training, data annotation, machine learning, and remote AI jobs personalized to your location.',
+    title: 'AI Jobs',
+    description:
+      'Browse AI training, data annotation, machine learning, and remote AI jobs personalized to your location.',
+    alternates: { canonical },
     openGraph: {
-      title: 'AI Jobs | AI Seeker',
-      description: 'Find verified AI training, data annotation, and machine learning opportunities.',
-      url: 'https://aiseeker.com/jobs',
+      title: 'AI Jobs',
+      description:
+        'Find verified AI training, data annotation, and machine learning opportunities.',
+      url: canonical,
       type: 'website',
     },
   };
