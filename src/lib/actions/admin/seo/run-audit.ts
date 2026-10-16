@@ -1,650 +1,533 @@
+// src/lib/actions/admin/seo/run-audit.ts
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
 import { SITE_URL } from '@/lib/constants/site';
+import { revalidatePath } from 'next/cache';
 
 // ============================================================
 // TYPES
 // ============================================================
 
-type Severity = 'critical' | 'high' | 'medium' | 'low';
-type Category = 'metadata' | 'technical' | 'content';
+export type AuditType = 'full' | 'technical' | 'onpage' | 'jobs' | 'single';
 
-interface AuditFinding {
-  category: Category;
-  severity: Severity;
-  issue: string;
-  path: string | null;
-  details: Record<string, unknown> | null;
+interface AuditPageResult {
+  url: string;
+  normalizedUrl: string;
+  pageType: string | null;
+  httpStatus: number | null;
+  finalUrl: string | null;
+  title: string | null;
+  metaDescription: string | null;
+  canonical: string | null;
+  robotsMeta: string | null;
+  h1Count: number;
+  h1Text: string | null;
+  jsonLdTypes: string[];
+  wordCount: number;
 }
 
-export interface RunAuditResponse {
-  success: boolean;
-  runId?: string;
-  findings?: number;
-  error?: string;
+interface AuditIssue {
+  issueKey: string;
+  checkType: string;
+  category: string;
+  severity: 'critical' | 'high' | 'medium' | 'low' | 'info';
+  url: string;
+  title: string;
+  description: string;
+  evidence: Record<string, unknown>;
+  recommendedFix: string;
 }
 
 // ============================================================
 // HELPERS
 // ============================================================
 
-function shortText(value: string | null | undefined, len = 80): string {
-  if (!value) return '';
-  const clean = value.replace(/\s+/g, ' ').trim();
-  return clean.length > len ? `${clean.slice(0, len)}...` : clean;
+function normalizeUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    u.hash = '';
+    // strip tracking params
+    const drop = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid'];
+    drop.forEach((p) => u.searchParams.delete(p));
+    // strip trailing slash except root
+    let out = u.toString();
+    if (out.endsWith('/') && u.pathname !== '/') out = out.slice(0, -1);
+    return out;
+  } catch {
+    return url;
+  }
 }
 
-function isHttpUrl(value: string | null | undefined): boolean {
-  if (!value) return false;
-  return /^https?:\/\//i.test(value);
+function classifyPageType(url: string): string | null {
+  const path = new URL(url).pathname;
+  if (path === '/') return 'homepage';
+  if (path === '/jobs') return 'jobs_listing';
+  if (path.startsWith('/jobs/worldwide')) return 'jobs_worldwide';
+  if (path.startsWith('/jobs/country/')) return 'jobs_country';
+  if (path.startsWith('/jobs/')) return 'job_detail';
+  if (path.startsWith('/academy/courses/')) return 'course_detail';
+  if (path.startsWith('/academy/')) return 'academy';
+  if (path.startsWith('/blog/')) return 'blog_post';
+  if (path === '/blog') return 'blog_listing';
+  if (path.startsWith('/guides/')) return 'guide';
+  if (path === '/guides') return 'guides_listing';
+  if (path.startsWith('/companies/')) return 'company_detail';
+  if (path === '/companies') return 'companies_listing';
+  if (path.startsWith('/categories/')) return 'category';
+  return 'page';
 }
 
-// ============================================================
-// MAIN
-// ============================================================
-
-export async function runAudit(): Promise<RunAuditResponse> {
-  const supabase = await createClient();
-
-  // ----------------------------------------------------------
-  // Admin check (defense in depth — RLS also enforces)
-  // ----------------------------------------------------------
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { success: false, error: 'Not authenticated.' };
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role, is_admin')
-    .eq('id', user.id)
-    .maybeSingle();
-
-  const isAdmin =
-    profile?.role === 'admin' ||
-    profile?.role === 'super_admin' ||
-    profile?.is_admin === true;
-
-  if (!isAdmin) {
-    return { success: false, error: 'Admin access required.' };
-  }
-
-  const findings: AuditFinding[] = [];
-
-  // ----------------------------------------------------------
-  // LOAD ALL AUDIT DATA IN PARALLEL
-  // ----------------------------------------------------------
-  const [
-    jobsRes,
-    coursesRes,
-    blogRes,
-    overridesRes,
-  ] = await Promise.all([
-    supabase
-      .from('jobs')
-      .select(
-        'id, title, slug, description, status, is_active, expires_at, deleted_at, company_id, salary_min, salary_currency, required_skills, companies ( name )',
-      )
-      .is('deleted_at', null),
-    supabase
-      .from('academy_courses')
-      .select(
-        'id, title, slug, short_description, description, status, cover_image_url, thumbnail_url, academy_modules ( id, academy_lessons ( id ) )',
-      ),
-    supabase
-      .from('blog_posts')
-      .select(
-        'id, title, slug, excerpt, content, is_published, post_type, deleted_at, meta_description',
-      )
-      .is('deleted_at', null),
-    supabase
-      .from('seo_page_overrides')
-      .select('*')
-      .is('deleted_at', null),
-  ]);
-
-  const jobs = (jobsRes.data ?? []) as any[];
-  const courses = (coursesRes.data ?? []) as any[];
-  const blogPosts = (blogRes.data ?? []) as any[];
-  const overrides = (overridesRes.data ?? []) as any[];
-
-  // Build a set of all live page paths we know about
-  const liveJobPaths = new Set(jobs.map((j) => `/jobs/${j.slug}`));
-  const liveCoursePaths = new Set(
-    courses.map((c) => `/academy/courses/${c.slug}`),
-  );
-  const liveBlogPaths = new Set(blogPosts.map((b) => `/blog/${b.slug}`));
-
-  // ==========================================================
-  // METADATA CHECKS
-  // ==========================================================
-
-  // ----------------------------------------------------------
-  // 1. Published jobs missing description
-  // ----------------------------------------------------------
-  const jobsMissingDescription = jobs.filter(
-    (j) =>
-      j.status === 'published' &&
-      j.is_active === true &&
-      (!j.description || j.description.trim().length < 100),
-  );
-
-  if (jobsMissingDescription.length > 0) {
-    findings.push({
-      category: 'content',
-      severity: 'high',
-      issue: `${jobsMissingDescription.length} published job${
-        jobsMissingDescription.length === 1 ? '' : 's'
-      } with missing or very short descriptions`,
-      path: null,
-      details: {
-        check: 'job_short_description',
-        count: jobsMissingDescription.length,
-        examples: jobsMissingDescription.slice(0, 10).map((j) => ({
-          path: `/jobs/${j.slug}`,
-          title: j.title,
-          length: (j.description || '').length,
-        })),
-      },
+async function fetchSitemapUrls(): Promise<string[]> {
+  try {
+    const res = await fetch(`${SITE_URL}/sitemap.xml`, {
+      headers: { 'User-Agent': 'AISeeker-SEOAudit/1.0' },
+      cache: 'no-store',
     });
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const matches = xml.matchAll(/<loc>([^<]+)<\/loc>/g);
+    const urls: string[] = [];
+    for (const m of matches) urls.push(m[1].trim());
+    return urls;
+  } catch (err) {
+    console.error('[run-audit] sitemap fetch failed:', err);
+    return [];
   }
+}
 
-  // ----------------------------------------------------------
-  // 2. Published jobs missing company association
-  // ----------------------------------------------------------
-  const jobsMissingCompany = jobs.filter(
-    (j) =>
-      j.status === 'published' &&
-      j.is_active === true &&
-      !j.company_id,
-  );
+async function auditUrl(url: string): Promise<{ page: AuditPageResult; issues: AuditIssue[] }> {
+  const issues: AuditIssue[] = [];
+  const normalizedUrl = normalizeUrl(url);
 
-  if (jobsMissingCompany.length > 0) {
-    findings.push({
-      category: 'content',
-      severity: 'medium',
-      issue: `${jobsMissingCompany.length} published job${
-        jobsMissingCompany.length === 1 ? '' : 's'
-      } without a company association`,
-      path: null,
-      details: {
-        check: 'job_missing_company',
-        count: jobsMissingCompany.length,
-        examples: jobsMissingCompany.slice(0, 10).map((j) => ({
-          path: `/jobs/${j.slug}`,
-          title: j.title,
-        })),
-      },
+  let httpStatus: number | null = null;
+  let finalUrl: string | null = null;
+  let html = '';
+
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'AISeeker-SEOAudit/1.0 (+https://aiseeker.online)' },
+      redirect: 'follow',
+      cache: 'no-store',
     });
-  }
-
-  // ----------------------------------------------------------
-  // 3. Published jobs with salary_min but no currency
-  // ----------------------------------------------------------
-  const jobsMissingCurrency = jobs.filter(
-    (j) =>
-      j.status === 'published' &&
-      j.is_active === true &&
-      j.salary_min != null &&
-      !j.salary_currency,
-  );
-
-  if (jobsMissingCurrency.length > 0) {
-    findings.push({
-      category: 'content',
-      severity: 'low',
-      issue: `${jobsMissingCurrency.length} job${
-        jobsMissingCurrency.length === 1 ? '' : 's'
-      } with salary but no currency specified`,
-      path: null,
-      details: {
-        check: 'job_missing_salary_currency',
-        count: jobsMissingCurrency.length,
-        examples: jobsMissingCurrency.slice(0, 5).map((j) => ({
-          path: `/jobs/${j.slug}`,
-          title: j.title,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 4. Expired jobs still marked as active + published
-  // ----------------------------------------------------------
-  const now = new Date();
-  const expiredButActive = jobs.filter(
-    (j) =>
-      j.status === 'published' &&
-      j.is_active === true &&
-      j.expires_at &&
-      new Date(j.expires_at) < now,
-  );
-
-  if (expiredButActive.length > 0) {
-    findings.push({
+    httpStatus = res.status;
+    finalUrl = res.url;
+    html = await res.text();
+  } catch (err) {
+    issues.push({
+      issueKey: `fetch_error::${normalizedUrl}`,
+      checkType: 'fetch_error',
       category: 'technical',
       severity: 'high',
-      issue: `${expiredButActive.length} expired job${
-        expiredButActive.length === 1 ? '' : 's'
-      } still marked as active and published`,
-      path: null,
-      details: {
-        check: 'job_expired_active',
-        count: expiredButActive.length,
-        examples: expiredButActive.slice(0, 10).map((j) => ({
-          path: `/jobs/${j.slug}`,
-          title: j.title,
-          expiredAt: j.expires_at,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 5. Duplicate job titles (same company, same title)
-  // ----------------------------------------------------------
-  const jobTitleMap = new Map<string, any[]>();
-  jobs
-    .filter((j) => j.status === 'published' && j.is_active === true)
-    .forEach((j) => {
-      const company = Array.isArray(j.companies)
-        ? j.companies[0]?.name
-        : j.companies?.name;
-      const key = `${company || 'unknown'}::${j.title.toLowerCase().trim()}`;
-      if (!jobTitleMap.has(key)) jobTitleMap.set(key, []);
-      jobTitleMap.get(key)!.push(j);
+      url,
+      title: 'Failed to fetch URL',
+      description: `Could not retrieve the URL. Error: ${err instanceof Error ? err.message : 'unknown'}`,
+      evidence: { url },
+      recommendedFix: 'Verify the URL is publicly accessible and returns a 200 status.',
     });
 
-  const duplicateJobTitles = Array.from(jobTitleMap.entries()).filter(
-    ([, group]) => group.length > 1,
-  );
-
-  if (duplicateJobTitles.length > 0) {
-    findings.push({
-      category: 'metadata',
-      severity: 'medium',
-      issue: `${duplicateJobTitles.length} duplicate job title${
-        duplicateJobTitles.length === 1 ? '' : 's'
-      } detected`,
-      path: null,
-      details: {
-        check: 'job_duplicate_titles',
-        count: duplicateJobTitles.length,
-        examples: duplicateJobTitles.slice(0, 5).map(([key, group]) => ({
-          key: key.split('::')[1],
-          paths: group.map((j) => `/jobs/${j.slug}`),
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 6. Published courses missing description
-  // ----------------------------------------------------------
-  const coursesMissingDescription = courses.filter(
-    (c) =>
-      c.status === 'published' &&
-      (!c.short_description || c.short_description.trim().length < 30) &&
-      (!c.description || c.description.trim().length < 100),
-  );
-
-  if (coursesMissingDescription.length > 0) {
-    findings.push({
-      category: 'content',
-      severity: 'high',
-      issue: `${coursesMissingDescription.length} published course${
-        coursesMissingDescription.length === 1 ? '' : 's'
-      } missing description`,
-      path: null,
-      details: {
-        check: 'course_missing_description',
-        count: coursesMissingDescription.length,
-        examples: coursesMissingDescription.map((c) => ({
-          path: `/academy/courses/${c.slug}`,
-          title: c.title,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 7. Published courses with zero lessons
-  // ----------------------------------------------------------
-  const coursesWithoutLessons = courses.filter((c) => {
-    if (c.status !== 'published') return false;
-    const totalLessons = (c.academy_modules ?? []).reduce(
-      (total: number, m: any) =>
-        total + (m.academy_lessons?.length || 0),
-      0,
-    );
-    return totalLessons === 0;
-  });
-
-  if (coursesWithoutLessons.length > 0) {
-    findings.push({
-      category: 'content',
-      severity: 'critical',
-      issue: `${coursesWithoutLessons.length} published course${
-        coursesWithoutLessons.length === 1 ? '' : 's'
-      } with zero lessons`,
-      path: null,
-      details: {
-        check: 'course_no_lessons',
-        count: coursesWithoutLessons.length,
-        examples: coursesWithoutLessons.map((c) => ({
-          path: `/academy/courses/${c.slug}`,
-          title: c.title,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 8. Published courses missing cover image
-  // ----------------------------------------------------------
-  const coursesWithoutImage = courses.filter(
-    (c) =>
-      c.status === 'published' &&
-      !c.cover_image_url &&
-      !c.thumbnail_url,
-  );
-
-  if (coursesWithoutImage.length > 0) {
-    findings.push({
-      category: 'content',
-      severity: 'medium',
-      issue: `${coursesWithoutImage.length} published course${
-        coursesWithoutImage.length === 1 ? '' : 's'
-      } missing cover image`,
-      path: null,
-      details: {
-        check: 'course_no_image',
-        count: coursesWithoutImage.length,
-        examples: coursesWithoutImage.map((c) => ({
-          path: `/academy/courses/${c.slug}`,
-          title: c.title,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 9. Published blog posts missing meta_description
-  // ----------------------------------------------------------
-  const blogMissingMeta = blogPosts.filter(
-    (b) =>
-      b.is_published === true &&
-      b.post_type === 'blog' &&
-      !b.meta_description &&
-      (!b.excerpt || b.excerpt.trim().length < 50),
-  );
-
-  if (blogMissingMeta.length > 0) {
-    findings.push({
-      category: 'metadata',
-      severity: 'high',
-      issue: `${blogMissingMeta.length} published blog post${
-        blogMissingMeta.length === 1 ? '' : 's'
-      } without meta description or excerpt`,
-      path: null,
-      details: {
-        check: 'blog_missing_meta',
-        count: blogMissingMeta.length,
-        examples: blogMissingMeta.slice(0, 10).map((b) => ({
-          path: `/blog/${b.slug}`,
-          title: b.title,
-        })),
-      },
-    });
-  }
-
-  // ==========================================================
-  // OVERRIDE CHECKS
-  // ==========================================================
-
-  // ----------------------------------------------------------
-  // 10. Override pointing at a non-existent page (orphan)
-  // ----------------------------------------------------------
-  const orphanOverrides = overrides.filter((o) => {
-    const path = o.path as string;
-    if (liveJobPaths.has(path)) return false;
-    if (liveCoursePaths.has(path)) return false;
-    if (liveBlogPaths.has(path)) return false;
-
-    // Static routes — always considered live
-    const staticRoutes = [
-      '/',
-      '/jobs',
-      '/academy',
-      '/academy/courses',
-      '/blog',
-      '/guides',
-      '/companies',
-      '/categories',
-      '/about',
-      '/contact',
-    ];
-    if (staticRoutes.includes(path)) return false;
-
-    return true;
-  });
-
-  if (orphanOverrides.length > 0) {
-    findings.push({
-      category: 'technical',
-      severity: 'medium',
-      issue: `${orphanOverrides.length} override${
-        orphanOverrides.length === 1 ? '' : 's'
-      } pointing at paths that no longer exist`,
-      path: null,
-      details: {
-        check: 'override_orphaned',
-        count: orphanOverrides.length,
-        examples: orphanOverrides.map((o) => ({
-          path: o.path,
-          title: o.title,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 11. Override with empty-string field
-  // ----------------------------------------------------------
-  const overridesWithEmptyFields = overrides.filter((o) => {
-    const fields = ['title', 'description', 'canonical', 'og_title', 'og_description', 'og_image'];
-    return fields.some((f) => {
-      const v = o[f];
-      return typeof v === 'string' && v.length === 0;
-    });
-  });
-
-  if (overridesWithEmptyFields.length > 0) {
-    findings.push({
-      category: 'metadata',
-      severity: 'low',
-      issue: `${overridesWithEmptyFields.length} override${
-        overridesWithEmptyFields.length === 1 ? '' : 's'
-      } with empty-string fields (should be null instead)`,
-      path: null,
-      details: {
-        check: 'override_empty_string',
-        count: overridesWithEmptyFields.length,
-        examples: overridesWithEmptyFields.slice(0, 10).map((o) => ({
-          path: o.path,
-          title: o.title,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 12. Override with invalid canonical
-  // ----------------------------------------------------------
-  const overridesWithInvalidCanonical = overrides.filter(
-    (o) =>
-      o.canonical &&
-      typeof o.canonical === 'string' &&
-      o.canonical.length > 0 &&
-      !o.canonical.startsWith(SITE_URL),
-  );
-
-  if (overridesWithInvalidCanonical.length > 0) {
-    findings.push({
-      category: 'metadata',
-      severity: 'high',
-      issue: `${overridesWithInvalidCanonical.length} override${
-        overridesWithInvalidCanonical.length === 1 ? '' : 's'
-      } with canonical URL outside the site's domain`,
-      path: null,
-      details: {
-        check: 'override_invalid_canonical',
-        count: overridesWithInvalidCanonical.length,
-        examples: overridesWithInvalidCanonical.map((o) => ({
-          path: o.path,
-          canonical: o.canonical,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 13. Override with noindex on a page also in the sitemap
-  // ----------------------------------------------------------
-  const noindexOverrides = overrides.filter(
-    (o) => o.robots_index === false && o.path && typeof o.path === 'string',
-  );
-
-  if (noindexOverrides.length > 0) {
-    // Since the sitemap is dynamic, we can only flag this as a potential issue
-    // The user should verify if the page appears in the sitemap.
-    findings.push({
-      category: 'technical',
-      severity: 'medium',
-      issue: `${noindexOverrides.length} override${
-        noindexOverrides.length === 1 ? '' : 's'
-      } setting robots_index = false`,
-      path: null,
-      details: {
-        check: 'override_noindex',
-        count: noindexOverrides.length,
-        note: 'Verify these paths are excluded from the sitemap.',
-        examples: noindexOverrides.map((o) => ({
-          path: o.path,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 14. Override with og_title but no og_image
-  // ----------------------------------------------------------
-  const overridesOgTitleNoImage = overrides.filter(
-    (o) =>
-      o.og_title &&
-      typeof o.og_title === 'string' &&
-      o.og_title.length > 0 &&
-      (!o.og_image || typeof o.og_image !== 'string' || o.og_image.length === 0),
-  );
-
-  if (overridesOgTitleNoImage.length > 0) {
-    findings.push({
-      category: 'metadata',
-      severity: 'low',
-      issue: `${overridesOgTitleNoImage.length} override${
-        overridesOgTitleNoImage.length === 1 ? '' : 's'
-      } with custom og_title but no og_image`,
-      path: null,
-      details: {
-        check: 'override_og_title_no_image',
-        count: overridesOgTitleNoImage.length,
-        examples: overridesOgTitleNoImage.map((o) => ({
-          path: o.path,
-        })),
-      },
-    });
-  }
-
-  // ----------------------------------------------------------
-  // 15. Missing overrides for high-value static routes
-  // ----------------------------------------------------------
-  const highValueRoutes = [
-    '/jobs',
-    '/academy',
-    '/academy/courses',
-    '/blog',
-    '/guides',
-    '/companies',
-    '/categories',
-  ];
-
-  const overridePaths = new Set(
-    overrides.map((o) => o.path).filter(Boolean),
-  );
-
-  const routesMissingOverride = highValueRoutes.filter(
-    (route) => !overridePaths.has(route),
-  );
-
-  if (routesMissingOverride.length > 0) {
-    findings.push({
-      category: 'metadata',
-      severity: 'low',
-      issue: `${routesMissingOverride.length} high-value route${
-        routesMissingOverride.length === 1 ? '' : 's'
-      } without a custom SEO override`,
-      path: null,
-      details: {
-        check: 'high_value_route_no_override',
-        count: routesMissingOverride.length,
-        note: 'These routes fall back to global defaults. Consider adding overrides for better SEO control.',
-        routes: routesMissingOverride,
-      },
-    });
-  }
-
-  // ==========================================================
-  // WRITE FINDINGS
-  // ==========================================================
-
-  // Wipe findings from previous run that are unresolved AND stale
-  // (Optional: we keep resolved findings for history, but clear old unresolved ones)
-  // For v1, we leave historical results in place and just add new ones.
-
-  if (findings.length === 0) {
-    // Insert a single "all clear" marker? Or nothing.
-    // Nothing is fine — the dashboard will just show "no findings".
-    return { success: true, findings: 0 };
-  }
-
-  const rows = findings.map((f) => ({
-    category: f.category,
-    severity: f.severity,
-    issue: f.issue,
-    path: f.path,
-    details: f.details,
-    resolved: false,
-    run_at: new Date().toISOString(),
-  }));
-
-  const { error: insertError } = await supabase
-    .from('seo_audit_results')
-    .insert(rows);
-
-  if (insertError) {
-    console.error('[seo-audit] insert failed:', insertError.message);
     return {
-      success: false,
-      error: insertError.message,
+      page: {
+        url, normalizedUrl, pageType: classifyPageType(url),
+        httpStatus: null, finalUrl: null,
+        title: null, metaDescription: null, canonical: null,
+        robotsMeta: null, h1Count: 0, h1Text: null,
+        jsonLdTypes: [], wordCount: 0,
+      },
+      issues,
     };
   }
 
+  // ----------------------------------------------------------
+  // PARSE HTML
+  // ----------------------------------------------------------
+
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? titleMatch[1].trim() : null;
+
+  const descMatch = html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i);
+  const metaDescription = descMatch ? descMatch[1].trim() : null;
+
+  const canonicalMatch = html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']*)["']/i);
+  const canonical = canonicalMatch ? canonicalMatch[1].trim() : null;
+
+  const robotsMatch = html.match(/<meta\s+name=["']robots["']\s+content=["']([^"']*)["']/i);
+  const robotsMeta = robotsMatch ? robotsMatch[1].trim() : null;
+
+  const h1Matches = [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/gi)];
+  const h1Count = h1Matches.length;
+  const h1Text = h1Count > 0 ? h1Matches[0][1].replace(/<[^>]+>/g, '').trim().slice(0, 200) : null;
+
+  const jsonLdTypes: string[] = [];
+  const jsonLdMatches = [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  for (const m of jsonLdMatches) {
+    try {
+      const parsed = JSON.parse(m[1]);
+      const collect = (obj: unknown) => {
+        if (Array.isArray(obj)) { obj.forEach(collect); return; }
+        if (obj && typeof obj === 'object') {
+          const o = obj as Record<string, unknown>;
+          if (typeof o['@type'] === 'string') jsonLdTypes.push(o['@type']);
+          if (Array.isArray(o['@graph'])) (o['@graph'] as unknown[]).forEach(collect);
+        }
+      };
+      collect(parsed);
+    } catch { /* invalid JSON-LD */ }
+  }
+
+  const textOnly = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ');
+  const wordCount = textOnly.split(/\s+/).filter(Boolean).length;
+
+  // ----------------------------------------------------------
+  // CHECKS
+  // ----------------------------------------------------------
+
+  const isNoindex = robotsMeta?.toLowerCase().includes('noindex') ?? false;
+  const pageType = classifyPageType(url);
+
+  // HTTP status
+  if (httpStatus && httpStatus >= 400) {
+    issues.push({
+      issueKey: `http_${httpStatus}::${normalizedUrl}`,
+      checkType: 'http_status',
+      category: 'technical',
+      severity: httpStatus >= 500 ? 'critical' : 'high',
+      url,
+      title: `HTTP ${httpStatus}`,
+      description: `Page returns HTTP ${httpStatus}.`,
+      evidence: { httpStatus, finalUrl },
+      recommendedFix: httpStatus === 404 || httpStatus === 410
+        ? 'Confirm the URL should be removed from the sitemap.'
+        : 'Investigate why the page returns an error.',
+    });
+  }
+
+  // Missing title
+  if (!title && !isNoindex) {
+    issues.push({
+      issueKey: `missing_title::${normalizedUrl}`,
+      checkType: 'missing_title',
+      category: 'onpage',
+      severity: 'high',
+      url,
+      title: 'Missing page title',
+      description: 'No <title> tag found.',
+      evidence: {},
+      recommendedFix: 'Add a unique, descriptive title (50-60 characters).',
+    });
+  }
+
+  // Title too long/short
+  if (title) {
+    if (title.length > 70) {
+      issues.push({
+        issueKey: `title_long::${normalizedUrl}`,
+        checkType: 'title_too_long',
+        category: 'onpage',
+        severity: 'low',
+        url,
+        title: 'Title may be too long',
+        description: `Title is ${title.length} characters (recommended: 50-60).`,
+        evidence: { title, length: title.length },
+        recommendedFix: 'Shorten the title to keep it fully visible in search results.',
+      });
+    }
+    if (title.length < 15) {
+      issues.push({
+        issueKey: `title_short::${normalizedUrl}`,
+        checkType: 'title_too_short',
+        category: 'onpage',
+        severity: 'low',
+        url,
+        title: 'Title may be too short',
+        description: `Title is only ${title.length} characters.`,
+        evidence: { title, length: title.length },
+        recommendedFix: 'Expand the title to better describe the page.',
+      });
+    }
+  }
+
+  // Missing meta description
+  if (!metaDescription && !isNoindex) {
+    issues.push({
+      issueKey: `missing_description::${normalizedUrl}`,
+      checkType: 'missing_meta_description',
+      category: 'onpage',
+      severity: 'medium',
+      url,
+      title: 'Missing meta description',
+      description: 'No meta description found.',
+      evidence: {},
+      recommendedFix: 'Add a unique meta description (140-160 characters).',
+    });
+  }
+
+  // Missing canonical
+  if (!canonical && !isNoindex) {
+    issues.push({
+      issueKey: `missing_canonical::${normalizedUrl}`,
+      checkType: 'missing_canonical',
+      category: 'technical',
+      severity: 'medium',
+      url,
+      title: 'Missing canonical URL',
+      description: 'No <link rel="canonical"> found.',
+      evidence: {},
+      recommendedFix: 'Add a canonical URL pointing to the preferred version of this page.',
+    });
+  }
+
+  // Canonical mismatch
+  if (canonical && normalizeUrl(canonical) !== normalizedUrl) {
+    issues.push({
+      issueKey: `canonical_mismatch::${normalizedUrl}`,
+      checkType: 'canonical_mismatch',
+      category: 'technical',
+      severity: 'medium',
+      url,
+      title: 'Canonical points to different URL',
+      description: `Canonical is "${canonical}" but page is at "${url}".`,
+      evidence: { canonical, actual: url },
+      recommendedFix: 'Verify the canonical target is intentional. Self-canonical is usually preferred.',
+    });
+  }
+
+  // H1 checks
+  if (h1Count === 0 && !isNoindex) {
+    issues.push({
+      issueKey: `no_h1::${normalizedUrl}`,
+      checkType: 'missing_h1',
+      category: 'onpage',
+      severity: 'medium',
+      url,
+      title: 'No H1 heading',
+      description: 'Page has no <h1> element.',
+      evidence: {},
+      recommendedFix: 'Add a single meaningful H1 that reflects the page topic.',
+    });
+  }
+  if (h1Count > 1) {
+    issues.push({
+      issueKey: `multiple_h1::${normalizedUrl}`,
+      checkType: 'multiple_h1',
+      category: 'onpage',
+      severity: 'low',
+      url,
+      title: `Multiple H1 headings (${h1Count})`,
+      description: 'Page has more than one H1.',
+      evidence: { count: h1Count },
+      recommendedFix: 'Consider using one H1 and structuring the rest as H2/H3.',
+    });
+  }
+
+  // JobPosting requirement for job pages
+  if (pageType === 'job_detail' && !jsonLdTypes.includes('JobPosting')) {
+    issues.push({
+      issueKey: `missing_jobposting::${normalizedUrl}`,
+      checkType: 'missing_jobposting_schema',
+      category: 'structured_data',
+      severity: 'critical',
+      url,
+      title: 'Job page missing JobPosting schema',
+      description: 'Job detail page does not include JobPosting JSON-LD.',
+      evidence: { foundTypes: jsonLdTypes },
+      recommendedFix: 'Add valid JobPosting structured data with required fields.',
+    });
+  }
+
+  // Thin content
+  if (wordCount < 100 && !isNoindex && pageType !== 'homepage') {
+    issues.push({
+      issueKey: `thin_content::${normalizedUrl}`,
+      checkType: 'thin_content',
+      category: 'onpage',
+      severity: 'medium',
+      url,
+      title: 'Very little content',
+      description: `Only ~${wordCount} words detected on page.`,
+      evidence: { wordCount },
+      recommendedFix: 'Add substantive content or consider whether this page should be indexed.',
+    });
+  }
+
+  // Sitemap + noindex conflict
+  if (isNoindex) {
+    issues.push({
+      issueKey: `noindex_in_sitemap::${normalizedUrl}`,
+      checkType: 'noindex_in_sitemap',
+      category: 'indexability',
+      severity: 'high',
+      url,
+      title: 'Noindex page appears in sitemap',
+      description: 'Page is marked noindex but is listed in the sitemap.',
+      evidence: { robotsMeta },
+      recommendedFix: 'Remove noindex pages from the sitemap.',
+    });
+  }
+
   return {
-    success: true,
-    findings: findings.length,
+    page: {
+      url, normalizedUrl, pageType,
+      httpStatus, finalUrl,
+      title, metaDescription, canonical, robotsMeta,
+      h1Count, h1Text, jsonLdTypes, wordCount,
+    },
+    issues,
   };
+}
+
+// ============================================================
+// MAIN ENTRY — runAudit
+// ============================================================
+
+export async function runAudit(auditType: AuditType = 'full') {
+  const supabase = await createClient();
+
+  // Verify admin
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
+
+  if (profile?.role !== 'admin') throw new Error('Admin access required');
+
+  // Create run
+  const { data: run, error: runErr } = await supabase
+    .from('seo_audit_runs')
+    .insert({ audit_type: auditType, status: 'running', created_by: user.id })
+    .select('id')
+    .single();
+
+  if (runErr || !run) throw new Error(`Failed to create audit run: ${runErr?.message}`);
+
+  const runId = run.id;
+
+  try {
+    // Get URLs from sitemap
+    const urls = await fetchSitemapUrls();
+    const uniqueUrls = Array.from(new Set(urls.map(normalizeUrl)));
+
+    await supabase
+      .from('seo_audit_runs')
+      .update({ total_urls: uniqueUrls.length })
+      .eq('id', runId);
+
+    // Audit in batches of 5 to avoid hammering
+    const BATCH = 5;
+    let processed = 0;
+    let failed = 0;
+
+    const allIssues: AuditIssue[] = [];
+    const allPages: AuditPageResult[] = [];
+
+    for (let i = 0; i < uniqueUrls.length; i += BATCH) {
+      const batch = uniqueUrls.slice(i, i + BATCH);
+      const results = await Promise.allSettled(batch.map(auditUrl));
+
+      for (const r of results) {
+        if (r.status === 'fulfilled') {
+          allPages.push(r.value.page);
+          allIssues.push(...r.value.issues);
+          processed++;
+        } else {
+          failed++;
+        }
+      }
+
+      // Progress update
+      await supabase
+        .from('seo_audit_runs')
+        .update({ processed_urls: processed, failed_urls: failed })
+        .eq('id', runId);
+    }
+
+    // Save pages
+    if (allPages.length > 0) {
+      await supabase.from('seo_audit_pages').insert(
+        allPages.map((p) => ({
+          run_id: runId,
+          url: p.url,
+          normalized_url: p.normalizedUrl,
+          page_type: p.pageType,
+          http_status: p.httpStatus,
+          final_url: p.finalUrl,
+          title: p.title,
+          meta_description: p.metaDescription,
+          canonical: p.canonical,
+          robots_meta: p.robotsMeta,
+          h1_count: p.h1Count,
+          h1_text: p.h1Text,
+          json_ld_types: p.jsonLdTypes,
+          word_count: p.wordCount,
+        })),
+      );
+    }
+
+    // Upsert issues (stable key)
+    let critical = 0, high = 0, medium = 0, low = 0, info = 0;
+
+    for (const issue of allIssues) {
+      if (issue.severity === 'critical') critical++;
+      else if (issue.severity === 'high') high++;
+      else if (issue.severity === 'medium') medium++;
+      else if (issue.severity === 'low') low++;
+      else info++;
+
+      await supabase.from('seo_audit_issues').upsert(
+        {
+          issue_key: issue.issueKey,
+          check_type: issue.checkType,
+          category: issue.category,
+          severity: issue.severity,
+          url: issue.url,
+          title: issue.title,
+          description: issue.description,
+          evidence: issue.evidence,
+          recommended_fix: issue.recommendedFix,
+          last_detected_at: new Date().toISOString(),
+          last_run_id: runId,
+          technical_status: 'open',
+        },
+        { onConflict: 'issue_key' },
+      );
+    }
+
+    // Score: weighted penalty
+    const total = allPages.length || 1;
+    const penalty = (critical * 15 + high * 8 + medium * 3 + low * 1) / total;
+    const overallScore = Math.max(0, Math.min(100, Math.round(100 - penalty)));
+
+    await supabase
+      .from('seo_audit_runs')
+      .update({
+        status: 'completed',
+        completed_at: new Date().toISOString(),
+        critical_count: critical,
+        high_count: high,
+        medium_count: medium,
+        low_count: low,
+        info_count: info,
+        overall_score: overallScore,
+      })
+      .eq('id', runId);
+
+    revalidatePath('/admin/seo');
+
+    return { success: true, runId, overallScore, processed, failed, issues: allIssues.length };
+  } catch (err) {
+    await supabase
+      .from('seo_audit_runs')
+      .update({
+        status: 'failed',
+        completed_at: new Date().toISOString(),
+        error_message: err instanceof Error ? err.message : 'Unknown error',
+      })
+      .eq('id', runId);
+
+    throw err;
+  }
 }
