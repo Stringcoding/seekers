@@ -72,7 +72,7 @@ const SEO_NAV_ITEMS: NavItem[] = [
     label: 'Audits',
     href: '/admin/seo/audits',
     icon: <Activity className="h-4 w-4" />,
-    badge: 'Soon',
+    
   },
   {
     label: 'Change Log',
