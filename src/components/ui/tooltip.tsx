@@ -1,325 +1,192 @@
 'use client';
 
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { cn } from '@/lib/utils/cn';
 
-// =============================================
-// 1. TYPES AND CONTEXT
-// =============================================
-
-type TooltipSide = 'top' | 'right' | 'bottom' | 'left';
-type TooltipAlign = 'start' | 'center' | 'end';
-
-interface TooltipProviderContextType {
-  delayDuration: number;
-  skipDelayDuration: number;
-  disableHoverableContent: boolean;
-  isOpenDelayed: boolean;
-  setIsOpenDelayed: (value: boolean) => void;
-  skipDelayTimerRef: React.MutableRefObject<ReturnType<
-    typeof setTimeout
-  > | null>;
-}
-
-interface TooltipContextType {
-  isOpen: boolean;
-  setIsOpen: (open: boolean) => void;
+type TooltipContextValue = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
   triggerRef: React.RefObject<HTMLElement | null>;
-  contentRef: React.RefObject<HTMLDivElement | null>;
   contentId: string;
-  triggerId: string;
   delayDuration: number;
-  disableHoverableContent: boolean;
-  side: TooltipSide;
-  align: TooltipAlign;
-  sideOffset: number;
-  alignOffset: number;
-  openTimerRef: React.MutableRefObject<ReturnType<
-    typeof setTimeout
-  > | null>;
-  closeTimerRef: React.MutableRefObject<ReturnType<
-    typeof setTimeout
-  > | null>;
-}
-
-const TooltipProviderContext =
-  createContext<TooltipProviderContextType | null>(null);
-
-const TooltipContext = createContext<TooltipContextType | null>(null);
-
-const useTooltipProvider = (): TooltipProviderContextType => {
-  const context = useContext(TooltipProviderContext);
-
-  if (!context) {
-    return {
-      delayDuration: 200,
-      skipDelayDuration: 300,
-      disableHoverableContent: false,
-      isOpenDelayed: false,
-      setIsOpenDelayed: () => {},
-      skipDelayTimerRef: { current: null },
-    };
-  }
-
-  return context;
+  closeDelayDuration: number;
+  disabled: boolean;
+  scheduleOpen: () => void;
+  scheduleClose: () => void;
+  cancelTimers: () => void;
 };
 
-const useTooltip = (): TooltipContextType => {
-  const context = useContext(TooltipContext);
+const TooltipContext =
+  React.createContext<TooltipContextValue | null>(null);
+
+type TooltipProviderProps = {
+  children: React.ReactNode;
+  delayDuration?: number;
+  closeDelayDuration?: number;
+};
+
+export function TooltipProvider({
+  children,
+  delayDuration = 350,
+  closeDelayDuration = 100,
+}: TooltipProviderProps) {
+  return (
+    <TooltipProviderContext.Provider
+      value={{
+        delayDuration: Math.max(0, delayDuration),
+        closeDelayDuration: Math.max(0, closeDelayDuration),
+      }}
+    >
+      {children}
+    </TooltipProviderContext.Provider>
+  );
+}
+
+type ProviderSettings = {
+  delayDuration: number;
+  closeDelayDuration: number;
+};
+
+const TooltipProviderContext =
+  React.createContext<ProviderSettings>({
+    delayDuration: 350,
+    closeDelayDuration: 100,
+  });
+
+function useTooltipContext() {
+  const context = React.useContext(TooltipContext);
 
   if (!context) {
     throw new Error(
-      'TooltipTrigger and TooltipContent must be used within Tooltip.'
+      'TooltipTrigger and TooltipContent must be used inside Tooltip.'
     );
   }
 
   return context;
-};
-
-// =============================================
-// 2. PROVIDER
-// =============================================
-
-export interface TooltipProviderProps {
-  children: React.ReactNode;
-  delayDuration?: number;
-  skipDelayDuration?: number;
-  disableHoverableContent?: boolean;
 }
 
-export const TooltipProvider = ({
-  children,
-  delayDuration = 200,
-  skipDelayDuration = 300,
-  disableHoverableContent = false,
-}: TooltipProviderProps) => {
-  const [isOpenDelayed, setIsOpenDelayed] = useState(false);
-
-  const skipDelayTimerRef =
-    useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (skipDelayTimerRef.current) {
-        clearTimeout(skipDelayTimerRef.current);
-      }
-    };
-  }, []);
-
-  const contextValue = useMemo<TooltipProviderContextType>(
-    () => ({
-      delayDuration,
-      skipDelayDuration,
-      disableHoverableContent,
-      isOpenDelayed,
-      setIsOpenDelayed,
-      skipDelayTimerRef,
-    }),
-    [
-      delayDuration,
-      skipDelayDuration,
-      disableHoverableContent,
-      isOpenDelayed,
-    ]
-  );
-
-  return (
-    <TooltipProviderContext.Provider value={contextValue}>
-      {children}
-    </TooltipProviderContext.Provider>
-  );
-};
-
-// =============================================
-// 3. ROOT COMPONENT
-// =============================================
-
-export interface TooltipProps {
+export type TooltipProps = {
   children: React.ReactNode;
   open?: boolean;
-  onOpenChange?: (open: boolean) => void;
   defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   delayDuration?: number;
-  skipDelayDuration?: number;
-  disableHoverableContent?: boolean;
-  side?: TooltipSide;
-  align?: TooltipAlign;
-  sideOffset?: number;
-  alignOffset?: number;
-}
+  closeDelayDuration?: number;
+  disabled?: boolean;
+};
 
-export const Tooltip = ({
+export function Tooltip({
   children,
   open: controlledOpen,
-  onOpenChange,
   defaultOpen = false,
+  onOpenChange,
   delayDuration,
-  disableHoverableContent,
-  side = 'top',
-  align = 'center',
-  sideOffset = 8,
-  alignOffset = 0,
-}: TooltipProps) => {
-  const generatedId = useId();
-  const provider = useTooltipProvider();
-
-  const triggerRef = useRef<HTMLElement | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
-
-  const openTimerRef =
-    useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const closeTimerRef =
-    useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  closeDelayDuration,
+  disabled = false,
+}: TooltipProps) {
+  const provider = React.useContext(TooltipProviderContext);
   const [uncontrolledOpen, setUncontrolledOpen] =
-    useState(defaultOpen);
+    React.useState(defaultOpen);
 
   const isControlled = controlledOpen !== undefined;
-  const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
 
-  const effectiveDelayDuration =
-    delayDuration ?? provider.delayDuration;
+  const triggerRef = React.useRef<HTMLElement | null>(null);
+  const openTimerRef = React.useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
+  const closeTimerRef = React.useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
 
-  const effectiveDisableHoverableContent =
-    disableHoverableContent ??
-    provider.disableHoverableContent;
+  const contentId = React.useId();
 
-  const setIsOpen = useCallback(
-    (nextOpen: boolean) => {
-      if (!isControlled) {
-        setUncontrolledOpen(nextOpen);
-      }
-
-      onOpenChange?.(nextOpen);
-    },
-    [isControlled, onOpenChange]
-  );
-
-  const clearOpenTimer = useCallback(() => {
+  const cancelTimers = React.useCallback(() => {
     if (openTimerRef.current) {
       clearTimeout(openTimerRef.current);
       openTimerRef.current = null;
     }
-  }, []);
 
-  const clearCloseTimer = useCallback(() => {
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
   }, []);
 
-  const handleOpen = useCallback(() => {
-    clearCloseTimer();
+  React.useEffect(() => cancelTimers, [cancelTimers]);
 
-    if (isOpen) {
+  const setOpen = React.useCallback(
+    (nextOpen: boolean) => {
+      if (disabled && nextOpen) {
+        return;
+      }
+
+      if (!isControlled) {
+        setUncontrolledOpen(nextOpen);
+      }
+
+      onOpenChange?.(nextOpen);
+    },
+    [disabled, isControlled, onOpenChange]
+  );
+
+  const effectiveDelay =
+    delayDuration ?? provider.delayDuration;
+
+  const effectiveCloseDelay =
+    closeDelayDuration ?? provider.closeDelayDuration;
+
+  const scheduleOpen = React.useCallback(() => {
+    if (disabled) {
       return;
     }
 
-    clearOpenTimer();
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
 
-    if (provider.isOpenDelayed) {
-      setIsOpen(true);
+    if (open || openTimerRef.current) {
       return;
     }
 
     openTimerRef.current = setTimeout(() => {
       openTimerRef.current = null;
-      setIsOpen(true);
-    }, Math.max(0, effectiveDelayDuration));
-  }, [
-    clearCloseTimer,
-    clearOpenTimer,
-    effectiveDelayDuration,
-    isOpen,
-    provider.isOpenDelayed,
-    setIsOpen,
-  ]);
+      setOpen(true);
+    }, effectiveDelay);
+  }, [disabled, effectiveDelay, open, setOpen]);
 
-  const handleClose = useCallback(() => {
-    clearOpenTimer();
-    clearCloseTimer();
+  const scheduleClose = React.useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
 
-    if (effectiveDisableHoverableContent) {
-      setIsOpen(false);
-      return;
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
     }
 
     closeTimerRef.current = setTimeout(() => {
       closeTimerRef.current = null;
+      setOpen(false);
+    }, effectiveCloseDelay);
+  }, [effectiveCloseDelay, setOpen]);
 
-      const trigger = triggerRef.current;
-      const content = contentRef.current;
-      const activeElement = document.activeElement;
-
-      const focusInsideTrigger =
-        !!trigger && trigger.contains(activeElement);
-
-      const focusInsideContent =
-        !!content && content.contains(activeElement);
-
-      if (!focusInsideTrigger && !focusInsideContent) {
-        setIsOpen(false);
-      }
-    }, 100);
-  }, [
-    clearCloseTimer,
-    clearOpenTimer,
-    effectiveDisableHoverableContent,
-    setIsOpen,
-  ]);
-
-  // Share a short skip-delay window between tooltips.
-  useEffect(() => {
-    if (!isOpen) {
-      return;
+  React.useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
     }
+  }, [disabled, open, setOpen]);
 
-    provider.setIsOpenDelayed(true);
-
-    if (provider.skipDelayTimerRef.current) {
-      clearTimeout(provider.skipDelayTimerRef.current);
-    }
-
-    provider.skipDelayTimerRef.current = setTimeout(() => {
-      provider.setIsOpenDelayed(false);
-      provider.skipDelayTimerRef.current = null;
-    }, Math.max(0, provider.skipDelayDuration));
-
-    return () => {
-  if (provider.skipDelayTimerRef.current) {
-    clearTimeout(provider.skipDelayTimerRef.current);
-    provider.skipDelayTimerRef.current = null;
-  }
-};
-  }, [
-    isOpen,
-    provider.setIsOpenDelayed,
-    provider.skipDelayDuration,
-    provider.skipDelayTimerRef,
-  ]);
-
-  // Close on Escape.
-  useEffect(() => {
-    if (!isOpen) {
+  React.useEffect(() => {
+    if (!open) {
       return;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsOpen(false);
-        triggerRef.current?.focus();
+        cancelTimers();
+        setOpen(false);
       }
     };
 
@@ -328,44 +195,31 @@ export const Tooltip = ({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, setIsOpen]);
+  }, [cancelTimers, open, setOpen]);
 
-  // Clean up timers on unmount.
-  useEffect(() => {
-    return () => {
-      clearOpenTimer();
-      clearCloseTimer();
-    };
-  }, [clearOpenTimer, clearCloseTimer]);
-
-  const contextValue = useMemo<TooltipContextType>(
+  const contextValue = React.useMemo<TooltipContextValue>(
     () => ({
-      isOpen,
-      setIsOpen,
+      open,
+      setOpen,
       triggerRef,
-      contentRef,
-      contentId: `${generatedId}-tooltip`,
-      triggerId: `${generatedId}-trigger`,
-      delayDuration: effectiveDelayDuration,
-      disableHoverableContent:
-        effectiveDisableHoverableContent,
-      side,
-      align,
-      sideOffset,
-      alignOffset,
-      openTimerRef,
-      closeTimerRef,
+      contentId,
+      delayDuration: effectiveDelay,
+      closeDelayDuration: effectiveCloseDelay,
+      disabled,
+      scheduleOpen,
+      scheduleClose,
+      cancelTimers,
     }),
     [
-      isOpen,
-      setIsOpen,
-      generatedId,
-      effectiveDelayDuration,
-      effectiveDisableHoverableContent,
-      side,
-      align,
-      sideOffset,
-      alignOffset,
+      open,
+      setOpen,
+      contentId,
+      effectiveDelay,
+      effectiveCloseDelay,
+      disabled,
+      scheduleOpen,
+      scheduleClose,
+      cancelTimers,
     ]
   );
 
@@ -374,323 +228,314 @@ export const Tooltip = ({
       {children}
     </TooltipContext.Provider>
   );
-};
-
-// =============================================
-// 4. TRIGGER
-// =============================================
-
-export interface TooltipTriggerProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  asChild?: boolean;
 }
 
-export const TooltipTrigger = ({
-  children,
-  asChild = false,
-  className,
-  onMouseEnter,
-  onMouseLeave,
-  onFocus,
-  onBlur,
-  onClick,
-  onKeyDown,
-  type = 'button',
-  ...props
-}: TooltipTriggerProps) => {
-  const {
-    isOpen,
-    setIsOpen,
-    triggerRef,
-    triggerId,
-    contentId,
-    delayDuration,
-    disableHoverableContent,
-    openTimerRef,
-    closeTimerRef,
-  } = useTooltip();
-
-  const [touchOpen, setTouchOpen] = useState(false);
-
-  const handleOpen = useCallback(() => {
-    if (closeTimerRef.current) {
-      clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-
-    if (openTimerRef.current) {
-      clearTimeout(openTimerRef.current);
-      openTimerRef.current = null;
-    }
-
-    openTimerRef.current = setTimeout(() => {
-      openTimerRef.current = null;
-      setIsOpen(true);
-    }, Math.max(0, delayDuration));
-  }, [closeTimerRef, delayDuration, openTimerRef, setIsOpen]);
-
-  const handleMouseLeave = useCallback(() => {
-    if (openTimerRef.current) {
-      clearTimeout(openTimerRef.current);
-      openTimerRef.current = null;
-    }
-
-    if (disableHoverableContent) {
-      setIsOpen(false);
-      return;
-    }
-
-    closeTimerRef.current = setTimeout(() => {
-      closeTimerRef.current = null;
-
-      const content = document.getElementById(contentId);
-      const pointerIsInsideContent = !!content?.matches(':hover');
-
-      if (!pointerIsInsideContent) {
-        setIsOpen(false);
-      }
-    }, 100);
-  }, [
-    closeTimerRef,
-    contentId,
-    disableHoverableContent,
-    openTimerRef,
-    setIsOpen,
-  ]);
-
-  // ✅ FIXED: single function, touch handling merged in
-  const handleTriggerClick = (
-    event: React.MouseEvent<HTMLButtonElement>
-  ) => {
-    onClick?.(event);
-
-    if (event.defaultPrevented) {
-      return;
-    }
-
-    // Touch interactions are handled separately through pointer events.
-    // Touch devices have no hover, so allow the tooltip to be
-    // revealed by tapping and dismissed by tapping again.
-    if (event.nativeEvent.pointerType === 'touch') {
-      const nextOpen = !touchOpen;
-      setTouchOpen(nextOpen);
-      setIsOpen(nextOpen);
-    }
+export type TooltipTriggerProps =
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    asChild?: boolean;
   };
 
-  const handleKeyDown = (
-    event: React.KeyboardEvent<HTMLButtonElement>
-  ) => {
-    onKeyDown?.(event);
-
-    if (event.defaultPrevented) {
-      return;
-    }
-
-    if (event.key === 'Escape') {
-      setIsOpen(false);
-      setTouchOpen(false);
-    }
-  };
-
-  const triggerProps: React.ButtonHTMLAttributes<HTMLButtonElement> = {
-    ...props,
+export const TooltipTrigger = React.forwardRef<
+  HTMLButtonElement,
+  TooltipTriggerProps
+>(function TooltipTrigger(
+  {
+    asChild = false,
+    children,
+    onMouseEnter,
+    onMouseLeave,
+    onFocus,
+    onBlur,
+    onClick,
+    onPointerEnter,
+    onPointerLeave,
+    onKeyDown,
     type,
-    id: triggerId,
-    className: cn(
-      'inline-flex items-center justify-center rounded-xl',
-      'transition-all duration-200',
-      'focus-visible:outline-none',
-      'focus-visible:ring-2 focus-visible:ring-primary/40',
-      className
-    ),
-    'aria-describedby': isOpen ? contentId : undefined,
-    onMouseEnter: (event) => {
-      onMouseEnter?.(event);
-      handleOpen();
-    },
-    onMouseLeave: (event) => {
-      onMouseLeave?.(event);
-      handleMouseLeave();
-    },
-    onFocus: (event) => {
-      onFocus?.(event);
-      setIsOpen(true);
-    },
-    onBlur: (event) => {
-      onBlur?.(event);
+    ...props
+  },
+  forwardedRef
+) {
+  const {
+    open,
+    setOpen,
+    triggerRef,
+    contentId,
+    disabled,
+    scheduleOpen,
+    scheduleClose,
+    cancelTimers,
+  } = useTooltipContext();
 
-      if (!disableHoverableContent) {
-        handleMouseLeave();
-      } else {
-        setIsOpen(false);
+  const setTriggerNode = React.useCallback(
+    (node: HTMLElement | null) => {
+      triggerRef.current = node;
+
+      if (typeof forwardedRef === 'function') {
+        forwardedRef(node as HTMLButtonElement | null);
+      } else if (forwardedRef) {
+        forwardedRef.current = node as HTMLButtonElement | null;
       }
     },
-    onClick: handleTriggerClick,
-    onKeyDown: handleKeyDown,
+    [forwardedRef, triggerRef]
+  );
+
+  const triggerProps = {
+    ...props,
+    'aria-describedby': open
+      ? [props['aria-describedby'], contentId]
+          .filter(Boolean)
+          .join(' ')
+      : props['aria-describedby'],
+    onMouseEnter: (
+      event: React.MouseEvent<HTMLElement>
+    ) => {
+      onMouseEnter?.(
+        event as React.MouseEvent<HTMLButtonElement>
+      );
+
+      if (!event.defaultPrevented) {
+        scheduleOpen();
+      }
+    },
+    onMouseLeave: (
+      event: React.MouseEvent<HTMLElement>
+    ) => {
+      onMouseLeave?.(
+        event as React.MouseEvent<HTMLButtonElement>
+      );
+
+      if (!event.defaultPrevented) {
+        scheduleClose();
+      }
+    },
+    onPointerEnter: (
+      event: React.PointerEvent<HTMLElement>
+    ) => {
+      onPointerEnter?.(
+        event as React.PointerEvent<HTMLButtonElement>
+      );
+
+      if (!event.defaultPrevented && event.pointerType !== 'touch') {
+        scheduleOpen();
+      }
+    },
+    onPointerLeave: (
+      event: React.PointerEvent<HTMLElement>
+    ) => {
+      onPointerLeave?.(
+        event as React.PointerEvent<HTMLButtonElement>
+      );
+
+      if (!event.defaultPrevented && event.pointerType !== 'touch') {
+        scheduleClose();
+      }
+    },
+    onFocus: (event: React.FocusEvent<HTMLElement>) => {
+      onFocus?.(
+        event as React.FocusEvent<HTMLButtonElement>
+      );
+
+      if (!event.defaultPrevented) {
+        cancelTimers();
+        setOpen(true);
+      }
+    },
+    onBlur: (event: React.FocusEvent<HTMLElement>) => {
+      onBlur?.(
+        event as React.FocusEvent<HTMLButtonElement>
+      );
+
+      if (!event.defaultPrevented) {
+        scheduleClose();
+      }
+    },
+    onClick: (event: React.MouseEvent<HTMLElement>) => {
+      onClick?.(
+        event as React.MouseEvent<HTMLButtonElement>
+      );
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+      onKeyDown?.(
+        event as React.KeyboardEvent<HTMLButtonElement>
+      );
+
+      if (event.defaultPrevented) {
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        cancelTimers();
+        setOpen(false);
+      }
+    },
   };
 
-  if (asChild && React.isValidElement(children)) {
-    const child = children as React.ReactElement<
-      React.HTMLAttributes<HTMLElement> & {
-        ref?: React.Ref<HTMLElement>;
+  if (asChild) {
+    if (!React.isValidElement(children)) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.error(
+          'TooltipTrigger with asChild requires one valid React element.'
+        );
       }
-    >;
+
+      return null;
+    }
+
+    const child =
+      children as React.ReactElement<Record<string, unknown>>;
 
     const childProps = child.props;
 
-    const mergedProps = {
+    const mergedProps: Record<string, unknown> = {
       ...triggerProps,
       ...childProps,
-      className: cn(triggerProps.className, childProps.className),
-      id: triggerId,
-      'aria-describedby': isOpen ? contentId : undefined,
-      onMouseEnter: (event: React.MouseEvent<HTMLElement>) => {
-        childProps.onMouseEnter?.(event);
-        triggerProps.onMouseEnter?.(
-          event as React.MouseEvent<HTMLButtonElement>
-        );
-      },
-      onMouseLeave: (event: React.MouseEvent<HTMLElement>) => {
-        childProps.onMouseLeave?.(event);
-        triggerProps.onMouseLeave?.(
-          event as React.MouseEvent<HTMLButtonElement>
-        );
-      },
-      onFocus: (event: React.FocusEvent<HTMLElement>) => {
-        childProps.onFocus?.(event);
-        triggerProps.onFocus?.(
-          event as React.FocusEvent<HTMLButtonElement>
-        );
-      },
-      onBlur: (event: React.FocusEvent<HTMLElement>) => {
-        childProps.onBlur?.(event);
-        triggerProps.onBlur?.(
-          event as React.FocusEvent<HTMLButtonElement>
-        );
-      },
-      onClick: (event: React.MouseEvent<HTMLElement>) => {
-        childProps.onClick?.(event);
-
-        if (!event.defaultPrevented) {
-          triggerProps.onClick?.(
-            event as React.MouseEvent<HTMLButtonElement>
-          );
-        }
-      },
-      onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
-        childProps.onKeyDown?.(event);
-
-        if (!event.defaultPrevented) {
-          triggerProps.onKeyDown?.(
-            event as React.KeyboardEvent<HTMLButtonElement>
-          );
-        }
-      },
     };
 
-    return React.cloneElement(child, {
-      ...mergedProps,
-      ref: (node: HTMLElement | null) => {
-        triggerRef.current = node;
+    const handlerNames = [
+      'onMouseEnter',
+      'onMouseLeave',
+      'onPointerEnter',
+      'onPointerLeave',
+      'onFocus',
+      'onBlur',
+      'onClick',
+      'onKeyDown',
+    ] as const;
 
-        const originalRef = child.props.ref;
+    for (const handlerName of handlerNames) {
+      const triggerHandler = triggerProps[handlerName] as
+        | ((event: never) => void)
+        | undefined;
 
-        if (typeof originalRef === 'function') {
-          originalRef(node);
-        } else if (originalRef && typeof originalRef === 'object') {
-          (
-            originalRef as React.MutableRefObject<HTMLElement | null>
-          ).current = node;
-        }
-      },
-    });
+      const childHandler = childProps[handlerName] as
+        | ((event: never) => void)
+        | undefined;
+
+      if (triggerHandler && childHandler) {
+        mergedProps[handlerName] = (event: never) => {
+          childHandler(event);
+
+          if (!event.defaultPrevented) {
+            triggerHandler(event);
+          }
+        };
+      } else if (childHandler) {
+        mergedProps[handlerName] = childHandler;
+      } else if (triggerHandler) {
+        mergedProps[handlerName] = triggerHandler;
+      }
+    }
+
+    const childRef = (
+      child as React.ReactElement & {
+        ref?: React.Ref<HTMLElement>;
+      }
+    ).props.ref;
+
+    mergedProps.ref = (node: HTMLElement | null) => {
+      setTriggerNode(node);
+
+      if (typeof childRef === 'function') {
+        childRef(node);
+      } else if (childRef && typeof childRef === 'object') {
+        (
+          childRef as React.MutableRefObject<HTMLElement | null>
+        ).current = node;
+      }
+    };
+
+    return React.cloneElement(child, mergedProps);
   }
 
   return (
     <button
-      {...triggerProps}
-      ref={(node) => {
-        triggerRef.current = node;
-      }}
+      {...(triggerProps as React.ButtonHTMLAttributes<HTMLButtonElement>)}
+      ref={setTriggerNode}
+      type={type ?? 'button'}
+      aria-expanded={open}
+      aria-haspopup="true"
+      disabled={disabled || props.disabled}
     >
       {children}
     </button>
   );
-};
+});
 
 TooltipTrigger.displayName = 'TooltipTrigger';
 
-// =============================================
-// 5. CONTENT
-// =============================================
+export type TooltipContentProps =
+  React.HTMLAttributes<HTMLDivElement> & {
+    side?: 'top' | 'right' | 'bottom' | 'left';
+    align?: 'start' | 'center' | 'end';
+    sideOffset?: number;
+    alignOffset?: number;
+    avoidCollisions?: boolean;
+    forceMount?: boolean;
+  };
 
-export interface TooltipContentProps
-  extends React.HTMLAttributes<HTMLDivElement> {
-  side?: TooltipSide;
-  align?: TooltipAlign;
-  sideOffset?: number;
-  alignOffset?: number;
-  avoidCollisions?: boolean;
-  showArrow?: boolean;
-}
-
-interface TooltipPosition {
+type TooltipPosition = {
   top: number;
   left: number;
-  side: TooltipSide;
-  ready: boolean;
-}
+  side: 'top' | 'right' | 'bottom' | 'left';
+};
 
-export const TooltipContent = ({
-  className,
-  children,
-  side: propSide,
-  align: propAlign,
-  sideOffset: propSideOffset,
-  alignOffset: propAlignOffset,
-  avoidCollisions = true,
-  showArrow = true,
-  style,
-  onMouseEnter,
-  onMouseLeave,
-  ...props
-}: TooltipContentProps) => {
+export const TooltipContent = React.forwardRef<
+  HTMLDivElement,
+  TooltipContentProps
+>(function TooltipContent(
+  {
+    children,
+    className = '',
+    side = 'top',
+    align = 'center',
+    sideOffset = 8,
+    alignOffset = 0,
+    avoidCollisions = true,
+    forceMount = false,
+    style,
+    onMouseEnter,
+    onMouseLeave,
+    ...props
+  },
+  forwardedRef
+) {
   const {
-    isOpen,
-    contentRef,
+    open,
+    setOpen,
     triggerRef,
     contentId,
-    side: contextSide,
-    align: contextAlign,
-    sideOffset: contextSideOffset,
-    alignOffset: contextAlignOffset,
-    setIsOpen,
-    disableHoverableContent,
-    closeTimerRef,
-  } = useTooltip();
+    scheduleClose,
+    cancelTimers,
+  } = useTooltipContext();
 
-  const [mounted, setMounted] = useState(false);
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
+  const [mounted, setMounted] = React.useState(false);
 
-  const [position, setPosition] = useState<TooltipPosition>({
-    top: 0,
-    left: 0,
-    side: propSide ?? contextSide,
-    ready: false,
-  });
+  const [position, setPosition] =
+    React.useState<TooltipPosition | null>(null);
 
-  const finalSide = propSide ?? contextSide;
-  const finalAlign = propAlign ?? contextAlign;
-  const finalSideOffset = propSideOffset ?? contextSideOffset;
-  const finalAlignOffset = propAlignOffset ?? contextAlignOffset;
-
-  useEffect(() => {
+  React.useEffect(() => {
     setMounted(true);
 
-    return () => setMounted(false);
+    return () => {
+      setMounted(false);
+    };
   }, []);
 
-  const calculatePosition = useCallback(() => {
+  const setContentNode = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      contentRef.current = node;
+
+      if (typeof forwardedRef === 'function') {
+        forwardedRef(node);
+      } else if (forwardedRef) {
+        forwardedRef.current = node;
+      }
+    },
+    [forwardedRef]
+  );
+
+  const updatePosition = React.useCallback(() => {
     const trigger = triggerRef.current;
     const content = contentRef.current;
 
@@ -703,326 +548,271 @@ export const TooltipContent = ({
 
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const padding = 8;
+    const margin = 8;
 
-    let resolvedSide = finalSide;
-
-    const space = {
-      top: triggerRect.top,
-      bottom: viewportHeight - triggerRect.bottom,
-      left: triggerRect.left,
-      right: viewportWidth - triggerRect.right,
-    };
-
-    const oppositeSide: Record<TooltipSide, TooltipSide> = {
-      top: 'bottom',
-      bottom: 'top',
-      left: 'right',
-      right: 'left',
-    };
-
-    if (avoidCollisions) {
-      const requiredSpace =
-        resolvedSide === 'top' || resolvedSide === 'bottom'
-          ? contentRect.height + finalSideOffset
-          : contentRect.width + finalSideOffset;
-
-      if (space[resolvedSide] < requiredSpace) {
-        const alternative = oppositeSide[resolvedSide];
-
-        if (space[alternative] > space[resolvedSide]) {
-          resolvedSide = alternative;
-        }
-      }
-    }
-
+    let resolvedSide = side;
     let top = 0;
     let left = 0;
 
-    switch (resolvedSide) {
-      case 'top':
-        top =
-          triggerRect.top - contentRect.height - finalSideOffset;
-        break;
-
-      case 'bottom':
-        top = triggerRect.bottom + finalSideOffset;
-        break;
-
-      case 'left':
-        left =
-          triggerRect.left - contentRect.width - finalSideOffset;
-        break;
-
-      case 'right':
-        left = triggerRect.right + finalSideOffset;
-        break;
-    }
-
-    if (resolvedSide === 'top' || resolvedSide === 'bottom') {
-      switch (finalAlign) {
-        case 'start':
-          left = triggerRect.left + finalAlignOffset;
-          break;
-
-        case 'center':
-          left =
-            triggerRect.left +
-            (triggerRect.width - contentRect.width) / 2 +
-            finalAlignOffset;
-          break;
-
-        case 'end':
-          left =
-            triggerRect.right -
-            contentRect.width +
-            finalAlignOffset;
-          break;
+    const getTop = (
+      selectedSide: typeof resolvedSide
+    ) => {
+      if (selectedSide === 'top') {
+        return triggerRect.top - contentRect.height - sideOffset;
       }
-    } else {
-      switch (finalAlign) {
-        case 'start':
-          top = triggerRect.top + finalAlignOffset;
-          break;
 
-        case 'center':
-          top =
-            triggerRect.top +
-            (triggerRect.height - contentRect.height) / 2 +
-            finalAlignOffset;
-          break;
-
-        case 'end':
-          top =
-            triggerRect.bottom -
-            contentRect.height +
-            finalAlignOffset;
-          break;
+      if (selectedSide === 'bottom') {
+        return triggerRect.bottom + sideOffset;
       }
-    }
+
+      return (
+        triggerRect.top +
+        (triggerRect.height - contentRect.height) / 2
+      );
+    };
+
+    const getLeft = (
+      selectedSide: typeof resolvedSide
+    ) => {
+      if (selectedSide === 'left') {
+        return triggerRect.left - contentRect.width - sideOffset;
+      }
+
+      if (selectedSide === 'right') {
+        return triggerRect.right + sideOffset;
+      }
+
+      if (align === 'start') {
+        return triggerRect.left + alignOffset;
+      }
+
+      if (align === 'end') {
+        return (
+          triggerRect.right -
+          contentRect.width +
+          alignOffset
+        );
+      }
+
+      return (
+        triggerRect.left +
+        (triggerRect.width - contentRect.width) / 2 +
+        alignOffset
+      );
+    };
+
+    top = getTop(resolvedSide);
+    left = getLeft(resolvedSide);
 
     if (avoidCollisions) {
+      const oppositeSide = {
+        top: 'bottom',
+        bottom: 'top',
+        left: 'right',
+        right: 'left',
+      } as const;
+
+      const topOverflow = top < margin;
+      const bottomOverflow =
+        top + contentRect.height > viewportHeight - margin;
+
+      const leftOverflow = left < margin;
+      const rightOverflow =
+        left + contentRect.width > viewportWidth - margin;
+
+      if (
+        (resolvedSide === 'top' && topOverflow) ||
+        (resolvedSide === 'bottom' && bottomOverflow) ||
+        (resolvedSide === 'left' && leftOverflow) ||
+        (resolvedSide === 'right' && rightOverflow)
+      ) {
+        const alternativeSide = oppositeSide[resolvedSide];
+
+        const alternativeTop = getTop(alternativeSide);
+        const alternativeLeft = getLeft(alternativeSide);
+
+        const alternativeFits =
+          alternativeTop >= margin &&
+          alternativeTop + contentRect.height <=
+            viewportHeight - margin &&
+          alternativeLeft >= margin &&
+          alternativeLeft + contentRect.width <=
+            viewportWidth - margin;
+
+        if (alternativeFits) {
+          resolvedSide = alternativeSide;
+          top = alternativeTop;
+          left = alternativeLeft;
+        }
+      }
+
       left = Math.max(
-        padding,
-        Math.min(left, viewportWidth - contentRect.width - padding)
+        margin,
+        Math.min(
+          left,
+          viewportWidth - contentRect.width - margin
+        )
       );
 
       top = Math.max(
-        padding,
-        Math.min(top, viewportHeight - contentRect.height - padding)
+        margin,
+        Math.min(
+          top,
+          viewportHeight - contentRect.height - margin
+        )
       );
     }
 
     setPosition({
-      top,
-      left,
+      top: top + window.scrollY,
+      left: left + window.scrollX,
       side: resolvedSide,
-      ready: true,
     });
   }, [
-    triggerRef,
-    contentRef,
-    finalSide,
-    finalAlign,
-    finalSideOffset,
-    finalAlignOffset,
+    align,
+    alignOffset,
     avoidCollisions,
+    side,
+    sideOffset,
+    triggerRef,
   ]);
 
-  useEffect(() => {
-    if (!isOpen || !mounted) {
-      setPosition((current) => ({
-        ...current,
-        ready: false,
-      }));
-
+  React.useLayoutEffect(() => {
+    if (!mounted || (!open && !forceMount)) {
       return;
     }
-
-    let frameId = 0;
-
-    const updatePosition = () => {
-      cancelAnimationFrame(frameId);
-
-      frameId = requestAnimationFrame(calculatePosition);
-    };
 
     updatePosition();
 
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
+    const trigger = triggerRef.current;
+    const content = contentRef.current;
 
-    const observer =
-      typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(updatePosition)
-        : null;
-
-    if (triggerRef.current) {
-      observer?.observe(triggerRef.current);
-    }
-
-    if (contentRef.current) {
-      observer?.observe(contentRef.current);
-    }
-
-    return () => {
-      cancelAnimationFrame(frameId);
-
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-
-      observer?.disconnect();
-    };
-  }, [isOpen, mounted, calculatePosition, triggerRef, contentRef]);
-
-  if (!isOpen || !mounted) {
-    return null;
-  }
-
-  const handleContentMouseEnter = (
-    event: React.MouseEvent<HTMLDivElement>
-  ) => {
-    onMouseEnter?.(event);
-
-    if (closeTimerRef.current) {
-      clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-  };
-
-  const handleContentMouseLeave = (
-    event: React.MouseEvent<HTMLDivElement>
-  ) => {
-    onMouseLeave?.(event);
-
-    if (disableHoverableContent) {
+    if (!trigger || !content) {
       return;
     }
 
-    closeTimerRef.current = setTimeout(() => {
-      closeTimerRef.current = null;
+    let frame = 0;
 
-      const trigger = triggerRef.current;
+    const schedulePositionUpdate = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(updatePosition);
+    };
 
-      if (!trigger?.matches(':hover')) {
-        setIsOpen(false);
-      }
-    }, 100);
-  };
+    window.addEventListener('resize', schedulePositionUpdate);
+    window.addEventListener(
+      'scroll',
+      schedulePositionUpdate,
+      true
+    );
 
-  const arrowStyles: Record<TooltipSide, string> = {
-    top: '-bottom-1.5 left-1/2 -translate-x-1/2 border-b border-r',
-    bottom: '-top-1.5 left-1/2 -translate-x-1/2 border-t border-l',
-    left: '-right-1.5 top-1/2 -translate-y-1/2 border-t border-r',
-    right: '-left-1.5 top-1/2 -translate-y-1/2 border-b border-l',
-  };
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(schedulePositionUpdate)
+        : null;
 
-  const arrow = showArrow ? (
-    <div
-      aria-hidden="true"
-      className={cn(
-        'absolute h-2.5 w-2.5 rotate-45',
-        'bg-card/90 dark:bg-black/80 backdrop-blur-2xl',
-        'border-white/20 dark:border-white/10',
-        arrowStyles[position.side]
-      )}
-    />
-  ) : null;
+    observer?.observe(trigger);
+    observer?.observe(content);
 
-  return createPortal(
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener(
+        'resize',
+        schedulePositionUpdate
+      );
+      window.removeEventListener(
+        'scroll',
+        schedulePositionUpdate,
+        true
+      );
+      observer?.disconnect();
+    };
+  }, [
+    mounted,
+    open,
+    forceMount,
+    updatePosition,
+    triggerRef,
+  ]);
+
+  if (!mounted || (!open && !forceMount)) {
+    return null;
+  }
+
+  const content = (
     <div
       {...props}
-      ref={(node) => {
-        contentRef.current = node;
-      }}
+      ref={setContentNode}
       id={contentId}
       role="tooltip"
-      className={cn(
-        'fixed z-[100] overflow-hidden',
-        'px-3.5 py-2 rounded-xl text-xs font-medium',
-        'bg-card/80 dark:bg-black/70 text-foreground',
-        'backdrop-blur-2xl',
-        'border border-white/25 dark:border-white/10',
-        'shadow-xl shadow-black/10 dark:shadow-black/40',
-        'animate-in fade-in-0 zoom-in-95 duration-150 ease-out',
-        'pointer-events-auto select-none',
-        className
-      )}
-      onMouseEnter={handleContentMouseEnter}
-      onMouseLeave={handleContentMouseLeave}
+      data-state={open ? 'open' : 'closed'}
+      data-side={position?.side ?? side}
+      className={[
+        'z-[9999] max-w-[min(20rem,calc(100vw-1rem))]',
+        'rounded-lg border border-white/10',
+        'bg-neutral-950/95 px-3 py-2',
+        'text-xs leading-relaxed text-neutral-100',
+        'shadow-xl shadow-black/20 backdrop-blur-xl',
+        'transition-opacity duration-150',
+        open ? 'opacity-100' : 'pointer-events-none opacity-0',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={{
+        position: 'absolute',
+        top: position?.top ?? 0,
+        left: position?.left ?? 0,
+        visibility: position ? 'visible' : 'hidden',
         ...style,
-        top: position.top,
-        left: position.left,
-        visibility: position.ready ? 'visible' : 'hidden',
       }}
-      data-side={position.side}
+      onMouseEnter={(event) => {
+        onMouseEnter?.(event);
+        cancelTimers();
+      }}
+      onMouseLeave={(event) => {
+        onMouseLeave?.(event);
+        scheduleClose();
+      }}
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent"
-      />
-
-      <div className="relative z-10 flex items-center gap-1.5">
-        {children}
-      </div>
-
-      {arrow}
-    </div>,
-    document.body
+      {children}
+    </div>
   );
-};
+
+  return createPortal(content, document.body);
+});
 
 TooltipContent.displayName = 'TooltipContent';
 
-// =============================================
-// 6. SIMPLE TOOLTIP
-// =============================================
-
-export interface SimpleTooltipProps {
+export type SimpleTooltipProps = {
   children: React.ReactNode;
   content: React.ReactNode;
-  side?: TooltipSide;
-  align?: TooltipAlign;
-  sideOffset?: number;
-  alignOffset?: number;
+  side?: TooltipContentProps['side'];
+  align?: TooltipContentProps['align'];
   delayDuration?: number;
   className?: string;
-  contentClassName?: string;
-}
+  disabled?: boolean;
+};
 
-export const SimpleTooltip = ({
+export function SimpleTooltip({
   children,
   content,
   side = 'top',
   align = 'center',
-  sideOffset = 8,
-  alignOffset = 0,
-  delayDuration = 200,
+  delayDuration,
   className,
-  contentClassName,
-}: SimpleTooltipProps) => {
+  disabled = false,
+}: SimpleTooltipProps) {
   return (
-    <Tooltip
-      side={side}
-      align={align}
-      sideOffset={sideOffset}
-      alignOffset={alignOffset}
-      delayDuration={delayDuration}
-    >
-      <TooltipTrigger asChild className={className}>
+    <Tooltip delayDuration={delayDuration} disabled={disabled}>
+      <TooltipTrigger asChild>
         {children}
       </TooltipTrigger>
 
-      <TooltipContent className={contentClassName}>
+      <TooltipContent side={side} align={align} className={className}>
         {content}
       </TooltipContent>
     </Tooltip>
   );
-};
-
-// =============================================
-// 7. EXPORTS
-// =============================================
+}
 
 export default Tooltip;
