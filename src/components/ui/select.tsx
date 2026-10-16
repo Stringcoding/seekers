@@ -11,7 +11,7 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils/cn';
-import { ChevronDown, Check, X } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
 
 // =============================================
 // 1. CONTEXT
