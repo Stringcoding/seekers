@@ -66,7 +66,7 @@ const SEO_NAV_ITEMS: NavItem[] = [
     label: 'Redirects',
     href: '/admin/seo/redirects',
     icon: <ArrowRightLeft className="h-4 w-4" />,
-    badge: 'Soon',
+    
   },
   {
     label: 'Audits',
