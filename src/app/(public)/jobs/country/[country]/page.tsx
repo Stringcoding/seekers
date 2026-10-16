@@ -18,6 +18,9 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 
+// CHANGED: import SITE_URL from single source of truth
+import { SITE_URL } from '@/lib/constants/site';
+
 import {
   ArrowLeft,
   Award,
@@ -100,19 +103,14 @@ interface JobRow {
   companies: CompanyInfo | CompanyInfo[] | null;
 }
 
-interface DiagnosticResult {
-  name: string;
-  success: boolean;
-  message: string;
-  error?: unknown;
-}
-
 // ============================================================
 // CONSTANTS
 // ============================================================
 
 const ITEMS_PER_PAGE = 12;
-const DEBUG_DATABASE = true;
+
+// CHANGED: debug mode is now opt-in via env var and off by default in production
+const DEBUG_DATABASE = process.env.NODE_ENV !== 'production';
 
 const SALARY_TYPE_SUFFIX: Record<SalaryType, string> = {
   hourly: '/hr',
@@ -133,6 +131,7 @@ function debugLog(label: string, data?: unknown) {
 }
 
 function debugError(label: string, error: unknown) {
+  if (!DEBUG_DATABASE) return;
   console.error(`\n[AiSeeker Country Jobs ERROR] ${label}`);
   console.error(error);
 }
@@ -224,30 +223,14 @@ function formatJobSalary(
 }
 
 // ============================================================
-// DATABASE DIAGNOSTICS
-// ============================================================
-
-async function runDatabaseDiagnostics(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  countryCode: string,
-) {
-  const results: DiagnosticResult[] = [];
-  try {
-    const { error } = await supabase.from('jobs').select('id').limit(1);
-    results.push({
-      name: 'jobs table',
-      success: !error,
-      message: error ? describeSupabaseError(error) : 'Accessible',
-    });
-  } catch (error) {
-    debugError('Diagnostics exception', error);
-  }
-  return results;
-}
-
-// ============================================================
 // METADATA
 // ============================================================
+//
+// CHANGED:
+//   - Uses SITE_URL instead of hardcoded aiseeker.com
+//   - Added alternates.canonical
+//   - Removed "| AI Seeker" suffix (root layout template appends it)
+//   - Handles the "not found" case with proper robots noindex
 
 export async function generateMetadata({
   params,
@@ -257,21 +240,24 @@ export async function generateMetadata({
 
   if (!countryObj) {
     return {
-      title: 'Country Not Found | AI Seeker',
+      title: 'Country Not Found',
       description: 'The requested country could not be found.',
+      robots: { index: false, follow: false },
     };
   }
 
   const countryName = countryObj.name;
   const countryFlag = countryObj.flag;
+  const canonical = `${SITE_URL}/jobs/country/${country}`;
 
   return {
-    title: `${countryFlag} AI Jobs in ${countryName} | AI Seeker`,
+    title: `${countryFlag} AI Jobs in ${countryName}`,
     description: `Discover AI training, data annotation, machine learning and remote AI jobs available in ${countryName}.`,
+    alternates: { canonical },
     openGraph: {
       title: `${countryFlag} AI Jobs in ${countryName}`,
       description: `Discover AI jobs and remote opportunities available in ${countryName}.`,
-      url: `https://aiseeker.com/jobs/country/${country}`,
+      url: canonical,
       type: 'website',
     },
   };
@@ -394,12 +380,14 @@ function DatabaseErrorState({
             </div>
           </div>
         </div>
-        <details className="rounded-2xl border border-blue-100 bg-white">
-          <summary className="cursor-pointer px-4 py-3 text-xs font-black text-gray-700">Technical error</summary>
-          <pre className="overflow-x-auto border-t border-blue-100 p-4 text-[11px] leading-relaxed text-gray-600">
-            {errorMessage}
-          </pre>
-        </details>
+        {DEBUG_DATABASE && (
+          <details className="rounded-2xl border border-blue-100 bg-white">
+            <summary className="cursor-pointer px-4 py-3 text-xs font-black text-gray-700">Technical error</summary>
+            <pre className="overflow-x-auto border-t border-blue-100 p-4 text-[11px] leading-relaxed text-gray-600">
+              {errorMessage}
+            </pre>
+          </details>
+        )}
       </div>
     </div>
   );
@@ -438,7 +426,10 @@ async function CountryJobsContent({ params, searchParams }: CountryJobsPageProps
     );
   }
 
-  await runDatabaseDiagnostics(supabase, countryCode);
+  // CHANGED: diagnostics only run in dev now (no wasted production requests)
+  if (DEBUG_DATABASE) {
+    debugLog('Starting country jobs fetch', { country, countryCode, currentPage });
+  }
 
   let query = supabase
     .from('jobs')
@@ -450,7 +441,8 @@ async function CountryJobsContent({ params, searchParams }: CountryJobsPageProps
       { count: 'exact' },
     )
     .eq('is_active', true)
-    .eq('status', 'published');
+    .eq('status', 'published')
+    .is('deleted_at', null);
 
   query = query.or(`is_worldwide.eq.true,countries.cs.{${countryCode}}`);
 
@@ -500,6 +492,7 @@ async function CountryJobsContent({ params, searchParams }: CountryJobsPageProps
   const { data: baseJobs, count, error: baseError } = await query;
 
   if (baseError) {
+    debugError('Country jobs query failed', baseError);
     return (
       <div className="min-h-screen bg-white">
         <main className="mx-auto max-w-7xl px-4 py-10 lg:px-8">
@@ -593,13 +586,18 @@ async function CountryJobsContent({ params, searchParams }: CountryJobsPageProps
       {/* HERO */}
       <section className="relative overflow-hidden border-b border-blue-100 bg-gradient-to-b from-blue-50/40 via-white to-white">
         <div className="relative mx-auto max-w-7xl px-4 py-8 lg:px-8 lg:py-12">
-          <div className="mb-7 flex flex-wrap items-center gap-2 text-xs font-bold text-gray-500">
+          {/* Breadcrumb navigation */}
+          <nav aria-label="Breadcrumb" className="mb-7 flex flex-wrap items-center gap-2 text-xs font-bold text-gray-500">
+            <Link href="/" className="inline-flex items-center gap-1.5 transition-colors hover:text-blue-600">
+              Home
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5 opacity-50" />
             <Link href="/jobs" className="inline-flex items-center gap-1.5 transition-colors hover:text-blue-600">
-              <ArrowLeft className="h-3.5 w-3.5" /> All Jobs
+              Jobs
             </Link>
             <ChevronRight className="h-3.5 w-3.5 opacity-50" />
             <span className="text-gray-900 font-semibold">{countryName}</span>
-          </div>
+          </nav>
 
           <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex min-w-0 items-start gap-4">
