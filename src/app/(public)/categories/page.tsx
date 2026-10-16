@@ -1,3 +1,5 @@
+// src/app/(public)/categories/page.tsx
+
 import { createClient } from '@/lib/supabase/server';
 import { getCountryPreference } from '@/lib/actions/country/get-country-preference';
 import { getCountryName, getCountryFlag, getCountrySlug } from '@/lib/utils/country';
@@ -7,6 +9,10 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
 import { ComingSoonWrapper } from '@/components/shared/coming-soon';
+
+// CHANGED: SEO resolver + SITE_URL
+import { resolveMetadata } from '@/lib/seo/resolve-metadata';
+import { SITE_URL } from '@/lib/constants/site';
 
 import {
     Brain,
@@ -107,43 +113,60 @@ const getCategoryEmoji = (slug: string, customIcon?: string | null): string => {
 // ============================================================
 // METADATA
 // ============================================================
+//
+// CHANGED: replaced the static `metadata` export with an async
+// `generateMetadata` that reads from the SEO admin system. This
+// allows per-page overrides in /admin/seo/pages to apply to the
+// /categories route. Content-derived metadata is the fallback.
 
-export const metadata: Metadata = {
-    title: 'AI Job Categories | AI Seeker',
-    description: 'Browse AI training, data annotation, and machine learning jobs by category. Find opportunities in AI Writing, Programming, Data Annotation, and more.',
-    keywords: [
-        'AI job categories',
-        'AI training jobs',
-        'data annotation',
-        'machine learning',
-        'AI writing',
-        'prompt engineering',
-        'AI programming',
-    ],
-    openGraph: {
-        title: 'AI Job Categories | AI Seeker',
-        description: 'Browse AI training, data annotation, and machine learning jobs by category. Find opportunities in AI Writing, Programming, Data Annotation, and more.',
-        url: 'https://aiseeker.com/categories',
-        type: 'website',
-        images: [
-            {
-                url: '/Seekers.jpg',
-                width: 1200,
-                height: 630,
-                alt: 'AI Job Categories',
-            },
-        ],
-    },
-    twitter: {
-        card: 'summary_large_image',
-        title: 'AI Job Categories | AI Seeker',
-        description: 'Browse AI training, data annotation, and machine learning jobs by category.',
-        images: ['/Seekers.jpg'],
-    },
-    alternates: {
-        canonical: 'https://aiseeker.com/categories',
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const resolved = await resolveMetadata({
+        path: '/categories',
+        contentMetadata: {
+            title: 'AI Job Categories',
+            description:
+                'Browse AI training, data annotation, and machine learning jobs by category. Find opportunities in AI Writing, Programming, Data Annotation, and more.',
+        },
+    });
+
+    return {
+        title: resolved.title ?? 'AI Job Categories',
+        description: resolved.description ?? undefined,
+        alternates: {
+            canonical: resolved.canonical ?? `${SITE_URL}/categories`,
+        },
+        robots: {
+            index: resolved.robotsIndex,
+            follow: resolved.robotsFollow,
+        },
+        openGraph: {
+            title: resolved.ogTitle ?? resolved.title ?? undefined,
+            description:
+                resolved.ogDescription ?? resolved.description ?? undefined,
+            url: resolved.canonical ?? `${SITE_URL}/categories`,
+            type: 'website',
+            ...(resolved.ogImage
+                ? {
+                      images: [
+                          {
+                              url: resolved.ogImage,
+                              width: 1200,
+                              height: 630,
+                              alt: 'AI Job Categories',
+                          },
+                      ],
+                  }
+                : {}),
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title: resolved.ogTitle ?? resolved.title ?? undefined,
+            description:
+                resolved.ogDescription ?? resolved.description ?? undefined,
+            ...(resolved.ogImage ? { images: [resolved.ogImage] } : {}),
+        },
+    };
+}
 
 // ============================================================
 // REVALIDATION
@@ -300,7 +323,8 @@ function CategorySection({
 // ============================================================
 
 async function CategoriesContent() {
-  const supabase = await createClient();
+    const supabase = await createClient();
+
     // ============================================================
     // GET USER COUNTRY PREFERENCE
     // ============================================================
@@ -332,7 +356,6 @@ async function CategoriesContent() {
     // FETCH CATEGORIES WITH COUNTRY-AWARE COUNTS
     // ============================================================
 
-    // Get all active categories
     const { data: categories, error: categoriesError } = await supabase
         .from('categories')
         .select('id, name, slug, icon, description, is_featured, sort_order')
@@ -345,7 +368,6 @@ async function CategoriesContent() {
         throw new Error('Failed to load categories');
     }
 
-    // Get active jobs in user's country + worldwide
     const { data: activeJobs } = await supabase
         .from('jobs')
         .select('id, company_id, is_remote, is_featured, is_urgent, salary_max')
@@ -356,12 +378,10 @@ async function CategoriesContent() {
     const activeJobIds = new Set(activeJobs?.map((j) => j.id) || []);
     const companyIds = new Set(activeJobs?.map((j) => j.company_id).filter(Boolean) || []);
 
-    // Get job-category relationships
     const { data: jobCategories } = await supabase
         .from('job_categories')
         .select('job_id, category_id');
 
-    // Build category counts
     const categoryCounts: Record<string, {
         total: number;
         featured: number;
@@ -371,7 +391,6 @@ async function CategoriesContent() {
         companies: Set<string>;
     }> = {};
 
-    // Initialize counts for all categories
     categories?.forEach((cat) => {
         categoryCounts[cat.id] = {
             total: 0,
@@ -383,7 +402,6 @@ async function CategoriesContent() {
         };
     });
 
-    // Count jobs per category
     jobCategories?.forEach((item) => {
         if (activeJobIds.has(item.job_id)) {
             const job = activeJobs?.find((j) => j.id === item.job_id);
@@ -401,7 +419,6 @@ async function CategoriesContent() {
         }
     });
 
-    // Build category objects with counts
     const categoriesWithCounts: CategoryWithCount[] = (categories || []).map((cat) => {
         const counts = categoryCounts[cat.id] || { total: 0, featured: 0, remote: 0, urgent: 0, salaries: [], companies: new Set() };
         const salaries = counts.salaries;
@@ -425,7 +442,6 @@ async function CategoriesContent() {
         };
     });
 
-    // Separate into featured and regular
     const featuredCategories = categoriesWithCounts
         .filter((c) => c.is_featured && c.job_count > 0)
         .sort((a, b) => b.job_count - a.job_count);
@@ -441,10 +457,6 @@ async function CategoriesContent() {
     const totalJobs = categoriesWithCounts.reduce((sum, c) => sum + c.job_count, 0);
     const totalCategories = categoriesWithCounts.length;
     const activeCategories = categoriesWithCounts.filter((c) => c.job_count > 0).length;
-
-    // ============================================================
-    // RENDER
-    // ============================================================
 
     return (
         <div className="min-h-screen bg-background">
@@ -477,14 +489,12 @@ async function CategoriesContent() {
                             </div>
                         </div>
 
-                        {/* Country Selector */}
                         <div className="hidden lg:flex lg:items-center lg:gap-3">
                             <span className="text-xs font-medium text-muted-foreground">Browse by:</span>
                             <CountrySelector variant="default" />
                         </div>
                     </div>
 
-                    {/* Country Selector - Mobile */}
                     <div className="mt-4 flex items-center gap-2 lg:hidden">
                         <span className="text-xs font-medium text-muted-foreground">Browse by:</span>
                         <CountrySelector variant="compact" />
@@ -535,7 +545,6 @@ async function CategoriesContent() {
                 <Suspense fallback={<CategoriesSkeleton />}>
                     {categoriesWithCounts.length > 0 ? (
                         <div className="space-y-10">
-                            {/* Featured Categories */}
                             {featuredCategories.length > 0 && (
                                 <CategorySection
                                     title="Featured Categories"
@@ -545,7 +554,6 @@ async function CategoriesContent() {
                                 />
                             )}
 
-                            {/* Popular Categories */}
                             {popularCategories.length > 0 && (
                                 <CategorySection
                                     title="Popular Categories"
@@ -555,7 +563,6 @@ async function CategoriesContent() {
                                 />
                             )}
 
-                            {/* Empty Categories */}
                             {emptyCategories.length > 0 && (
                                 <div className="rounded-2xl border border-border/60 bg-muted/[0.04] p-6">
                                     <div className="flex items-center gap-2 mb-4">
@@ -599,7 +606,6 @@ async function CategoriesContent() {
                                 </div>
                             )}
 
-                            {/* All Categories Grid (compact view) */}
                             <div className="border-t border-border/50 pt-6">
                                 <details className="group">
                                     <summary className="flex cursor-pointer items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground transition-colors">
@@ -631,7 +637,6 @@ async function CategoriesContent() {
                             </div>
                         </div>
                     ) : (
-                        // Empty State
                         <div className="rounded-2xl border border-border/60 bg-card p-12 text-center lg:p-16">
                             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-4xl">
                                 <Layers className="h-8 w-8 text-primary" />
@@ -708,15 +713,13 @@ async function CategoriesContent() {
 }
 
 // ============================================================
-// DEFAULT EXPORT (with ComingSoon wrapper)
+// DEFAULT EXPORT
 // ============================================================
 
 export default async function CategoriesPage() {
-  return (
-    <ComingSoonWrapper pageKey="categories">
-      <CategoriesContent />
-    </ComingSoonWrapper>
-  );
+    return (
+        <ComingSoonWrapper pageKey="categories">
+            <CategoriesContent />
+        </ComingSoonWrapper>
+    );
 }
-
-
