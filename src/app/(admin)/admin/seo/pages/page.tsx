@@ -452,15 +452,12 @@ function OverrideDialog({
                 className="rounded-xl"
               />
             </div>
-            <div className="space-y-2">
-              <Label className="text-xs font-semibold">OG Image URL</Label>
-              <Input
-                value={form.og_image ?? ''}
-                onChange={(e) => update('og_image', e.target.value)}
-                placeholder="Leave empty to inherit"
-                className="rounded-xl font-mono text-sm"
-              />
-            </div>
+            <OgImageField
+  value={form.og_image ?? ''}
+  onChange={(url) => update('og_image', url)}
+  folder={`pages${form.path || '/misc'}`}
+  label="OG Image"
+/>
           </div>
 
           <div className="space-y-2">
