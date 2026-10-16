@@ -140,14 +140,13 @@ export default function SeoSettingsPage() {
           />
         </Field>
 
-<Field label="Default OG Image URL">
-  <Input
-    value={form.default_og_image ?? ''}
-    onChange={(e) => update('default_og_image', e.target.value)}
-    placeholder="https://www.aiseeker.online/og-image.JPG"
-    className="rounded-xl"
-  />
-</Field>
+<OgImageField
+  value={form.default_og_image ?? ''}
+  onChange={(url) => update('default_og_image', url)}
+  folder="global"
+  label="Default OG Image"
+  hint="Fallback image for pages that don't set their own. Recommended 1200 × 630."
+/>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <Field label="Twitter Handle">
