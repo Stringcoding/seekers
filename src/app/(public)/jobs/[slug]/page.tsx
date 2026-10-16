@@ -363,7 +363,6 @@ async function fetchJobBySlug(slug: string) {
 // ============================================================
 // METADATA
 // ============================================================
-
 export async function generateMetadata({
   params,
 }: {
@@ -374,9 +373,12 @@ export async function generateMetadata({
   const supabase = await createClient();
   const now = new Date().toISOString();
 
+  // Load the job to build the content-derived fallback
   const { data } = await supabase
     .from('jobs')
-    .select('title, description, company_id, employment_type, location, is_remote, is_worldwide, companies ( name )')
+    .select(
+      'title, description, company_id, employment_type, location, is_remote, is_worldwide, companies ( name )',
+    )
     .eq('slug', slug)
     .eq('status', 'published')
     .eq('is_active', true)
@@ -394,7 +396,6 @@ export async function generateMetadata({
   const row = data as unknown as {
     title: string;
     description: string | null;
-    company_id: string | null;
     employment_type: string | null;
     location: string | null;
     is_remote: boolean | null;
@@ -411,41 +412,43 @@ export async function generateMetadata({
       ? 'Remote'
       : row.location || '';
 
-  const titleParts = [
-    row.title,
-    locationSuffix ? `${locationSuffix}` : null,
-  ].filter(Boolean);
-
-  const title = titleParts.join(' — ');
-
-  // Build a descriptive snippet from the job description.
-  const cleanDescription = (row.description ?? '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 155);
-
-  const description = companyName
+  const contentTitle = row.title;
+  const cleanDescription = (row.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 155);
+  const contentDescription = companyName
     ? `${companyName} is hiring for ${row.title}. ${cleanDescription}`.slice(0, 160)
-    : cleanDescription || `Explore this AI job opportunity on AI Seeker.`;
+    : cleanDescription || 'Explore this AI job opportunity on AI Seeker.';
 
-  const canonical = `${SITE_URL}/jobs/${slug}`;
+  // Resolve via the SEO admin system
+  const resolved = await resolveMetadata({
+    path: `/jobs/${slug}`,
+    contentMetadata: {
+      title: contentTitle,
+      description: contentDescription,
+    },
+  });
+
+  const canonical = resolved.canonical ?? `${SITE_URL}/jobs/${slug}`;
 
   return {
-    title,
-    description,
+    title: resolved.title ?? contentTitle,
+    description: resolved.description ?? contentDescription,
     alternates: { canonical },
+    robots: {
+      index: resolved.robotsIndex,
+      follow: resolved.robotsFollow,
+    },
     openGraph: {
-      title,
-      description,
+      title: resolved.ogTitle ?? resolved.title ?? contentTitle,
+      description: resolved.ogDescription ?? resolved.description ?? contentDescription,
       url: canonical,
       type: 'website',
-      siteName: SITE_NAME,
-      images: [{ url: SITE_OG_IMAGE }],
+      ...(resolved.ogImage ? { images: [{ url: resolved.ogImage }] } : {}),
     },
     twitter: {
       card: 'summary_large_image',
-      title,
-      description,
+      title: resolved.ogTitle ?? resolved.title ?? contentTitle,
+      description: resolved.ogDescription ?? resolved.description ?? contentDescription,
+      ...(resolved.ogImage ? { images: [resolved.ogImage] } : {}),
     },
   };
 }
