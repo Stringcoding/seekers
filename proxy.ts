@@ -1,7 +1,7 @@
 // proxy.ts
 // Next.js 16 Proxy for Country Detection, URL Rewriting & Supabase Session Refresh
 // Production-ready with error handling, caching, and performance optimizations
-
+import { getCachedRedirects } from '@/lib/seo/redirects-cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
@@ -216,7 +216,63 @@ export async function proxy(request: NextRequest) {
     const pathname = url.pathname;
 
     // ============================================================
-    // 0. SUPABASE SESSION REFRESH
+    // 0. MANAGED REDIRECTS (runs first — fast path)
+    // ============================================================
+    //
+    // Check the admin-managed redirect table before doing anything
+    // else. If a match is found, return immediately. This is the
+    // fastest possible path: no Supabase session refresh, no
+    // country detection, no cache headers.
+    //
+    // The cache layer guarantees we don't query the DB on every
+    // request. Worst-case cost is a Map lookup.
+
+    try {
+        const redirects = await getCachedRedirects();
+
+        if (redirects.length > 0) {
+            // Normalize: strip trailing slash so /about and /about/ match
+            const normalizedPath =
+                pathname.endsWith('/') && pathname.length > 1
+                    ? pathname.slice(0, -1)
+                    : pathname;
+
+            const match = redirects.find((r) => {
+                const src = r.source_path.endsWith('/')
+                    ? r.source_path.slice(0, -1)
+                    : r.source_path;
+                return src === normalizedPath;
+            });
+
+            if (match) {
+                // Build absolute destination URL. Preserve query string.
+                let targetUrl: string;
+                if (/^https?:\/\//i.test(match.destination_path)) {
+                    targetUrl = match.destination_path;
+                } else {
+                    targetUrl = new URL(
+                        match.destination_path,
+                        request.url,
+                    ).toString();
+                }
+
+                // Preserve the incoming query string unless the
+                // destination already contains one.
+                if (!targetUrl.includes('?') && url.search) {
+                    targetUrl += url.search;
+                }
+
+                return NextResponse.redirect(targetUrl, match.status_code);
+            }
+        }
+    } catch (err) {
+        // Never let a redirect lookup failure break the request.
+        // Log and fall through to normal handling.
+        console.error('[proxy] Redirect lookup failed:', err);
+    }
+
+    // ============================================================
+    // 1. SUPABASE SESSION REFRESH
     // ============================================================
     //
     // @supabase/ssr requires that cookies be refreshed on every
@@ -332,7 +388,7 @@ export async function proxy(request: NextRequest) {
     }
 
     // ============================================================
-    // 1. DETECT COUNTRY
+    // 2. DETECT COUNTRY
     // ============================================================
 
     try {
@@ -343,7 +399,7 @@ export async function proxy(request: NextRequest) {
         const effectiveCountry = cookieCountry || detectedCountry;
 
         // ============================================================
-        // 2. SET COOKIE (if not set or expired)
+        // 3. SET COOKIE (if not set or expired)
         // ============================================================
 
         const existingCookie = request.cookies.get(COUNTRY_COOKIE_NAME);
@@ -365,7 +421,7 @@ export async function proxy(request: NextRequest) {
         }
 
         // ============================================================
-        // 3. SET HEADERS FOR SERVER COMPONENTS
+        // 4. SET HEADERS FOR SERVER COMPONENTS
         // ============================================================
 
         // User's selected country (from cookie or detected)
@@ -379,7 +435,7 @@ export async function proxy(request: NextRequest) {
         response.headers.set('x-is-using-detected', String(isUsingDetected));
 
         // ============================================================
-        // 4. URL REWRITING FOR SEO (Country Pages)
+        // 5. URL REWRITING FOR SEO (Country Pages)
         // ============================================================
 
         // Handle /jobs/[country] URLs
@@ -393,12 +449,6 @@ export async function proxy(request: NextRequest) {
                 if (countryCode) {
                     // Set header for the page component
                     response.headers.set(REQUESTED_COUNTRY_HEADER, countryCode);
-
-                    // Optional: Rewrite internally to use country code
-                    // This allows /jobs/nigeria to serve content from /jobs/NG
-                    // while maintaining the nice URL for SEO
-                    // const rewriteUrl = new URL(`/jobs/${countryCode}`, request.url);
-                    // response = NextResponse.rewrite(rewriteUrl);
                 }
             }
         }
@@ -430,7 +480,7 @@ export async function proxy(request: NextRequest) {
         }
 
         // ============================================================
-        // 5. CACHE HEADERS
+        // 6. CACHE HEADERS
         // ============================================================
 
         // Cache country-specific pages
@@ -442,7 +492,7 @@ export async function proxy(request: NextRequest) {
         }
 
         // ============================================================
-        // 6. PERFORMANCE LOGGING (development only)
+        // 7. PERFORMANCE LOGGING (development only)
         // ============================================================
 
         if (process.env.NODE_ENV === 'development') {
@@ -493,40 +543,5 @@ export const config = {
 // OPTIONAL: Route Segment Config
 // ============================================================
 
-export const runtime = 'edge'; // Use Edge Runtime for better performance
+export const runtime = 'edge';
 export const preferredRegion = 'auto';
-
-// ============================================================
-// COMMENTS
-// ============================================================
-
-/**
- * Proxy Configuration for AI Seeker
- *
- * Features:
- * 1. Supabase session refresh (Supabase SSR cookie rotation)
- * 2. IP-based country detection via Vercel headers
- * 3. Cookie persistence for anonymous users
- * 4. Header propagation for server components
- * 5. URL rewriting for SEO-friendly country pages
- * 6. Cache optimization for country pages
- * 7. Error handling with graceful fallback
- * 8. Performance logging in development
- *
- * Priority Hierarchy:
- * 1. Cookie (user's saved preference)
- * 2. IP Detection (Vercel x-vercel-ip-country)
- * 3. Fallback (US)
- *
- * URL Patterns Supported:
- * - /jobs/[country]              → Country job page
- * - /jobs/[country]/[category]   → Country + category page
- * - /categories/[country]        → Country categories page
- * - /companies/[country]         → Country companies page
- *
- * SESSION REFRESH NOTES:
- * - This proxy runs on every non-static request.
- * - It uses the official @supabase/ssr cookie adapter pattern.
- * - It never blocks a request on auth failure.
- * - It is compatible with the existing /auth/callback route.
- */
