@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Loader2,
@@ -13,6 +13,10 @@ import {
   ExternalLink,
   Check,
   Gauge,
+  Download,
+  Trash2,
+  Filter,
+  Undo2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +41,10 @@ import { runPageSpeedAudit } from '@/lib/actions/admin/seo/run-pagespeed-audit';
 import {
   getLatestPageSpeedResults,
   getPageSpeedLastRun,
+  resolvePageSpeedResult,
+  unresolvePageSpeedResult,
+  cleanupPageSpeedResults,
+  clearAllPageSpeedResults,
   type PageSpeedResult,
 } from '@/lib/actions/admin/seo/get-pagespeed-results';
 import type { SeoAuditResult } from '@/types/seo';
@@ -73,6 +81,49 @@ const CATEGORY_CONFIG: Record<string, string> = {
   content: 'Content',
 };
 
+// ------------------------------------------------------------
+// Core Web Vitals thresholds (per Google)
+// ------------------------------------------------------------
+type MetricStatus = 'good' | 'ni' | 'poor' | 'unknown';
+
+function lcpStatus(ms: number | null): MetricStatus {
+  if (ms === null) return 'unknown';
+  if (ms <= 2500) return 'good';
+  if (ms <= 4000) return 'ni';
+  return 'poor';
+}
+function clsStatus(v: number | null): MetricStatus {
+  if (v === null) return 'unknown';
+  if (v <= 0.1) return 'good';
+  if (v <= 0.25) return 'ni';
+  return 'poor';
+}
+function inpStatus(ms: number | null): MetricStatus {
+  if (ms === null) return 'unknown';
+  if (ms <= 200) return 'good';
+  if (ms <= 500) return 'ni';
+  return 'poor';
+}
+function perfStatus(score: number | null): MetricStatus {
+  if (score === null) return 'unknown';
+  if (score >= 90) return 'good';
+  if (score >= 50) return 'ni';
+  return 'poor';
+}
+
+const STATUS_COLORS: Record<MetricStatus, string> = {
+  good: 'text-emerald-500',
+  ni: 'text-amber-500',
+  poor: 'text-rose-500',
+  unknown: 'text-muted-foreground',
+};
+const STATUS_BG: Record<MetricStatus, string> = {
+  good: 'bg-emerald-500',
+  ni: 'bg-amber-500',
+  poor: 'bg-rose-500',
+  unknown: 'bg-muted-foreground/40',
+};
+
 export default function AuditsPage() {
   const { addSuccess, addError } = useToast();
 
@@ -88,12 +139,16 @@ export default function AuditsPage() {
   >('all');
   const [resolving, setResolving] = useState<string | null>(null);
 
-  // ----------------------------------------------------------
-  // Phase B — PageSpeed state
-  // ----------------------------------------------------------
+  // Phase B state
   const [psiRunning, setPsiRunning] = useState(false);
   const [psiResults, setPsiResults] = useState<PageSpeedResult[]>([]);
   const [psiLastRun, setPsiLastRun] = useState<string | null>(null);
+  const [psiStrategyFilter, setPsiStrategyFilter] = useState<
+    'all' | 'mobile' | 'desktop'
+  >('all');
+  const [psiShowResolved, setPsiShowResolved] = useState(false);
+  const [psiActionLoading, setPsiActionLoading] = useState<string | null>(null);
+  const [psiCleaning, setPsiCleaning] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,9 +191,6 @@ export default function AuditsPage() {
     }
   };
 
-  // ----------------------------------------------------------
-  // Phase B — PageSpeed handler
-  // ----------------------------------------------------------
   const handleRunPageSpeed = async () => {
     setPsiRunning(true);
     const res = await runPageSpeedAudit();
@@ -170,9 +222,158 @@ export default function AuditsPage() {
     }
   };
 
+  // Phase B handlers
+  const handleResolvePsi = async (id: string) => {
+    setPsiActionLoading(id);
+    const res = await resolvePageSpeedResult(id);
+    setPsiActionLoading(null);
+    if (res.success) {
+      addSuccess('PageSpeed result resolved');
+      load();
+    } else {
+      addError(res.error ?? 'Resolve failed');
+    }
+  };
+
+  const handleUnresolvePsi = async (id: string) => {
+    setPsiActionLoading(id);
+    const res = await unresolvePageSpeedResult(id);
+    setPsiActionLoading(null);
+    if (res.success) {
+      addSuccess('PageSpeed result reopened');
+      load();
+    } else {
+      addError(res.error ?? 'Unresolve failed');
+    }
+  };
+
+  const handleCleanup = async () => {
+    setPsiCleaning(true);
+    const res = await cleanupPageSpeedResults(5);
+    setPsiCleaning(false);
+    if (res.success) {
+      addSuccess(
+        `Cleanup complete. ${
+          res.count ?? 0
+        } old result${res.count === 1 ? '' : 's'} removed.`,
+      );
+      load();
+    } else {
+      addError(res.error ?? 'Cleanup failed');
+    }
+  };
+
+  const handleClearAll = async () => {
+    if (
+      !confirm(
+        'Delete ALL PageSpeed results? This cannot be undone. Future audits will start fresh.',
+      )
+    )
+      return;
+    setPsiCleaning(true);
+    const res = await clearAllPageSpeedResults();
+    setPsiCleaning(false);
+    if (res.success) {
+      addSuccess('All PageSpeed results cleared.');
+      load();
+    } else {
+      addError(res.error ?? 'Clear failed');
+    }
+  };
+
+  const handleExportCsv = () => {
+    const filtered = psiResults.filter((r) => {
+      if (psiStrategyFilter !== 'all' && r.strategy !== psiStrategyFilter)
+        return false;
+      if (!psiShowResolved && r.resolved) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      addError('No PageSpeed data to export.');
+      return;
+    }
+
+    const headers = [
+      'url',
+      'strategy',
+      'fetched_at',
+      'performance',
+      'lcp_ms',
+      'cls',
+      'inp_ms',
+      'tbt_ms',
+      'fcp_ms',
+      'speed_index_ms',
+      'field_lcp_ms',
+      'field_cls',
+      'field_inp_ms',
+      'field_category',
+      'fetch_status',
+      'resolved',
+    ];
+
+    const rows = filtered.map((r) => [
+      r.normalized_url,
+      r.strategy,
+      r.fetched_at,
+      r.lighthouse_performance ?? '',
+      r.lcp_ms ?? '',
+      r.cls ?? '',
+      r.inp_ms ?? '',
+      r.tbt_ms ?? '',
+      r.fcp_ms ?? '',
+      r.speed_index_ms ?? '',
+      r.field_lcp_ms ?? '',
+      r.field_cls ?? '',
+      r.field_inp_ms ?? '',
+      r.field_category ?? '',
+      r.fetch_status,
+      r.resolved ? 'yes' : 'no',
+    ]);
+
+    const csv = [headers, ...rows]
+      .map((row) =>
+        row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','),
+      )
+      .join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `pagespeed-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    addSuccess(`Exported ${filtered.length} rows to CSV.`);
+  };
+
   const lastRunLabel = summary?.lastRunAt
     ? new Date(summary.lastRunAt).toLocaleString()
     : 'Never';
+
+  // Grouped + filtered PageSpeed results
+  const psiGrouped = useMemo(() => {
+    const filtered = psiResults.filter((r) => {
+      if (psiStrategyFilter !== 'all' && r.strategy !== psiStrategyFilter)
+        return false;
+      if (!psiShowResolved && r.resolved) return false;
+      return true;
+    });
+
+    return filtered.reduce<Record<string, PageSpeedResult[]>>((acc, r) => {
+      (acc[r.normalized_url] ??= []).push(r);
+      return acc;
+    }, {});
+  }, [psiResults, psiStrategyFilter, psiShowResolved]);
+
+  const psiUnresolvedCount = useMemo(
+    () => psiResults.filter((r) => !r.resolved).length,
+    [psiResults],
+  );
 
   return (
     <div className="space-y-6 pb-12">
@@ -289,7 +490,7 @@ export default function AuditsPage() {
             }
           >
             <SelectTrigger className="h-11 w-full sm:w-48 rounded-xl border-border/60 bg-background/50 text-xs font-semibold">
-              <SelectValue />
+              <SelectValue placeholder="All Severities" />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-border/40 bg-card/90 backdrop-blur-2xl">
               <SelectItem value="all">All Severities</SelectItem>
@@ -309,7 +510,7 @@ export default function AuditsPage() {
             }
           >
             <SelectTrigger className="h-11 w-full sm:w-48 rounded-xl border-border/60 bg-background/50 text-xs font-semibold">
-              <SelectValue />
+              <SelectValue placeholder="All Categories" />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-border/40 bg-card/90 backdrop-blur-2xl">
               <SelectItem value="all">All Categories</SelectItem>
@@ -321,9 +522,12 @@ export default function AuditsPage() {
         </div>
       </Card>
 
-      {/* Phase B — PageSpeed Insights */}
+      {/* ============================================================
+          PHASE B — PageSpeed Insights
+          ============================================================ */}
       <Card className="p-5 bg-card/60 backdrop-blur-2xl border border-border/40 rounded-2xl shadow-xl">
-        <div className="flex items-center justify-between mb-4">
+        {/* Card header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
             <Gauge className="h-4 w-4 text-primary" />
             <div>
@@ -332,23 +536,105 @@ export default function AuditsPage() {
                 {psiLastRun
                   ? `Last checked: ${new Date(psiLastRun).toLocaleString()}`
                   : 'Never checked'}
+                {psiResults.length > 0 && (
+                  <>
+                    {' · '}
+                    {psiUnresolvedCount} open
+                  </>
+                )}
               </p>
             </div>
           </div>
+
+          {psiResults.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Strategy filter */}
+              <Select
+                value={psiStrategyFilter}
+                onValueChange={(v) =>
+                  setPsiStrategyFilter(v as 'all' | 'mobile' | 'desktop')
+                }
+              >
+                <SelectTrigger className="h-9 w-[130px] rounded-lg border-border/60 bg-background/50 text-xs font-semibold">
+                  <Filter className="h-3.5 w-3.5 mr-1.5" />
+                  <SelectValue placeholder="All" />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg border-border/40 bg-card/90 backdrop-blur-2xl">
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="mobile">Mobile</SelectItem>
+                  <SelectItem value="desktop">Desktop</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Show resolved toggle */}
+              <Button
+                variant={psiShowResolved ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setPsiShowResolved((v) => !v)}
+                className="h-9 rounded-lg gap-1.5 text-xs font-semibold"
+                title="Toggle resolved visibility"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {psiShowResolved ? 'Hiding nothing' : 'Resolved hidden'}
+              </Button>
+
+              {/* Export */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportCsv}
+                className="h-9 rounded-lg gap-1.5 text-xs font-semibold"
+              >
+                <Download className="h-3.5 w-3.5" />
+                CSV
+              </Button>
+
+              {/* Cleanup */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCleanup}
+                disabled={psiCleaning}
+                className="h-9 rounded-lg gap-1.5 text-xs font-semibold"
+                title="Keep only the 5 latest runs per URL+strategy"
+              >
+                {psiCleaning ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                Cleanup
+              </Button>
+
+              {/* Clear all */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleClearAll}
+                disabled={psiCleaning}
+                className="h-9 rounded-lg gap-1.5 text-xs font-semibold text-destructive hover:text-destructive"
+                title="Delete ALL PageSpeed results"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear
+              </Button>
+            </div>
+          )}
         </div>
 
+        {/* Content */}
         {psiResults.length === 0 ? (
           <p className="text-xs text-muted-foreground py-6 text-center">
-            No PageSpeed data yet. Click &ldquo;Run PageSpeed Audit&rdquo; to fetch.
+            No PageSpeed data yet. Click &ldquo;Run PageSpeed Audit&rdquo; to
+            fetch.
+          </p>
+        ) : Object.keys(psiGrouped).length === 0 ? (
+          <p className="text-xs text-muted-foreground py-6 text-center">
+            All results are hidden by your current filters.
           </p>
         ) : (
           <div className="space-y-3">
-            {Object.entries(
-              psiResults.reduce<Record<string, PageSpeedResult[]>>((acc, r) => {
-                (acc[r.normalized_url] ??= []).push(r);
-                return acc;
-              }, {}),
-            ).map(([url, rows]) => (
+            {Object.entries(psiGrouped).map(([url, rows]) => (
               <div
                 key={url}
                 className="rounded-xl border border-border/30 bg-background/50 p-3"
@@ -358,7 +644,13 @@ export default function AuditsPage() {
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {rows.map((r) => (
-                    <PageSpeedStrategyCard key={r.id} result={r} />
+                    <PageSpeedStrategyCard
+                      key={r.id}
+                      result={r}
+                      onResolve={handleResolvePsi}
+                      onUnresolve={handleUnresolvePsi}
+                      busy={psiActionLoading === r.id}
+                    />
                   ))}
                 </div>
               </div>
@@ -454,7 +746,6 @@ function AuditResultCard({
   return (
     <Card className="overflow-hidden bg-card/60 backdrop-blur-2xl border border-border/40 rounded-2xl shadow-xl">
       <div className="p-4 sm:p-5">
-        {/* Top row: severity + category + resolve */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge
@@ -496,12 +787,10 @@ function AuditResultCard({
           </Button>
         </div>
 
-        {/* Issue text */}
         <p className="mt-3 text-sm font-semibold leading-snug">
           {result.issue}
         </p>
 
-        {/* Path if present */}
         {result.path && (
           <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
             <span className="font-mono truncate">{result.path}</span>
@@ -509,185 +798,4 @@ function AuditResultCard({
               href={result.path}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary hover:underline inline-flex items-center gap-1 shrink-0"
-            >
-              Open
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
-        )}
-
-        {/* Examples expand toggle */}
-        {examples.length > 0 && (
-          <button
-            onClick={() => setExpanded((v) => !v)}
-            className="mt-3 text-xs font-semibold text-primary hover:underline"
-          >
-            {expanded
-              ? 'Hide examples'
-              : `Show ${examples.length} example${examples.length === 1 ? '' : 's'}`}
-          </button>
-        )}
-
-        {/* Examples list */}
-        {expanded && examples.length > 0 && (
-          <div className="mt-3 space-y-2 rounded-xl border border-border/40 bg-background/40 p-3">
-            {examples.map((ex, idx) => {
-              // Handle duplicate-titles example (has paths array)
-              if (ex.paths && Array.isArray(ex.paths)) {
-                return (
-                  <div
-                    key={idx}
-                    className="rounded-lg border border-border/30 bg-background/60 p-2.5"
-                  >
-                    <p className="text-xs font-semibold">
-                      {ex.title || ex.path}
-                    </p>
-                    <ul className="mt-1 space-y-0.5">
-                      {ex.paths.map((p, i) => (
-                        <li
-                          key={i}
-                          className="text-[11px] font-mono text-muted-foreground truncate"
-                        >
-                          {p}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              }
-
-              // Handle standard example
-              return (
-                <div
-                  key={idx}
-                  className="rounded-lg border border-border/30 bg-background/60 p-2.5"
-                >
-                  {ex.title && (
-                    <p className="text-xs font-semibold truncate">
-                      {ex.title}
-                    </p>
-                  )}
-                  {ex.path && (
-                    <a
-                      href={ex.path}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] font-mono text-primary hover:underline truncate block"
-                    >
-                      {ex.path}
-                    </a>
-                  )}
-                  {ex.length !== undefined && (
-                    <p className="text-[11px] text-muted-foreground">
-                      Length: {ex.length}
-                    </p>
-                  )}
-                  {ex.expiredAt && (
-                    <p className="text-[11px] text-muted-foreground">
-                      Expired: {new Date(ex.expiredAt).toLocaleDateString()}
-                    </p>
-                  )}
-                  {ex.canonical && (
-                    <p className="text-[11px] font-mono text-muted-foreground truncate">
-                      → {ex.canonical}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Run timestamp */}
-        <p className="mt-3 text-[10px] text-muted-foreground/70">
-          Detected: {new Date(result.run_at).toLocaleString()}
-        </p>
-      </div>
-    </Card>
-  );
-}
-
-// ============================================================
-// Phase B — PageSpeed UI
-// ============================================================
-
-function PageSpeedStrategyCard({ result }: { result: PageSpeedResult }) {
-  const perf = result.lighthouse_performance;
-  const perfColor =
-    perf === null
-      ? 'text-muted-foreground'
-      : perf >= 90
-        ? 'text-emerald-500'
-        : perf >= 50
-          ? 'text-amber-500'
-          : 'text-rose-500';
-
-  const statusLabel =
-    result.fetch_status === 'ok'
-      ? 'Live data'
-      : result.fetch_status === 'unavailable'
-        ? 'Lab only'
-        : result.fetch_status === 'no_key'
-          ? 'No API key'
-          : 'Error';
-
-  return (
-    <div className="rounded-lg border border-border/30 bg-muted/20 p-3">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-          {result.strategy}
-        </span>
-        <span className="text-[10px] text-muted-foreground">
-          {statusLabel}
-        </span>
-      </div>
-
-      {perf !== null ? (
-        <>
-          <div className="flex items-baseline gap-2">
-            <span className={cn('text-2xl font-black', perfColor)}>
-              {perf}
-            </span>
-            <span className="text-xs text-muted-foreground">/ 100</span>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 mt-3 text-[10px]">
-            {result.lcp_ms !== null && (
-              <Metric
-                label="LCP"
-                value={`${(result.lcp_ms / 1000).toFixed(2)}s`}
-              />
-            )}
-            {result.cls !== null && (
-              <Metric label="CLS" value={result.cls.toFixed(3)} />
-            )}
-            {result.inp_ms !== null && (
-              <Metric label="INP" value={`${result.inp_ms}ms`} />
-            )}
-          </div>
-
-          {result.field_category && (
-            <p className="mt-2 text-[10px] text-muted-foreground">
-              Field data:{' '}
-              <span className="font-semibold">{result.field_category}</span>
-            </p>
-          )}
-        </>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          {result.error_message ?? 'No data'}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded border border-border/30 bg-background/40 px-2 py-1">
-      <p className="text-muted-foreground">{label}</p>
-      <p className="font-bold text-foreground">{value}</p>
-    </div>
-  );
-}
+              className="text-primary hover:underline inline-flex items
