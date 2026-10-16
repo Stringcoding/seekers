@@ -60,7 +60,7 @@ const SEO_NAV_ITEMS: NavItem[] = [
     label: 'Academy SEO',
     href: '/admin/seo/academy',
     icon: <GraduationCap className="h-4 w-4" />,
-    badge: 'Soon',
+    
   },
   {
     label: 'Redirects',
