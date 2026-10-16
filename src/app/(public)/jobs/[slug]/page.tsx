@@ -16,6 +16,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { SITE_URL, SITE_NAME, SITE_OG_IMAGE } from '@/lib/constants/site';
+import { resolveMetadata } from '@/lib/seo/resolve-metadata';
 
 import JobDetail from './job-detail';
 
