@@ -429,7 +429,7 @@ export const TooltipTrigger = ({
     }, Math.max(0, delayDuration));
   }, [closeTimerRef, delayDuration, openTimerRef, setIsOpen]);
 
-  const handleMouseLeave = useCallback(() {
+  const handleMouseLeave = useCallback(() => {
     if (openTimerRef.current) {
       clearTimeout(openTimerRef.current);
       openTimerRef.current = null;
