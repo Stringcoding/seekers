@@ -798,4 +798,259 @@ function AuditResultCard({
               href={result.path}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary hover:underline inline-flex items
+              className="text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              Open
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        )}
+
+        {examples.length > 0 && (
+          <button
+            onClick={() => setExpanded((v) => !v)}
+            className="mt-3 text-xs font-semibold text-primary hover:underline"
+          >
+            {expanded
+              ? 'Hide examples'
+              : `Show ${examples.length} example${examples.length === 1 ? '' : 's'}`}
+          </button>
+        )}
+
+        {expanded && examples.length > 0 && (
+          <div className="mt-3 space-y-2 rounded-xl border border-border/40 bg-background/40 p-3">
+            {examples.map((ex, idx) => {
+              if (ex.paths && Array.isArray(ex.paths)) {
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-lg border border-border/30 bg-background/60 p-2.5"
+                  >
+                    <p className="text-xs font-semibold">
+                      {ex.title || ex.path}
+                    </p>
+                    <ul className="mt-1 space-y-0.5">
+                      {ex.paths.map((p, i) => (
+                        <li
+                          key={i}
+                          className="text-[11px] font-mono text-muted-foreground truncate"
+                        >
+                          {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={idx}
+                  className="rounded-lg border border-border/30 bg-background/60 p-2.5"
+                >
+                  {ex.title && (
+                    <p className="text-xs font-semibold truncate">
+                      {ex.title}
+                    </p>
+                  )}
+                  {ex.path && (
+                    <a
+                      href={ex.path}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-mono text-primary hover:underline truncate block"
+                    >
+                      {ex.path}
+                    </a>
+                  )}
+                  {ex.length !== undefined && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Length: {ex.length}
+                    </p>
+                  )}
+                  {ex.expiredAt && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Expired: {new Date(ex.expiredAt).toLocaleDateString()}
+                    </p>
+                  )}
+                  {ex.canonical && (
+                    <p className="text-[11px] font-mono text-muted-foreground truncate">
+                      → {ex.canonical}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <p className="mt-3 text-[10px] text-muted-foreground/70">
+          Detected: {new Date(result.run_at).toLocaleString()}
+        </p>
+      </div>
+    </Card>
+  );
+}
+
+// ============================================================
+// Phase B — PageSpeed UI
+// ============================================================
+
+function MetricChip({
+  label,
+  value,
+  status,
+}: {
+  label: string;
+  value: string;
+  status: MetricStatus;
+}) {
+  return (
+    <div className="rounded border border-border/30 bg-background/40 px-2 py-1.5">
+      <div className="flex items-center gap-1.5">
+        <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_BG[status])} />
+        <p className="text-[10px] text-muted-foreground uppercase tracking-wide">
+          {label}
+        </p>
+      </div>
+      <p className={cn('mt-0.5 text-xs font-bold', STATUS_COLORS[status])}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function PageSpeedStrategyCard({
+  result,
+  onResolve,
+  onUnresolve,
+  busy,
+}: {
+  result: PageSpeedResult;
+  onResolve: (id: string) => void;
+  onUnresolve: (id: string) => void;
+  busy: boolean;
+}) {
+  const perf = result.lighthouse_performance;
+  const perfS = perfStatus(perf);
+
+  const statusLabel =
+    result.fetch_status === 'ok'
+      ? 'Live'
+      : result.fetch_status === 'unavailable'
+        ? 'Lab only'
+        : result.fetch_status === 'no_key'
+          ? 'No API key'
+          : 'Error';
+
+  return (
+    <div
+      className={cn(
+        'rounded-lg border p-3 transition-colors',
+        result.resolved
+          ? 'border-emerald-500/30 bg-emerald-500/[0.04]'
+          : 'border-border/30 bg-muted/20',
+      )}
+    >
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            {result.strategy}
+          </span>
+          {result.resolved && (
+            <Badge className="rounded-md border-0 bg-emerald-500/15 text-emerald-600 text-[9px] font-bold px-1.5 py-0">
+              <CheckCircle2 className="h-2.5 w-2.5 mr-0.5" />
+              Resolved
+            </Badge>
+          )}
+        </div>
+        <span className="text-[10px] text-muted-foreground">
+          {statusLabel}
+        </span>
+      </div>
+
+      {perf !== null ? (
+        <>
+          <div className="flex items-baseline gap-2">
+            <span className={cn('text-2xl font-black', STATUS_COLORS[perfS])}>
+              {perf}
+            </span>
+            <span className="text-xs text-muted-foreground">/ 100</span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            {result.lcp_ms !== null && (
+              <MetricChip
+                label="LCP"
+                value={`${(result.lcp_ms / 1000).toFixed(2)}s`}
+                status={lcpStatus(result.lcp_ms)}
+              />
+            )}
+            {result.cls !== null && (
+              <MetricChip
+                label="CLS"
+                value={result.cls.toFixed(3)}
+                status={clsStatus(result.cls)}
+              />
+            )}
+            {result.inp_ms !== null && (
+              <MetricChip
+                label="INP"
+                value={`${result.inp_ms}ms`}
+                status={inpStatus(result.inp_ms)}
+              />
+            )}
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <div className="text-[10px] text-muted-foreground truncate">
+              {result.field_category ? (
+                <>
+                  Field: <span className="font-semibold">{result.field_category}</span>
+                </>
+              ) : (
+                'No field data yet'
+              )}
+            </div>
+
+            {result.resolved ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onUnresolve(result.id)}
+                disabled={busy}
+                className="h-7 rounded-md gap-1 text-[10px] font-semibold"
+              >
+                {busy ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Undo2 className="h-3 w-3" />
+                )}
+                Reopen
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onResolve(result.id)}
+                disabled={busy}
+                className="h-7 rounded-md gap-1 text-[10px] font-semibold"
+              >
+                {busy ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Check className="h-3 w-3" />
+                )}
+                Resolve
+              </Button>
+            )}
+          </div>
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {result.error_message ?? 'No data'}
+        </p>
+      )}
+    </div>
+  );
+}
