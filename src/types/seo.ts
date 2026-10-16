@@ -1,6 +1,5 @@
 // src/types/seo.ts
-//
-// Types for the SEO Management Center tables.
+
 
 export interface SeoSettings {
   id: string;
