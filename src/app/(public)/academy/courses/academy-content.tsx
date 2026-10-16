@@ -380,11 +380,9 @@ function CourseCard({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Top Glow Accent */}
       <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-primary/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
       <div className="space-y-4 flex-1">
-        {/* Card Media */}
         <div
           className={cn(
             'w-full h-44 rounded-2xl bg-gradient-to-br flex flex-col items-center justify-center text-4xl border shadow-inner relative overflow-hidden transition-transform duration-500',
@@ -412,7 +410,6 @@ function CourseCard({
             </div>
           )}
 
-          {/* Badges over media */}
           <div className="absolute top-3 right-3 flex flex-col gap-1.5 z-20">
             {course.isFeatured && (
               <span className="px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-bold shadow-lg flex items-center gap-1 border border-white/20">
@@ -428,7 +425,6 @@ function CourseCard({
             )}
           </div>
 
-          {/* Price badge */}
           <div className="absolute bottom-3 left-3 z-20">
             <Badge
               className={cn(
@@ -442,7 +438,6 @@ function CourseCard({
             </Badge>
           </div>
 
-          {/* Difficulty badge */}
           {difficultyConfig && (
             <div className="absolute bottom-3 right-3 z-20">
               <Badge className={cn('text-[10px] font-semibold shadow-lg border-0', difficultyConfig.color)}>
@@ -452,7 +447,6 @@ function CourseCard({
           )}
         </div>
 
-        {/* Title & Info */}
         <div className="space-y-2">
           <Link href={`/academy/courses/${course.slug}`}>
             <h3 className="font-bold text-lg font-heading text-foreground group-hover:text-primary transition-colors line-clamp-1">
@@ -466,7 +460,6 @@ function CourseCard({
             </p>
           )}
 
-          {/* Tags */}
           <div className="flex flex-wrap gap-1.5 pt-1">
             <span className={cn('px-2.5 py-0.5 rounded-full text-xs font-bold border', getLevelStyle(course.level))}>
               {course.level}
@@ -488,7 +481,6 @@ function CourseCard({
           </div>
         </div>
 
-        {/* Instructor */}
         {course.instructor && (
           <div className="flex items-center gap-2.5 pt-2 border-t border-white/5">
             <div className="w-7 h-7 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-xs font-bold text-primary overflow-hidden">
@@ -513,7 +505,6 @@ function CourseCard({
         )}
       </div>
 
-      {/* Footer */}
       <div className={cn(
         'mt-6 pt-4 border-t border-white/10 flex items-center justify-between gap-4',
         viewMode === 'list' && 'mt-0 pt-0 border-t-0 md:border-l md:pl-6 md:min-w-[240px] flex-col md:items-end justify-center',
@@ -536,7 +527,6 @@ function CourseCard({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Practice Button */}
           <Link href={`/academy/practice/${course.slug}`}>
             <Button
               type="button"
@@ -549,7 +539,6 @@ function CourseCard({
             </Button>
           </Link>
 
-          {/* Enroll/Continue */}
           <Button
             onClick={handleEnroll}
             disabled={isProcessing}
@@ -582,7 +571,6 @@ function CourseCard({
         </div>
       </div>
 
-      {/* Progress Bar */}
       {isEnrolled && (
         <div className="mt-4 pt-3 border-t border-white/5 space-y-1.5">
           <div className="flex justify-between text-xs font-medium">
@@ -637,10 +625,6 @@ function CoursesContent() {
 
   const supabase = useMemo(() => createClient(), []);
 
-  /* -------------------------------------------------------
-     URL INITIAL STATE
-  ------------------------------------------------------- */
-
   const [searchQuery, setSearchQuery] = useState(
     searchParams.get('q') || '',
   );
@@ -661,10 +645,6 @@ function CoursesContent() {
     Number(searchParams.get('page') || 1),
   );
 
-  /* -------------------------------------------------------
-     DATA STATE
-  ------------------------------------------------------- */
-
   const [courses, setCourses] = useState<Course[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -672,10 +652,6 @@ function CoursesContent() {
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [studentCount, setStudentCount] = useState(0);
-
-  /* -------------------------------------------------------
-     UI STATE
-  ------------------------------------------------------- */
 
   const [isLoading, setIsLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
@@ -685,15 +661,10 @@ function CoursesContent() {
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  /* =======================================================
-     FETCH DATA
-  ======================================================= */
-
   const fetchData = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      // Get total count
       let countQuery = supabase
         .from('academy_courses')
         .select('*', { count: 'exact', head: true })
@@ -725,7 +696,6 @@ function CoursesContent() {
       setTotalCount(total);
       setTotalPages(Math.ceil(total / ITEMS_PER_PAGE));
 
-      // Fetch paginated data
       let query = supabase
         .from('academy_courses')
         .select('*')
@@ -834,7 +804,6 @@ function CoursesContent() {
 
       setCourses(transformedCourses);
 
-      // Stats
       setStats({
         total: total,
         free: transformedCourses.filter((c) => c.is_free).length,
@@ -846,7 +815,6 @@ function CoursesContent() {
         expert: transformedCourses.filter((c) => c.difficulty === 'expert').length,
       });
 
-      // Category counts
       const categoryMap = new Map<string, number>();
       transformedCourses.forEach((course) => {
         if (!course.category) return;
@@ -859,13 +827,11 @@ function CoursesContent() {
         })),
       );
 
-      // Total students
       const { count: totalStudents } = await supabase
         .from('academy_course_enrollments')
         .select('user_id', { count: 'exact', head: true });
       setStudentCount(totalStudents || 0);
 
-      // User enrollments
       if (user) {
         const { data: enrollmentData, error: enrollmentError } = await supabase
           .from('academy_course_enrollments')
@@ -894,25 +860,13 @@ function CoursesContent() {
     addError,
   ]);
 
-  /* =======================================================
-     FETCH WHEN FILTERS / PAGE CHANGE
-  ======================================================= */
-
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
-  /* =======================================================
-     RESET PAGE WHEN FILTER CHANGES
-  ======================================================= */
-
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, selectedCategory, selectedDifficulty, sortBy]);
-
-  /* =======================================================
-     URL SYNC
-  ======================================================= */
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -926,10 +880,6 @@ function CoursesContent() {
     const url = queryString ? `/academy/courses?${queryString}` : '/academy/courses';
     window.history.replaceState({}, '', url);
   }, [searchQuery, selectedCategory, selectedDifficulty, sortBy, currentPage]);
-
-  /* =======================================================
-     ENROLLMENT
-  ======================================================= */
 
   const handleEnroll = async (courseId: string) => {
     if (!user) {
@@ -993,10 +943,6 @@ function CoursesContent() {
     router.push(`/academy/courses/${slug}/learn`);
   };
 
-  /* =======================================================
-     HELPERS
-  ======================================================= */
-
   const getEnrollment = useCallback(
     (courseId: string) => enrollments.find((enrollment) => enrollment.course_id === courseId),
     [enrollments],
@@ -1017,21 +963,12 @@ function CoursesContent() {
 
   const selectedCourse = courses.find((course) => course.id === selectedCourseId) || null;
 
-  /* =======================================================
-     LOADING
-  ======================================================= */
-
   if (isLoading) {
     return <CoursesSkeleton />;
   }
 
-  /* =======================================================
-     RENDER
-  ======================================================= */
-
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="border-b border-border/40 bg-background/95">
         <div className="container mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4">
           <Link href="/academy" className="group flex items-center gap-3">
@@ -1082,7 +1019,6 @@ function CoursesContent() {
         </div>
       </header>
 
-      {/* Hero */}
       <section className="relative overflow-hidden border-b border-border/40">
         <div className="absolute inset-0 -z-10 bg-gradient-to-br from-primary/[0.07] via-background to-background" />
         <div className="absolute -right-32 -top-40 -z-10 h-[500px] w-[500px] rounded-full bg-primary/[0.08] blur-[120px]" />
@@ -1126,7 +1062,6 @@ function CoursesContent() {
               </div>
             </div>
 
-            {/* Learning path */}
             <div className="rounded-3xl border border-border/40 bg-card/60 p-5 shadow-xl shadow-black/[0.03] backdrop-blur-xl">
               <div className="mb-5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-primary">Your learning path</p>
@@ -1146,7 +1081,6 @@ function CoursesContent() {
         </div>
       </section>
 
-      {/* Stats */}
       <section className="border-b border-border/40 bg-muted/[0.18]">
         <div className="container mx-auto max-w-7xl px-4 py-4">
           <div className="grid grid-cols-2 divide-x divide-border/40 sm:grid-cols-4">
@@ -1158,7 +1092,6 @@ function CoursesContent() {
         </div>
       </section>
 
-      {/* Search / Toolbar */}
       <section id="course-library" className="sticky top-0 z-30 border-b border-border/40 bg-background/95 shadow-sm backdrop-blur-xl">
         <div className="container mx-auto max-w-7xl px-4 py-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -1243,10 +1176,8 @@ function CoursesContent() {
         </div>
       </section>
 
-      {/* Main Course Area */}
       <main className="container mx-auto max-w-7xl px-4 py-8 lg:py-10">
         <div className="grid gap-8 lg:grid-cols-[230px_minmax(0,1fr)]">
-          {/* Sidebar */}
           <aside className="hidden lg:block">
             <div className="sticky top-[90px] space-y-6">
               <div>
@@ -1347,7 +1278,6 @@ function CoursesContent() {
             </div>
           </aside>
 
-          {/* Results */}
           <section className="min-w-0">
             <div className="mb-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -1452,7 +1382,6 @@ function CoursesContent() {
         </div>
       </main>
 
-      {/* Enroll Dialog */}
       <EnrollDialog open={showEnrollDialog} onOpenChange={setShowEnrollDialog} course={selectedCourse} />
     </div>
   );
@@ -1870,10 +1799,6 @@ function CoursesSkeleton() {
    PAGE EXPORT
 ========================================================= */
 
-/* =========================================================
-   PAGE EXPORT
-========================================================= */
-
 export default function AcademyContentWrapper() {
   return (
     <ErrorBoundary
@@ -1886,10 +1811,11 @@ export default function AcademyContentWrapper() {
         window.location.reload();
       }}
     >
-      <ComingSoonWrapper pageKey="academy">
-        <CoursesContent />
-      </ComingSoonWrapper>
+      <Suspense fallback={<CoursesSkeleton />}>
+        <ComingSoonWrapper pageKey="academy">
+          <CoursesContent />
+        </ComingSoonWrapper>
+      </Suspense>
     </ErrorBoundary>
   );
-}
 }
