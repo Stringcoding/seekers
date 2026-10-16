@@ -12,6 +12,7 @@ import {
   Play,
   ExternalLink,
   Check,
+  Gauge,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +33,12 @@ import {
 } from '@/lib/actions/admin/seo/get-audit-results';
 import { runAudit } from '@/lib/actions/admin/seo/run-audit';
 import { resolveAuditIssue } from '@/lib/actions/admin/seo/resolve-audit-issue';
+import { runPageSpeedAudit } from '@/lib/actions/admin/seo/run-pagespeed-audit';
+import {
+  getLatestPageSpeedResults,
+  getPageSpeedLastRun,
+  type PageSpeedResult,
+} from '@/lib/actions/admin/seo/get-pagespeed-results';
 import type { SeoAuditResult } from '@/types/seo';
 
 const SEVERITY_CONFIG: Record<
@@ -81,17 +88,28 @@ export default function AuditsPage() {
   >('all');
   const [resolving, setResolving] = useState<string | null>(null);
 
+  // ----------------------------------------------------------
+  // Phase B — PageSpeed state
+  // ----------------------------------------------------------
+  const [psiRunning, setPsiRunning] = useState(false);
+  const [psiResults, setPsiResults] = useState<PageSpeedResult[]>([]);
+  const [psiLastRun, setPsiLastRun] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     setLoading(true);
-    const [summaryData, resultsData] = await Promise.all([
+    const [summaryData, resultsData, psi, psiLast] = await Promise.all([
       getAuditSummary(),
       getAuditResults({
         severity: severityFilter,
         category: categoryFilter,
       }),
+      getLatestPageSpeedResults(),
+      getPageSpeedLastRun(),
     ]);
     setSummary(summaryData);
     setResults(resultsData);
+    setPsiResults(psi);
+    setPsiLastRun(psiLast);
     setLoading(false);
   }, [severityFilter, categoryFilter]);
 
@@ -115,6 +133,28 @@ export default function AuditsPage() {
       load();
     } else {
       addError(res.error ?? 'Audit failed');
+    }
+  };
+
+  // ----------------------------------------------------------
+  // Phase B — PageSpeed handler
+  // ----------------------------------------------------------
+  const handleRunPageSpeed = async () => {
+    setPsiRunning(true);
+    const res = await runPageSpeedAudit();
+    setPsiRunning(false);
+
+    if (res.success) {
+      addSuccess(
+        `PageSpeed audit complete. ${res.processed ?? 0} URLs checked${
+          res.errors ? `, ${res.errors} errored` : ''
+        }.`,
+      );
+      load();
+    } else if (res.noKey) {
+      addError('PageSpeed API key not configured.');
+    } else {
+      addError(res.error ?? 'PageSpeed audit failed');
     }
   };
 
@@ -148,23 +188,44 @@ export default function AuditsPage() {
           </p>
         </div>
 
-        <Button
-          onClick={handleRunAudit}
-          disabled={running}
-          className="gap-2 rounded-xl shadow-lg shadow-primary/25 font-semibold"
-        >
-          {running ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Running audit...
-            </>
-          ) : (
-            <>
-              <Play className="h-4 w-4" />
-              Run New Audit
-            </>
-          )}
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Button
+            onClick={handleRunPageSpeed}
+            disabled={psiRunning}
+            variant="outline"
+            className="gap-2 rounded-xl font-semibold"
+          >
+            {psiRunning ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Checking PageSpeed...
+              </>
+            ) : (
+              <>
+                <Gauge className="h-4 w-4" />
+                Run PageSpeed Audit
+              </>
+            )}
+          </Button>
+
+          <Button
+            onClick={handleRunAudit}
+            disabled={running}
+            className="gap-2 rounded-xl shadow-lg shadow-primary/25 font-semibold"
+          >
+            {running ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Running audit...
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4" />
+                Run New Audit
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {/* Summary cards */}
@@ -258,6 +319,52 @@ export default function AuditsPage() {
             </SelectContent>
           </Select>
         </div>
+      </Card>
+
+      {/* Phase B — PageSpeed Insights */}
+      <Card className="p-5 bg-card/60 backdrop-blur-2xl border border-border/40 rounded-2xl shadow-xl">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <Gauge className="h-4 w-4 text-primary" />
+            <div>
+              <p className="text-sm font-bold">PageSpeed Insights</p>
+              <p className="text-xs text-muted-foreground">
+                {psiLastRun
+                  ? `Last checked: ${new Date(psiLastRun).toLocaleString()}`
+                  : 'Never checked'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {psiResults.length === 0 ? (
+          <p className="text-xs text-muted-foreground py-6 text-center">
+            No PageSpeed data yet. Click &ldquo;Run PageSpeed Audit&rdquo; to fetch.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {Object.entries(
+              psiResults.reduce<Record<string, PageSpeedResult[]>>((acc, r) => {
+                (acc[r.normalized_url] ??= []).push(r);
+                return acc;
+              }, {}),
+            ).map(([url, rows]) => (
+              <div
+                key={url}
+                className="rounded-xl border border-border/30 bg-background/50 p-3"
+              >
+                <p className="text-xs font-mono text-muted-foreground truncate mb-2">
+                  {url.replace(/^https?:\/\//, '')}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {rows.map((r) => (
+                    <PageSpeedStrategyCard key={r.id} result={r} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       {/* Results */}
@@ -416,7 +523,9 @@ function AuditResultCard({
             onClick={() => setExpanded((v) => !v)}
             className="mt-3 text-xs font-semibold text-primary hover:underline"
           >
-            {expanded ? 'Hide examples' : `Show ${examples.length} example${examples.length === 1 ? '' : 's'}`}
+            {expanded
+              ? 'Hide examples'
+              : `Show ${examples.length} example${examples.length === 1 ? '' : 's'}`}
           </button>
         )}
 
@@ -431,10 +540,15 @@ function AuditResultCard({
                     key={idx}
                     className="rounded-lg border border-border/30 bg-background/60 p-2.5"
                   >
-                    <p className="text-xs font-semibold">{ex.title || ex.path}</p>
+                    <p className="text-xs font-semibold">
+                      {ex.title || ex.path}
+                    </p>
                     <ul className="mt-1 space-y-0.5">
                       {ex.paths.map((p, i) => (
-                        <li key={i} className="text-[11px] font-mono text-muted-foreground truncate">
+                        <li
+                          key={i}
+                          className="text-[11px] font-mono text-muted-foreground truncate"
+                        >
                           {p}
                         </li>
                       ))}
@@ -450,7 +564,9 @@ function AuditResultCard({
                   className="rounded-lg border border-border/30 bg-background/60 p-2.5"
                 >
                   {ex.title && (
-                    <p className="text-xs font-semibold truncate">{ex.title}</p>
+                    <p className="text-xs font-semibold truncate">
+                      {ex.title}
+                    </p>
                   )}
                   {ex.path && (
                     <a
@@ -489,5 +605,89 @@ function AuditResultCard({
         </p>
       </div>
     </Card>
+  );
+}
+
+// ============================================================
+// Phase B — PageSpeed UI
+// ============================================================
+
+function PageSpeedStrategyCard({ result }: { result: PageSpeedResult }) {
+  const perf = result.lighthouse_performance;
+  const perfColor =
+    perf === null
+      ? 'text-muted-foreground'
+      : perf >= 90
+        ? 'text-emerald-500'
+        : perf >= 50
+          ? 'text-amber-500'
+          : 'text-rose-500';
+
+  const statusLabel =
+    result.fetch_status === 'ok'
+      ? 'Live data'
+      : result.fetch_status === 'unavailable'
+        ? 'Lab only'
+        : result.fetch_status === 'no_key'
+          ? 'No API key'
+          : 'Error';
+
+  return (
+    <div className="rounded-lg border border-border/30 bg-muted/20 p-3">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          {result.strategy}
+        </span>
+        <span className="text-[10px] text-muted-foreground">
+          {statusLabel}
+        </span>
+      </div>
+
+      {perf !== null ? (
+        <>
+          <div className="flex items-baseline gap-2">
+            <span className={cn('text-2xl font-black', perfColor)}>
+              {perf}
+            </span>
+            <span className="text-xs text-muted-foreground">/ 100</span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 mt-3 text-[10px]">
+            {result.lcp_ms !== null && (
+              <Metric
+                label="LCP"
+                value={`${(result.lcp_ms / 1000).toFixed(2)}s`}
+              />
+            )}
+            {result.cls !== null && (
+              <Metric label="CLS" value={result.cls.toFixed(3)} />
+            )}
+            {result.inp_ms !== null && (
+              <Metric label="INP" value={`${result.inp_ms}ms`} />
+            )}
+          </div>
+
+          {result.field_category && (
+            <p className="mt-2 text-[10px] text-muted-foreground">
+              Field data:{' '}
+              <span className="font-semibold">{result.field_category}</span>
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {result.error_message ?? 'No data'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded border border-border/30 bg-background/40 px-2 py-1">
+      <p className="text-muted-foreground">{label}</p>
+      <p className="font-bold text-foreground">{value}</p>
+    </div>
   );
 }
