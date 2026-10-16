@@ -468,14 +468,16 @@ export const TooltipTrigger = ({
   ]);
 
   const handleTriggerClick = (
-    event: React.MouseEvent<HTMLButtonElement>
-  ) => {
-    onClick?.(event);
+  event: React.MouseEvent<HTMLButtonElement>
+) => {
+  onClick?.(event);
 
-    if (event.defaultPrevented) {
-      return;
-    }
+  if (event.defaultPrevented) {
+    return;
+  }
 
+  // Touch interactions are handled separately through pointer events.
+};
     // Touch devices have no hover, so allow the tooltip to be
     // revealed by tapping and dismissed by tapping again.
     if (event.nativeEvent.pointerType === 'touch') {
