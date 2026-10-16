@@ -54,7 +54,7 @@ const SEO_NAV_ITEMS: NavItem[] = [
     label: 'Jobs SEO',
     href: '/admin/seo/jobs',
     icon: <Briefcase className="h-4 w-4" />,
-    badge: 'Soon',
+    
   },
   {
     label: 'Academy SEO',
@@ -79,6 +79,7 @@ const SEO_NAV_ITEMS: NavItem[] = [
     href: '/admin/seo/log',
     icon: <History className="h-4 w-4" />,
   },
+  
 ];
 
 interface SeoSidebarProps {
