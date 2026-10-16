@@ -1,108 +1,70 @@
+// src/lib/actions/admin/seo/get-audit-results.ts
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import type { SeoAuditResult } from '@/types/seo';
 
-export interface AuditSummary {
-  lastRunAt: string | null;
-  total: number;
-  unresolved: number;
-  bySeverity: {
-    critical: number;
-    high: number;
-    medium: number;
-    low: number;
-  };
-  byCategory: {
-    metadata: number;
-    technical: number;
-    content: number;
-  };
-}
-
-export interface GetAuditResultsOptions {
-  severity?: 'all' | 'critical' | 'high' | 'medium' | 'low';
-  category?: 'all' | 'metadata' | 'technical' | 'content';
-  showResolved?: boolean;
-  limit?: number;
-}
-
-export async function getAuditResults(
-  options: GetAuditResultsOptions = {},
-): Promise<SeoAuditResult[]> {
+export async function getLatestAuditRun() {
   const supabase = await createClient();
-
-  const {
-    severity = 'all',
-    category = 'all',
-    showResolved = false,
-    limit = 200,
-  } = options;
-
-  let query = supabase
-    .from('seo_audit_results')
+  const { data } = await supabase
+    .from('seo_audit_runs')
     .select('*')
-    .order('severity', { ascending: true })
-    .order('run_at', { ascending: false })
-    .limit(limit);
-
-  if (!showResolved) {
-    query = query.eq('resolved', false);
-  }
-
-  if (severity !== 'all') {
-    query = query.eq('severity', severity);
-  }
-
-  if (category !== 'all') {
-    query = query.eq('category', category);
-  }
-
-  const { data, error } = await query;
-
-  if (error) {
-    console.error('[seo-audit] getAuditResults failed:', error.message);
-    return [];
-  }
-
-  return (data ?? []) as SeoAuditResult[];
-}
-
-export async function getAuditSummary(): Promise<AuditSummary> {
-  const supabase = await createClient();
-
-  const { data: unresolved } = await supabase
-    .from('seo_audit_results')
-    .select('severity, category, run_at')
-    .eq('resolved', false);
-
-  const { data: latest } = await supabase
-    .from('seo_audit_results')
-    .select('run_at')
-    .order('run_at', { ascending: false })
+    .order('started_at', { ascending: false })
     .limit(1)
     .maybeSingle();
+  return data;
+}
 
-  const rows = unresolved ?? [];
+export async function getAuditRuns(limit = 20) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('seo_audit_runs')
+    .select('*')
+    .order('started_at', { ascending: false })
+    .limit(limit);
+  return data ?? [];
+}
 
-  const bySeverity = {
-    critical: rows.filter((r) => r.severity === 'critical').length,
-    high: rows.filter((r) => r.severity === 'high').length,
-    medium: rows.filter((r) => r.severity === 'medium').length,
-    low: rows.filter((r) => r.severity === 'low').length,
-  };
+export async function getAuditIssues(filters: {
+  severity?: string;
+  category?: string;
+  technicalStatus?: string;
+  workflowStatus?: string;
+  limit?: number;
+} = {}) {
+  const supabase = await createClient();
+  let query = supabase
+    .from('seo_audit_issues')
+    .select('*')
+    .order('severity', { ascending: true })
+    .order('last_detected_at', { ascending: false })
+    .limit(filters.limit ?? 200);
 
-  const byCategory = {
-    metadata: rows.filter((r) => r.category === 'metadata').length,
-    technical: rows.filter((r) => r.category === 'technical').length,
-    content: rows.filter((r) => r.category === 'content').length,
-  };
+  if (filters.severity) query = query.eq('severity', filters.severity);
+  if (filters.category) query = query.eq('category', filters.category);
+  if (filters.technicalStatus) query = query.eq('technical_status', filters.technicalStatus);
+  if (filters.workflowStatus) query = query.eq('workflow_status', filters.workflowStatus);
 
-  return {
-    lastRunAt: latest?.run_at ?? null,
-    total: rows.length,
-    unresolved: rows.length,
-    bySeverity,
-    byCategory,
-  };
+  const { data } = await query;
+  return data ?? [];
+}
+
+export async function getAuditSummary(runId: string) {
+  const supabase = await createClient();
+
+  const [issuesRes, pagesRes] = await Promise.all([
+    supabase.from('seo_audit_issues').select('severity, category').eq('last_run_id', runId),
+    supabase.from('seo_audit_pages').select('page_type, http_status').eq('run_id', runId),
+  ]);
+
+  const issues = issuesRes.data ?? [];
+  const pages = pagesRes.data ?? [];
+
+  const bySeverity: Record<string, number> = {};
+  const byCategory: Record<string, number> = {};
+  for (const i of issues) {
+    bySeverity[i.severity] = (bySeverity[i.severity] ?? 0) + 1;
+    byCategory[i.category] = (byCategory[i.category] ?? 0) + 1;
+  }
+
+  return { bySeverity, byCategory, totalIssues: issues.length, totalPages: pages.length };
 }
