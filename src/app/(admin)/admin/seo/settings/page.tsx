@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/providers/toast-provider';
+import { OgImageField } from '@/components/admin/seo/og-image-field';
 import {
   getSeoSettings,
 } from '@/lib/actions/admin/seo/get-seo-settings';
@@ -139,14 +140,14 @@ export default function SeoSettingsPage() {
           />
         </Field>
 
-        <Field label="Default OG Image URL">
-          <Input
-            value={form.default_og_image ?? ''}
-            onChange={(e) => update('default_og_image', e.target.value)}
-            placeholder="https://www.aiseeker.online/og-image.JPG"
-            className="rounded-xl"
-          />
-        </Field>
+<Field label="Default OG Image URL">
+  <Input
+    value={form.default_og_image ?? ''}
+    onChange={(e) => update('default_og_image', e.target.value)}
+    placeholder="https://www.aiseeker.online/og-image.JPG"
+    className="rounded-xl"
+  />
+</Field>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <Field label="Twitter Handle">
