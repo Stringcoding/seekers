@@ -269,10 +269,7 @@ export const Tooltip = ({
       const focusInsideContent =
         !!content && content.contains(activeElement);
 
-      if (
-        !focusInsideTrigger &&
-        !focusInsideContent
-      ) {
+      if (!focusInsideTrigger && !focusInsideContent) {
         setIsOpen(false);
       }
     }, 100);
@@ -302,7 +299,7 @@ export const Tooltip = ({
 
     return () => {
       if (provider.skipDelayTimerRef.current) {
-        clearTimeout(provider.skipDelayTimerRef.current);
+        => clearTimeout(provider.skipDelayTimerRef.current);
         provider.skipDelayTimerRef.current = null;
       }
     };
@@ -430,14 +427,9 @@ export const TooltipTrigger = ({
       openTimerRef.current = null;
       setIsOpen(true);
     }, Math.max(0, delayDuration));
-  }, [
-    closeTimerRef,
-    delayDuration,
-    openTimerRef,
-    setIsOpen,
-  ]);
+  }, [closeTimerRef, delayDuration, openTimerRef, setIsOpen]);
 
-  const handleMouseLeave = useCallback(() => {
+  const handleMouseLeave = useCallback(() {
     if (openTimerRef.current) {
       clearTimeout(openTimerRef.current);
       openTimerRef.current = null;
@@ -452,8 +444,7 @@ export const TooltipTrigger = ({
       closeTimerRef.current = null;
 
       const content = document.getElementById(contentId);
-      const pointerIsInsideContent =
-        !!content?.matches(':hover');
+      const pointerIsInsideContent = !!content?.matches(':hover');
 
       if (!pointerIsInsideContent) {
         setIsOpen(false);
@@ -467,17 +458,17 @@ export const TooltipTrigger = ({
     setIsOpen,
   ]);
 
+  // ✅ FIXED: single function, touch handling merged in
   const handleTriggerClick = (
-  event: React.MouseEvent<HTMLButtonElement>
-) => {
-  onClick?.(event);
+    event: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    onClick?.(event);
 
-  if (event.defaultPrevented) {
-    return;
-  }
+    if (event.defaultPrevented) {
+      return;
+    }
 
-  // Touch interactions are handled separately through pointer events.
-};
+    // Touch interactions are handled separately through pointer events.
     // Touch devices have no hover, so allow the tooltip to be
     // revealed by tapping and dismissed by tapping again.
     if (event.nativeEvent.pointerType === 'touch') {
@@ -551,10 +542,7 @@ export const TooltipTrigger = ({
     const mergedProps = {
       ...triggerProps,
       ...childProps,
-      className: cn(
-        triggerProps.className,
-        childProps.className
-      ),
+      className: cn(triggerProps.className, childProps.className),
       id: triggerId,
       'aria-describedby': isOpen ? contentId : undefined,
       onMouseEnter: (event: React.MouseEvent<HTMLElement>) => {
@@ -754,9 +742,7 @@ export const TooltipContent = ({
     switch (resolvedSide) {
       case 'top':
         top =
-          triggerRect.top -
-          contentRect.height -
-          finalSideOffset;
+          triggerRect.top - contentRect.height - finalSideOffset;
         break;
 
       case 'bottom':
@@ -765,9 +751,7 @@ export const TooltipContent = ({
 
       case 'left':
         left =
-          triggerRect.left -
-          contentRect.width -
-          finalSideOffset;
+          triggerRect.left - contentRect.width - finalSideOffset;
         break;
 
       case 'right':
@@ -775,10 +759,7 @@ export const TooltipContent = ({
         break;
     }
 
-    if (
-      resolvedSide === 'top' ||
-      resolvedSide === 'bottom'
-    ) {
+    if (resolvedSide === 'top' || resolvedSide === 'bottom') {
       switch (finalAlign) {
         case 'start':
           left = triggerRect.left + finalAlignOffset;
@@ -823,18 +804,12 @@ export const TooltipContent = ({
     if (avoidCollisions) {
       left = Math.max(
         padding,
-        Math.min(
-          left,
-          viewportWidth - contentRect.width - padding
-        )
+        Math.min(left, viewportWidth - contentRect.width - padding)
       );
 
       top = Math.max(
         padding,
-        Math.min(
-          top,
-          viewportHeight - contentRect.height - padding
-        )
+        Math.min(top, viewportHeight - contentRect.height - padding)
       );
     }
 
@@ -898,13 +873,7 @@ export const TooltipContent = ({
 
       observer?.disconnect();
     };
-  }, [
-    isOpen,
-    mounted,
-    calculatePosition,
-    triggerRef,
-    contentRef,
-  ]);
+  }, [isOpen, mounted, calculatePosition, triggerRef, contentRef]);
 
   if (!isOpen || !mounted) {
     return null;
