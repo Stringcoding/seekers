@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { OgImageField } from '@/components/admin/seo/og-image-field';
 import Link from 'next/link';
 import {
   Loader2,
@@ -343,14 +344,13 @@ export default function JobSeoEditPage() {
               />
             </Field>
 
-            <Field label="OG Image URL">
-              <Input
-                value={form.og_image ?? ''}
-                onChange={(e) => update('og_image', e.target.value)}
-                placeholder="Leave empty to inherit"
-                className="rounded-xl font-mono text-sm"
-              />
-            </Field>
+<OgImageField
+  value={form.og_image ?? ''}
+  onChange={(url) => update('og_image', url)}
+  folder={`jobs/${detail.job.slug}`}
+  label="OG Image"
+  hint="Recommended 1200 × 630. Used for social sharing previews."
+/>
 
             <Field label="Primary Keyword" hint="For your records. Not rendered publicly.">
               <Input
