@@ -10,7 +10,7 @@
 
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ||
-  'https://aiseeker.online';
+  'https://www.aiseeker.online';
 
 export const SITE_NAME = 'AI Seeker';
 
