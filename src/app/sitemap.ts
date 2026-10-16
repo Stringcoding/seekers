@@ -4,15 +4,17 @@
 //
 // Regenerates at most once per hour. Emits:
 //   - Static routes (homepage, listing pages)
+//   - Country-specific job hub pages (/jobs/[country])
 //   - Published, active, non-expired jobs
 //   - Published academy courses
 //   - Published blog posts (post_type = 'blog')
+//   - Published guides (post_type = 'guide')
 //   - Featured / described companies
 //   - Active categories
 //
 // Guards against emitting URLs with malformed slugs. If a row has
-// a missing or empty slug, it is skipped rather than emitted as a
-// broken URL.
+// a missing, empty, or timestamp-polluted slug, it is skipped and
+// logged rather than emitted as a broken URL.
 
 import type { MetadataRoute } from 'next';
 import { createClient } from '@/lib/supabase/server';
@@ -26,18 +28,18 @@ export const revalidate = 3600;
 // ============================================================
 
 const STATIC_ROUTES: MetadataRoute.Sitemap = [
-  { url: `${SITE_URL}/`, changeFrequency: 'daily', priority: 1.0 },
-  { url: `${SITE_URL}/jobs`, changeFrequency: 'hourly', priority: 0.9 },
-  { url: `${SITE_URL}/jobs/worldwide`, changeFrequency: 'daily', priority: 0.8 },
-  { url: `${SITE_URL}/full-time-roles`, changeFrequency: 'daily', priority: 0.7 },
-  { url: `${SITE_URL}/one-time-gigs`, changeFrequency: 'daily', priority: 0.7 },
-  { url: `${SITE_URL}/academy`, changeFrequency: 'weekly', priority: 0.8 },
-  { url: `${SITE_URL}/academy/courses`, changeFrequency: 'weekly', priority: 0.8 },
-  { url: `${SITE_URL}/blog`, changeFrequency: 'daily', priority: 0.7 },
-  { url: `${SITE_URL}/guides`, changeFrequency: 'weekly', priority: 0.7 },
-  { url: `${SITE_URL}/companies`, changeFrequency: 'weekly', priority: 0.6 },
-  { url: `${SITE_URL}/about`, changeFrequency: 'monthly', priority: 0.4 },
-  { url: `${SITE_URL}/contact`, changeFrequency: 'monthly', priority: 0.4 },
+  { url: `${SITE_URL}/`,                 changeFrequency: 'daily',   priority: 1.0 },
+  { url: `${SITE_URL}/jobs`,             changeFrequency: 'hourly',  priority: 0.9 },
+  { url: `${SITE_URL}/jobs/worldwide`,   changeFrequency: 'daily',   priority: 0.8 },
+  { url: `${SITE_URL}/full-time-roles`,  changeFrequency: 'daily',   priority: 0.7 },
+  { url: `${SITE_URL}/one-time-gigs`,    changeFrequency: 'daily',   priority: 0.7 },
+  { url: `${SITE_URL}/academy`,          changeFrequency: 'weekly',  priority: 0.8 },
+  { url: `${SITE_URL}/academy/courses`,  changeFrequency: 'weekly',  priority: 0.8 },
+  { url: `${SITE_URL}/blog`,             changeFrequency: 'daily',   priority: 0.7 },
+  { url: `${SITE_URL}/guides`,           changeFrequency: 'weekly',  priority: 0.7 },
+  { url: `${SITE_URL}/companies`,        changeFrequency: 'weekly',  priority: 0.6 },
+  { url: `${SITE_URL}/about`,            changeFrequency: 'monthly', priority: 0.4 },
+  { url: `${SITE_URL}/contact`,          changeFrequency: 'monthly', priority: 0.4 },
 ];
 
 // Hard cap to stay under Google's 50k-per-file limit
@@ -49,14 +51,36 @@ const MAX_URLS_PER_TYPE = 45_000;
 
 /**
  * A slug is valid if it's a non-empty string containing only
- * URL-safe characters. Anything else is skipped.
+ * URL-safe characters.
+ *
+ * Explicitly rejects:
+ *   - ISO timestamps (2026-10-16T13:35:36.873006+00:00)
+ *   - Spaces, colons, dots, plus signs
+ *   - Anything that would create a machine-generated URL
+ *
+ * Invalid slugs are skipped AND logged so the source can be fixed.
  */
 function isValidSlug(slug: unknown): slug is string {
   if (typeof slug !== 'string') return false;
   if (slug.length === 0 || slug.length > 200) return false;
-  // Reject slugs that contain timestamps, spaces, or other junk
-  // We allow: letters, digits, hyphens, underscores
+
+  // Reject obvious timestamp patterns before the character-class check.
+  // Example offenders: "...-2026-10-16T13:35:36.873006+00:00"
+  if (/[Tt]\d{2}:\d{2}:\d{2}/.test(slug)) {
+    console.warn('[sitemap] Skipping timestamp-polluted slug:', slug);
+    return false;
+  }
+
+  // Only letters, digits, hyphens, underscores.
   return /^[a-z0-9\-_]+$/i.test(slug);
+}
+
+/** Build a stable lastModified ISO string, never undefined. */
+function pickLastModified(...dates: Array<string | null | undefined>): string {
+  for (const d of dates) {
+    if (typeof d === 'string' && d.length > 0) return d;
+  }
+  return new Date().toISOString();
 }
 
 // ============================================================
@@ -81,51 +105,70 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .limit(MAX_URLS_PER_TYPE);
 
   if (jobsError) {
-    console.error('[sitemap] jobs query failed:', jobsError.message);
-  }
-
-  // DEBUG: log first 3 slugs to prove they're clean
-  if (process.env.NODE_ENV !== 'production' && jobs && jobs.length > 0) {
-    console.log('[sitemap] first 3 job slugs:', jobs.slice(0, 3).map((j) => j.slug));
+    console.error('[sitemap] jobs query failed:', jobsError.message, jobsError.code);
   }
 
   const jobRoutes: MetadataRoute.Sitemap = (jobs ?? [])
     .filter((job) => isValidSlug(job.slug))
     .map((job) => ({
       url: `${SITE_URL}/jobs/${job.slug}`,
-      lastModified: job.updated_at ?? job.posted_at ?? undefined,
-      changeFrequency: 'daily' as const,
-      priority: 0.7,
+      lastModified: pickLastModified(job.updated_at, job.posted_at),
+      changeFrequency: 'weekly' as const,
+      priority: 0.8,
     }));
+
+  // ----------------------------------------------------------
+  // COUNTRY HUBS  (/jobs/[country])
+  // ----------------------------------------------------------
+  // Only emits pages for countries that the platform actually
+  // supports. Gracefully skips if the table doesn't exist yet.
+  let countryRoutes: MetadataRoute.Sitemap = [];
+  {
+    const { data: countries, error: countriesError } = await supabase
+      .from('countries')
+      .select('slug, updated_at, is_active')
+      .eq('is_active', true)
+      .limit(1_000);
+
+    if (countriesError) {
+      // Not fatal — table may not exist yet. Log quietly.
+      console.warn(
+        '[sitemap] countries query skipped:',
+        countriesError.message,
+      );
+    } else {
+      countryRoutes = (countries ?? [])
+        .filter((c) => isValidSlug(c.slug))
+        .map((c) => ({
+          url: `${SITE_URL}/jobs/${c.slug}`,
+          lastModified: pickLastModified(c.updated_at),
+          changeFrequency: 'daily' as const,
+          priority: 0.8,
+        }));
+    }
+  }
 
   // ----------------------------------------------------------
   // ACADEMY COURSES
   // ----------------------------------------------------------
   const { data: courses, error: coursesError } = await supabase
-  .from('academy_courses')
-  .select('slug, updated_at, created_at')
-  .eq('status', 'published')
-  .order('updated_at', { ascending: false })
-  .limit(MAX_URLS_PER_TYPE);
+    .from('academy_courses')
+    .select('slug, updated_at, created_at')
+    .eq('status', 'published')
+    .order('updated_at', { ascending: false })
+    .limit(MAX_URLS_PER_TYPE);
 
   if (coursesError) {
-    console.error('[sitemap] academy_courses query failed:', coursesError.message);
-  }
-
-  if (process.env.NODE_ENV !== 'production') {
-    console.log('[sitemap] published courses count:', courses?.length ?? 0);
-    if (courses && courses.length > 0) {
-      console.log('[sitemap] first 3 course slugs:', courses.slice(0, 3).map((c) => c.slug));
-    }
+    console.error('[sitemap] academy_courses query failed:', coursesError.message, coursesError.code);
   }
 
   const courseRoutes: MetadataRoute.Sitemap = (courses ?? [])
     .filter((course) => isValidSlug(course.slug))
     .map((course) => ({
       url: `${SITE_URL}/academy/courses/${course.slug}`,
-      lastModified: course.updated_at ?? course.created_at ?? undefined,
+      lastModified: pickLastModified(course.updated_at, course.created_at),
       changeFrequency: 'weekly' as const,
-      priority: 0.7,
+      priority: 0.8,
     }));
 
   // ----------------------------------------------------------
@@ -141,23 +184,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .limit(MAX_URLS_PER_TYPE);
 
   if (postsError) {
-    console.error('[sitemap] blog_posts query failed:', postsError.message);
-  }
-
-  if (process.env.NODE_ENV !== 'production') {
-    console.log('[sitemap] published blog posts count:', posts?.length ?? 0);
-    if (posts && posts.length > 0) {
-      console.log('[sitemap] first 3 blog slugs:', posts.slice(0, 3).map((p) => p.slug));
-    }
+    console.error('[sitemap] blog_posts query failed:', postsError.message, postsError.code);
   }
 
   const blogRoutes: MetadataRoute.Sitemap = (posts ?? [])
     .filter((post) => isValidSlug(post.slug))
     .map((post) => ({
       url: `${SITE_URL}/blog/${post.slug}`,
-      lastModified: post.updated_at ?? post.published_at ?? undefined,
+      lastModified: pickLastModified(post.updated_at, post.published_at),
       changeFrequency: 'monthly' as const,
-      priority: 0.6,
+      priority: 0.7,
     }));
 
   // ----------------------------------------------------------
@@ -173,16 +209,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .limit(MAX_URLS_PER_TYPE);
 
   if (guidesError) {
-    console.error('[sitemap] guides query failed:', guidesError.message);
+    console.error('[sitemap] guides query failed:', guidesError.message, guidesError.code);
   }
 
   const guideRoutes: MetadataRoute.Sitemap = (guides ?? [])
     .filter((guide) => isValidSlug(guide.slug))
     .map((guide) => ({
       url: `${SITE_URL}/guides/${guide.slug}`,
-      lastModified: guide.updated_at ?? guide.published_at ?? undefined,
+      lastModified: pickLastModified(guide.updated_at, guide.published_at),
       changeFrequency: 'monthly' as const,
-      priority: 0.6,
+      priority: 0.7,
     }));
 
   // ----------------------------------------------------------
@@ -197,14 +233,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .limit(10_000);
 
   if (companiesError) {
-    console.error('[sitemap] companies query failed:', companiesError.message);
+    console.error('[sitemap] companies query failed:', companiesError.message, companiesError.code);
   }
 
   const companyRoutes: MetadataRoute.Sitemap = (companies ?? [])
     .filter((company) => isValidSlug(company.slug))
     .map((company) => ({
       url: `${SITE_URL}/companies/${company.slug}`,
-      lastModified: company.updated_at ?? company.created_at ?? undefined,
+      lastModified: pickLastModified(company.updated_at, company.created_at),
       changeFrequency: 'weekly' as const,
       priority: 0.5,
     }));
@@ -219,14 +255,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .limit(1_000);
 
   if (categoriesError) {
-    console.error('[sitemap] categories query failed:', categoriesError.message);
+    console.error('[sitemap] categories query failed:', categoriesError.message, categoriesError.code);
   }
 
   const categoryRoutes: MetadataRoute.Sitemap = (categories ?? [])
     .filter((category) => isValidSlug(category.slug))
     .map((category) => ({
       url: `${SITE_URL}/categories/${category.slug}`,
-      lastModified: category.created_at ?? undefined,
+      lastModified: pickLastModified(category.created_at),
       changeFrequency: 'weekly' as const,
       priority: 0.5,
     }));
@@ -236,6 +272,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ----------------------------------------------------------
   const allRoutes: MetadataRoute.Sitemap = [
     ...STATIC_ROUTES,
+    ...countryRoutes,   // ← NEW
     ...jobRoutes,
     ...courseRoutes,
     ...blogRoutes,
@@ -243,10 +280,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...companyRoutes,
     ...categoryRoutes,
   ];
-
-  if (process.env.NODE_ENV !== 'production') {
-    console.log('[sitemap] total URLs generated:', allRoutes.length);
-  }
 
   return allRoutes;
 }
