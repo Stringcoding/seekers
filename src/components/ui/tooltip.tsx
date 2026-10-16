@@ -412,13 +412,16 @@ export const TooltipTrigger = React.forwardRef<
         | undefined;
 
       if (triggerHandler && childHandler) {
-        mergedProps[handlerName] = (event: never) => {
-          childHandler(event);
+  mergedProps[handlerName] = (event: {
+    defaultPrevented: boolean;
+  }) => {
+    childHandler(event as never);
 
-          if (!event.defaultPrevented) {
-            triggerHandler(event);
-          }
-        };
+    if (!event.defaultPrevented) {
+      triggerHandler(event as never);
+    }
+  };
+
       } else if (childHandler) {
         mergedProps[handlerName] = childHandler;
       } else if (triggerHandler) {
