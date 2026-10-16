@@ -17,7 +17,9 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
+import { resolveMetadata } from '@/lib/seo/resolve-metadata';
 import { SITE_URL, SITE_NAME, SITE_OG_IMAGE } from '@/lib/constants/site';
+
 
 import CourseDetail from './course-detail';
 import type { Course, Module, Enrollment } from './types';
@@ -117,7 +119,9 @@ export async function generateMetadata({
 
   const { data } = await supabase
     .from('academy_courses')
-    .select('title, short_description, description, slug, cover_image_url, thumbnail_url, difficulty')
+    .select(
+      'title, short_description, description, slug, cover_image_url, thumbnail_url, difficulty',
+    )
     .eq('slug', slug)
     .eq('status', 'published')
     .maybeSingle();
@@ -129,35 +133,73 @@ export async function generateMetadata({
     };
   }
 
-  const description =
-    data.short_description?.trim() ||
-    data.description?.trim().slice(0, 155) ||
-    `Learn ${data.title} with AI Seeker Academy.`;
+  // ----------------------------------------------------------
+  // Content-derived fallback metadata
+  // ----------------------------------------------------------
+  const cleanDescription = (data.short_description || data.description || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 155);
 
-  const canonical = `${SITE_URL}/academy/courses/${slug}`;
-  const image = data.cover_image_url || data.thumbnail_url || SITE_OG_IMAGE;
+  const contentDescription =
+    cleanDescription || `Learn ${data.title} with AI Seeker Academy.`;
+
+  const contentImage =
+    data.cover_image_url || data.thumbnail_url || SITE_OG_IMAGE;
+
+  // ----------------------------------------------------------
+  // Resolve via the SEO admin system
+  // ----------------------------------------------------------
+  const resolved = await resolveMetadata({
+    path: `/academy/courses/${slug}`,
+    contentMetadata: {
+      title: data.title,
+      description: contentDescription,
+      ogImage: contentImage,
+    },
+  });
+
+  const canonical =
+    resolved.canonical ?? `${SITE_URL}/academy/courses/${slug}`;
 
   return {
-    title: data.title,
-    description,
+    title: resolved.title ?? data.title,
+    description: resolved.description ?? contentDescription,
     alternates: { canonical },
+    robots: {
+      index: resolved.robotsIndex,
+      follow: resolved.robotsFollow,
+    },
     openGraph: {
-      title: data.title,
-      description,
+      title: resolved.ogTitle ?? resolved.title ?? data.title,
+      description:
+        resolved.ogDescription ??
+        resolved.description ??
+        contentDescription,
       url: canonical,
       type: 'website',
       siteName: SITE_NAME,
-      images: [{ url: image }],
+      ...(resolved.ogImage
+        ? { images: [{ url: resolved.ogImage }] }
+        : contentImage
+          ? { images: [{ url: contentImage }] }
+          : {}),
     },
     twitter: {
       card: 'summary_large_image',
-      title: data.title,
-      description,
-      images: [image],
+      title: resolved.ogTitle ?? resolved.title ?? data.title,
+      description:
+        resolved.ogDescription ??
+        resolved.description ??
+        contentDescription,
+      ...(resolved.ogImage
+        ? { images: [resolved.ogImage] }
+        : contentImage
+          ? { images: [contentImage] }
+          : {}),
     },
   };
 }
-
 // ============================================================
 // REVALIDATE
 // ============================================================
