@@ -298,11 +298,11 @@ export const Tooltip = ({
     }, Math.max(0, provider.skipDelayDuration));
 
     return () => {
-      if (provider.skipDelayTimerRef.current) {
-        => clearTimeout(provider.skipDelayTimerRef.current);
-        provider.skipDelayTimerRef.current = null;
-      }
-    };
+  if (provider.skipDelayTimerRef.current) {
+    clearTimeout(provider.skipDelayTimerRef.current);
+    provider.skipDelayTimerRef.current = null;
+  }
+};
   }, [
     isOpen,
     provider.setIsOpenDelayed,
