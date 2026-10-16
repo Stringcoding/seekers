@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { OgImageField } from '@/components/admin/seo/og-image-field';
 import Link from 'next/link';
 import {
   Plus,
