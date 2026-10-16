@@ -2,6 +2,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
 
 export interface PageSpeedResult {
   id: string;
@@ -25,9 +26,21 @@ export interface PageSpeedResult {
   field_category: string | null;
   fetch_status: string;
   error_message: string | null;
+  resolved: boolean;
+  resolved_at: string | null;
+  resolved_note: string | null;
 }
 
-// Returns only the latest row per (url, strategy).
+export interface ActionResponse {
+  success: boolean;
+  error?: string;
+  count?: number;
+}
+
+// ------------------------------------------------------------
+// READ
+// ------------------------------------------------------------
+
 export async function getLatestPageSpeedResults(): Promise<PageSpeedResult[]> {
   const supabase = await createClient();
 
@@ -35,13 +48,15 @@ export async function getLatestPageSpeedResults(): Promise<PageSpeedResult[]> {
     .from('seo_audit_pagespeed')
     .select('*')
     .order('fetched_at', { ascending: false })
-    .limit(200);
+    .limit(500);
 
   if (error) {
     console.error('[pagespeed] fetch failed:', error.message);
     return [];
   }
 
+  // Latest per (url, strategy) — prefer unresolved but keep resolved if
+  // it's the most recent for that pair.
   const seen = new Set<string>();
   const latest: PageSpeedResult[] = [];
 
@@ -64,4 +79,110 @@ export async function getPageSpeedLastRun(): Promise<string | null> {
     .limit(1)
     .maybeSingle();
   return data?.fetched_at ?? null;
+}
+
+// ------------------------------------------------------------
+// RESOLUTION WORKFLOW
+// ------------------------------------------------------------
+
+export async function resolvePageSpeedResult(
+  id: string,
+  note?: string,
+): Promise<ActionResponse> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Not authenticated.' };
+
+  const { error } = await supabase
+    .from('seo_audit_pagespeed')
+    .update({
+      resolved: true,
+      resolved_at: new Date().toISOString(),
+      resolved_by: user.id,
+      resolved_note: note ?? null,
+    })
+    .eq('id', id);
+
+  if (error) {
+    console.error('[pagespeed] resolve failed:', error.message);
+    return { success: false, error: error.message };
+  }
+
+  revalidatePath('/admin/seo/audits');
+  return { success: true };
+}
+
+export async function unresolvePageSpeedResult(
+  id: string,
+): Promise<ActionResponse> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Not authenticated.' };
+
+  const { error } = await supabase
+    .from('seo_audit_pagespeed')
+    .update({
+      resolved: false,
+      resolved_at: null,
+      resolved_by: null,
+      resolved_note: null,
+    })
+    .eq('id', id);
+
+  if (error) return { success: false, error: error.message };
+
+  revalidatePath('/admin/seo/audits');
+  return { success: true };
+}
+
+// ------------------------------------------------------------
+// CLEANUP / DELETE
+// ------------------------------------------------------------
+
+export async function cleanupPageSpeedResults(
+  keepPerPair = 5,
+): Promise<ActionResponse> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Not authenticated.' };
+
+  const { data, error } = await supabase.rpc('cleanup_old_pagespeed_results', {
+    keep_per_pair: keepPerPair,
+  });
+
+  if (error) {
+    console.error('[pagespeed] cleanup failed:', error.message);
+    return { success: false, error: error.message };
+  }
+
+  revalidatePath('/admin/seo/audits');
+  return { success: true, count: typeof data === 'number' ? data : 0 };
+}
+
+export async function clearAllPageSpeedResults(): Promise<ActionResponse> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Not authenticated.' };
+
+  const { error } = await supabase
+    .from('seo_audit_pagespeed')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000');
+
+  if (error) return { success: false, error: error.message };
+
+  revalidatePath('/admin/seo/audits');
+  return { success: true };
 }
