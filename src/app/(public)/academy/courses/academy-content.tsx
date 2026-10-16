@@ -1870,6 +1870,10 @@ function CoursesSkeleton() {
    PAGE EXPORT
 ========================================================= */
 
+/* =========================================================
+   PAGE EXPORT
+========================================================= */
+
 export default function AcademyContentWrapper() {
   return (
     <ErrorBoundary
@@ -1883,8 +1887,9 @@ export default function AcademyContentWrapper() {
       }}
     >
       <ComingSoonWrapper pageKey="academy">
-        <AcademyContent />
+        <CoursesContent />
       </ComingSoonWrapper>
     </ErrorBoundary>
   );
+}
 }
