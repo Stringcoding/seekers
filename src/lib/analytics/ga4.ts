@@ -2,10 +2,8 @@
 import 'server-only';
 import { BetaAnalyticsDataClient } from '@google-analytics/data';
 
-// Initialize the client using the environment variables
 function getAnalyticsClient() {
   const clientEmail = process.env.GA4_CLIENT_EMAIL;
-  // Replace newlines in the private key (Vercel sometimes strips them)
   const privateKey = process.env.GA4_PRIVATE_KEY?.replace(/\\n/g, '\n');
 
   if (!clientEmail || !privateKey) {
@@ -13,31 +11,10 @@ function getAnalyticsClient() {
   }
 
   return new BetaAnalyticsDataClient({
-    credentials: {
-      client_email: clientEmail,
-      private_key: privateKey,
-    },
+    credentials: { client_email: clientEmail, private_key: privateKey },
   });
 }
 
-export interface GA4OverviewMetrics {
-  activeUsers: number;
-  totalUsers: number;
-  sessions: number;
-  screenPageViews: number;
-  engagementRate: number;
-  averageSessionDuration: number;
-}
-
-export interface GA4PageMetric {
-  path: string;
-  views: number;
-  users: number;
-}
-
-// ------------------------------------------------------------
-// 1. Fetch Overview Metrics
-// ------------------------------------------------------------
 export async function fetchGA4Overview(days: number = 30) {
   const propertyId = process.env.GA4_PROPERTY_ID;
   if (!propertyId) throw new Error('Missing GA4_PROPERTY_ID');
@@ -48,7 +25,6 @@ export async function fetchGA4Overview(days: number = 30) {
     dateRanges: [{ startDate: `${days}daysAgo`, endDate: 'today' }],
     metrics: [
       { name: 'activeUsers' },
-      { name: 'totalUsers' },
       { name: 'sessions' },
       { name: 'screenPageViews' },
       { name: 'engagementRate' },
@@ -57,31 +33,15 @@ export async function fetchGA4Overview(days: number = 30) {
   });
 
   const row = response.rows?.[0];
-  if (!row) {
-    return {
-      activeUsers: 0,
-      totalUsers: 0,
-      sessions: 0,
-      screenPageViews: 0,
-      engagementRate: 0,
-      averageSessionDuration: 0,
-    };
-  }
-
-  // GA4 returns all metrics as strings, so we parse them
   return {
-    activeUsers: parseInt(row.metricValues?.[0].value || '0', 10),
-    totalUsers: parseInt(row.metricValues?.[1].value || '0', 10),
-    sessions: parseInt(row.metricValues?.[2].value || '0', 10),
-    screenPageViews: parseInt(row.metricValues?.[3].value || '0', 10),
-    engagementRate: parseFloat(row.metricValues?.[4].value || '0'),
-    averageSessionDuration: parseFloat(row.metricValues?.[5].value || '0'),
+    activeUsers: parseInt(row?.metricValues?.[0].value || '0', 10),
+    sessions: parseInt(row?.metricValues?.[1].value || '0', 10),
+    screenPageViews: parseInt(row?.metricValues?.[2].value || '0', 10),
+    engagementRate: parseFloat(row?.metricValues?.[3].value || '0'),
+    averageSessionDuration: parseFloat(row?.metricValues?.[4].value || '0'),
   };
 }
 
-// ------------------------------------------------------------
-// 2. Fetch Top Pages
-// ------------------------------------------------------------
 export async function fetchGA4TopPages(days: number = 30) {
   const propertyId = process.env.GA4_PROPERTY_ID;
   if (!propertyId) throw new Error('Missing GA4_PROPERTY_ID');
@@ -91,13 +51,8 @@ export async function fetchGA4TopPages(days: number = 30) {
     property: `properties/${propertyId}`,
     dateRanges: [{ startDate: `${days}daysAgo`, endDate: 'today' }],
     dimensions: [{ name: 'pagePath' }],
-    metrics: [
-      { name: 'screenPageViews' },
-      { name: 'activeUsers' },
-    ],
-    orderBys: [
-      { metric: { metricName: 'screenPageViews' }, desc: true },
-    ],
+    metrics: [{ name: 'screenPageViews' }, { name: 'activeUsers' }],
+    orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
     limit: 10,
   });
 
@@ -106,4 +61,40 @@ export async function fetchGA4TopPages(days: number = 30) {
     views: parseInt(row.metricValues?.[0].value || '0', 10),
     users: parseInt(row.metricValues?.[1].value || '0', 10),
   }));
+}
+
+// 🟢 NEW: Fetch Custom Events (Apply Clicks, Sign Ups, Enrollments)
+export async function fetchGA4Events(days: number = 30) {
+  const propertyId = process.env.GA4_PROPERTY_ID;
+  if (!propertyId) throw new Error('Missing GA4_PROPERTY_ID');
+
+  const client = getAnalyticsClient();
+  const [response] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [{ startDate: `${days}daysAgo`, endDate: 'today' }],
+    dimensions: [{ name: 'eventName' }],
+    metrics: [{ name: 'eventCount' }],
+    dimensionFilter: {
+      filter: {
+        fieldName: 'eventName',
+        inListFilter: {
+          values: ['click_apply', 'sign_up', 'enrollment_success'],
+        },
+      },
+    },
+  });
+
+  const events: Record<string, number> = {
+    click_apply: 0,
+    sign_up: 0,
+    enrollment_success: 0,
+  };
+
+  (response.rows || []).forEach((row) => {
+    const name = row.dimensionValues?.[0].value || '';
+    const count = parseInt(row.metricValues?.[0].value || '0', 10);
+    if (name in events) events[name] = count;
+  });
+
+  return events;
 }
