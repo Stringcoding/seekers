@@ -63,7 +63,6 @@ export async function fetchGA4TopPages(days: number = 30) {
   }));
 }
 
-// 🟢 NEW: Fetch Custom Events (Apply Clicks, Sign Ups, Enrollments)
 export async function fetchGA4Events(days: number = 30) {
   const propertyId = process.env.GA4_PROPERTY_ID;
   if (!propertyId) throw new Error('Missing GA4_PROPERTY_ID');
@@ -97,4 +96,54 @@ export async function fetchGA4Events(days: number = 30) {
   });
 
   return events;
+}
+
+// 🟢 NEW: Time Series (Traffic over time)
+export async function fetchGA4TimeSeries(days: number = 30) {
+  const propertyId = process.env.GA4_PROPERTY_ID;
+  if (!propertyId) throw new Error('Missing GA4_PROPERTY_ID');
+
+  const client = getAnalyticsClient();
+  const [response] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [{ startDate: `${days}daysAgo`, endDate: 'today' }],
+    dimensions: [{ name: 'date' }],
+    metrics: [{ name: 'activeUsers' }, { name: 'sessions' }],
+    orderBys: [{ dimension: { dimensionName: 'date' } }],
+  });
+
+  return (response.rows || []).map((row) => {
+    const dateStr = row.dimensionValues?.[0].value || ''; // YYYYMMDD
+    // Format to "Oct 17"
+    const formattedDate = dateStr.length === 8
+      ? new Date(`${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6, 8)}`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      : dateStr;
+
+    return {
+      date: formattedDate,
+      users: parseInt(row.metricValues?.[0].value || '0', 10),
+      sessions: parseInt(row.metricValues?.[1].value || '0', 10),
+    };
+  });
+}
+
+// 🟢 NEW: Traffic Acquisition (Where users come from)
+export async function fetchGA4Acquisition(days: number = 30) {
+  const propertyId = process.env.GA4_PROPERTY_ID;
+  if (!propertyId) throw new Error('Missing GA4_PROPERTY_ID');
+
+  const client = getAnalyticsClient();
+  const [response] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [{ startDate: `${days}daysAgo`, endDate: 'today' }],
+    dimensions: [{ name: 'sessionDefaultChannelGroup' }],
+    metrics: [{ name: 'sessions' }],
+    orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
+    limit: 5,
+  });
+
+  return (response.rows || []).map((row) => ({
+    channel: row.dimensionValues?.[0].value || 'Unassigned',
+    sessions: parseInt(row.metricValues?.[0].value || '0', 10),
+  }));
 }
