@@ -17,6 +17,11 @@ import {
   Trash2,
   Filter,
   Undo2,
+  Bug,
+  StopCircle,
+  PlayCircle,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -47,6 +52,17 @@ import {
   clearAllPageSpeedResults,
   type PageSpeedResult,
 } from '@/lib/actions/admin/seo/get-pagespeed-results';
+import { startCrawl } from '@/lib/actions/admin/seo/start-crawl';
+import { cancelCrawl } from '@/lib/actions/admin/seo/cancel-crawl';
+import {
+  getLatestCrawlRun,
+  getCrawlPages,
+  getCrawlLinks,
+  getCrawlQueueStatus,
+  type CrawlRun,
+  type CrawlPage,
+  type CrawlLink,
+} from '@/lib/actions/admin/seo/get-crawl-results';
 import type { SeoAuditResult } from '@/types/seo';
 
 const SEVERITY_CONFIG: Record<
@@ -150,9 +166,24 @@ export default function AuditsPage() {
   const [psiActionLoading, setPsiActionLoading] = useState<string | null>(null);
   const [psiCleaning, setPsiCleaning] = useState(false);
 
+  // Phase C state
+  const [crawlStarting, setCrawlStarting] = useState(false);
+  const [crawlRun, setCrawlRun] = useState<CrawlRun | null>(null);
+  const [crawlQueue, setCrawlQueue] = useState<{
+    total: number;
+    pending: number;
+    running: number;
+    done: number;
+    failed: number;
+    skipped: number;
+  } | null>(null);
+  const [crawlPages, setCrawlPages] = useState<CrawlPage[]>([]);
+  const [crawlBroken, setCrawlBroken] = useState<CrawlLink[]>([]);
+  const [crawlExpanded, setCrawlExpanded] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
-    const [summaryData, resultsData, psi, psiLast] = await Promise.all([
+    const [summaryData, resultsData, psi, psiLast, crawl] = await Promise.all([
       getAuditSummary(),
       getAuditResults({
         severity: severityFilter,
@@ -160,11 +191,29 @@ export default function AuditsPage() {
       }),
       getLatestPageSpeedResults(),
       getPageSpeedLastRun(),
+      getLatestCrawlRun(),
     ]);
     setSummary(summaryData);
     setResults(resultsData);
     setPsiResults(psi);
     setPsiLastRun(psiLast);
+    setCrawlRun(crawl);
+
+    if (crawl) {
+      const [queue, pages, links] = await Promise.all([
+        getCrawlQueueStatus(crawl.id),
+        getCrawlPages(crawl.id, { limit: 200 }),
+        getCrawlLinks(crawl.id, 'broken', 100),
+      ]);
+      setCrawlQueue(queue);
+      setCrawlPages(pages);
+      setCrawlBroken(links);
+    } else {
+      setCrawlQueue(null);
+      setCrawlPages([]);
+      setCrawlBroken([]);
+    }
+
     setLoading(false);
   }, [severityFilter, categoryFilter]);
 
@@ -351,6 +400,35 @@ export default function AuditsPage() {
     addSuccess(`Exported ${filtered.length} rows to CSV.`);
   };
 
+  // Phase C handlers
+  const handleStartCrawl = async () => {
+    setCrawlStarting(true);
+    const res = await startCrawl(300);
+    setCrawlStarting(false);
+
+    if (res.success) {
+      addSuccess(
+        `Crawl started. ${res.totalUrls} URLs queued. Worker runs every 5 minutes.`,
+      );
+      load();
+    } else {
+      addError(res.error ?? 'Failed to start crawl');
+    }
+  };
+
+  const handleCancelCrawl = async () => {
+    if (!crawlRun) return;
+    if (!confirm('Cancel the running crawl?')) return;
+
+    const res = await cancelCrawl(crawlRun.id);
+    if (res.success) {
+      addSuccess('Crawl cancelled.');
+      load();
+    } else {
+      addError(res.error ?? 'Cancel failed');
+    }
+  };
+
   const lastRunLabel = summary?.lastRunAt
     ? new Date(summary.lastRunAt).toLocaleString()
     : 'Never';
@@ -373,6 +451,19 @@ export default function AuditsPage() {
   const psiUnresolvedCount = useMemo(
     () => psiResults.filter((r) => !r.resolved).length,
     [psiResults],
+  );
+
+  // Crawl derived values
+  const crawlProblemPages = useMemo(
+    () =>
+      crawlPages.filter(
+        (p) =>
+          (p.http_status && p.http_status >= 400) ||
+          p.fetch_status !== 'ok' ||
+          !p.title ||
+          !p.meta_description,
+      ),
+    [crawlPages],
   );
 
   return (
@@ -523,6 +614,209 @@ export default function AuditsPage() {
       </Card>
 
       {/* ============================================================
+          PHASE C — Crawler
+          ============================================================ */}
+      <Card className="p-5 bg-card/60 backdrop-blur-2xl border border-border/40 rounded-2xl shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+          <div className="flex items-center gap-3">
+            <Bug className="h-4 w-4 text-primary" />
+            <div>
+              <p className="text-sm font-bold">Crawler</p>
+              <p className="text-xs text-muted-foreground">
+                {crawlRun
+                  ? `Run ${crawlRun.id.slice(0, 8)} · ${crawlRun.status}`
+                  : 'Never run'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {crawlRun &&
+            (crawlRun.status === 'running' || crawlRun.status === 'queued') ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={load}
+                  className="h-9 rounded-lg gap-1.5 text-xs font-semibold"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Refresh
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCancelCrawl}
+                  className="h-9 rounded-lg gap-1.5 text-xs font-semibold text-destructive hover:text-destructive"
+                >
+                  <StopCircle className="h-3.5 w-3.5" />
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleStartCrawl}
+                disabled={crawlStarting}
+                className="h-9 rounded-lg gap-1.5 text-xs font-semibold"
+              >
+                {crawlStarting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <PlayCircle className="h-3.5 w-3.5" />
+                )}
+                Start Crawl
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {!crawlRun ? (
+          <p className="text-xs text-muted-foreground py-6 text-center">
+            No crawl has been run yet. Click &ldquo;Start Crawl&rdquo; to begin.
+          </p>
+        ) : (
+          <>
+            {/* Progress bar */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold">
+                  {crawlRun.processed_urls} / {crawlRun.total_urls} URLs
+                </span>
+                <span className="text-muted-foreground">
+                  {crawlQueue?.done ?? 0} done · {crawlQueue?.failed ?? 0} failed
+                  · {crawlQueue?.pending ?? 0} pending
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full bg-primary transition-all"
+                  style={{
+                    width: `${
+                      crawlRun.total_urls > 0
+                        ? Math.min(
+                            100,
+                            (crawlRun.processed_urls / crawlRun.total_urls) *
+                              100,
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Summary chips */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+              <div className="rounded-lg border border-border/30 bg-background/40 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Issues
+                </p>
+                <p className="text-sm font-bold">{crawlRun.issue_count}</p>
+              </div>
+              <div className="rounded-lg border border-border/30 bg-background/40 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Broken Links
+                </p>
+                <p className="text-sm font-bold text-rose-500">
+                  {crawlRun.broken_link_count}
+                </p>
+              </div>
+              <div className="rounded-lg border border-border/30 bg-background/40 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Failed
+                </p>
+                <p className="text-sm font-bold text-amber-500">
+                  {crawlRun.failed_urls}
+                </p>
+              </div>
+              <div className="rounded-lg border border-border/30 bg-background/40 px-3 py-2">
+                <p className="text-[10px] uppercase text-muted-foreground">
+                  Status
+                </p>
+                <p className="text-sm font-bold capitalize">
+                  {crawlRun.status.replace('_', ' ')}
+                </p>
+              </div>
+            </div>
+
+            {/* Expand toggle */}
+            {crawlPages.length > 0 && (
+              <button
+                onClick={() => setCrawlExpanded((v) => !v)}
+                className="mt-4 text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+              >
+                {crawlExpanded ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+                {crawlExpanded ? 'Hide' : 'Show'} details ({crawlPages.length}{' '}
+                pages, {crawlBroken.length} broken links)
+              </button>
+            )}
+
+            {crawlExpanded && (
+              <div className="mt-3 space-y-3">
+                {/* Broken links */}
+                {crawlBroken.length > 0 && (
+                  <div className="rounded-lg border border-rose-500/20 bg-rose-500/[0.03] p-3">
+                    <p className="text-xs font-bold text-rose-600 mb-2">
+                      Broken internal links ({crawlBroken.length})
+                    </p>
+                    <div className="space-y-1 max-h-48 overflow-y-auto">
+                      {crawlBroken.slice(0, 20).map((link) => (
+                        <div
+                          key={link.id}
+                          className="text-[11px] font-mono text-muted-foreground truncate"
+                        >
+                          <span className="text-rose-500">
+                            {link.http_status ?? 'ERR'}
+                          </span>{' '}
+                          → {link.target_url}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Pages with problems */}
+                {crawlProblemPages.length > 0 && (
+                  <div className="rounded-lg border border-border/30 bg-background/40 p-3">
+                    <p className="text-xs font-bold mb-2">
+                      Pages with issues ({crawlProblemPages.length})
+                    </p>
+                    <div className="space-y-1 max-h-48 overflow-y-auto">
+                      {crawlProblemPages.slice(0, 30).map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground truncate"
+                        >
+                          <span
+                            className={
+                              p.http_status && p.http_status >= 400
+                                ? 'text-rose-500'
+                                : 'text-amber-500'
+                            }
+                          >
+                            {p.http_status ?? p.fetch_status}
+                          </span>
+                          <span className="truncate">
+                            {p.normalized_url.replace(/^https?:\/\/[^/]+/, '')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </Card>
+
+      {/* ============================================================
           PHASE B — PageSpeed Insights
           ============================================================ */}
       <Card className="p-5 bg-card/60 backdrop-blur-2xl border border-border/40 rounded-2xl shadow-xl">
@@ -548,7 +842,6 @@ export default function AuditsPage() {
 
           {psiResults.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              {/* Strategy filter */}
               <Select
                 value={psiStrategyFilter}
                 onValueChange={(v) =>
@@ -566,7 +859,6 @@ export default function AuditsPage() {
                 </SelectContent>
               </Select>
 
-              {/* Show resolved toggle */}
               <Button
                 variant={psiShowResolved ? 'default' : 'outline'}
                 size="sm"
@@ -578,7 +870,6 @@ export default function AuditsPage() {
                 {psiShowResolved ? 'Hiding nothing' : 'Resolved hidden'}
               </Button>
 
-              {/* Export */}
               <Button
                 variant="outline"
                 size="sm"
@@ -589,7 +880,6 @@ export default function AuditsPage() {
                 CSV
               </Button>
 
-              {/* Cleanup */}
               <Button
                 variant="outline"
                 size="sm"
@@ -606,7 +896,6 @@ export default function AuditsPage() {
                 Cleanup
               </Button>
 
-              {/* Clear all */}
               <Button
                 variant="outline"
                 size="sm"
@@ -622,7 +911,6 @@ export default function AuditsPage() {
           )}
         </div>
 
-        {/* Content */}
         {psiResults.length === 0 ? (
           <p className="text-xs text-muted-foreground py-6 text-center">
             No PageSpeed data yet. Click &ldquo;Run PageSpeed Audit&rdquo; to
@@ -1006,7 +1294,10 @@ function PageSpeedStrategyCard({
             <div className="text-[10px] text-muted-foreground truncate">
               {result.field_category ? (
                 <>
-                  Field: <span className="font-semibold">{result.field_category}</span>
+                  Field:{' '}
+                  <span className="font-semibold">
+                    {result.field_category}
+                  </span>
                 </>
               ) : (
                 'No field data yet'
