@@ -16,21 +16,23 @@
 //   6. Checks extracted internal links (deduped, batched)
 //   7. Updates run progress
 //   8. Marks run completed when queue is empty
+//   9. Auto-captures a Phase D snapshot on completion
 //
 // Cron config in Vercel:
 //   Path: /api/cron/crawl-seo
-//   Schedule: */5 * * * *  (every 5 minutes)
+//   Schedule: */5 * * * *  (every 5 minutes) — Pro only
+//   Hobby: use cron-job.org or manual trigger
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { crawlBatch, type CrawlPageResult } from '@/lib/seo/crawler';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 300; // 5 min — requires Vercel Pro; Hobby caps at 60s
+export const maxDuration = 300;
 
-const BATCH_SIZE = 30;          // URLs per tick
+const BATCH_SIZE = 30;
 const CONCURRENCY = 5;
-const LINK_CHECK_BATCH = 20;    // Broken-link checks per tick
+const LINK_CHECK_BATCH = 20;
 
 // ------------------------------------------------------------
 // Auth
@@ -38,14 +40,12 @@ const LINK_CHECK_BATCH = 20;    // Broken-link checks per tick
 function isAuthorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
-    // If CRON_SECRET is not configured, only allow in development
     return process.env.NODE_ENV !== 'production';
   }
 
   const authHeader = request.headers.get('authorization');
   if (authHeader === `Bearer ${secret}`) return true;
 
-  // Manual call fallback for admin debugging
   const url = new URL(request.url);
   const querySecret = url.searchParams.get('secret');
   if (querySecret === secret) return true;
@@ -68,7 +68,7 @@ function getAdminClient() {
 }
 
 // ------------------------------------------------------------
-// Issue generation — checks the crawled page for SEO problems
+// Issue generation
 // ------------------------------------------------------------
 interface GeneratedIssue {
   category: string;
@@ -90,7 +90,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
 
   const isNoindex = (page.metaRobots ?? '').toLowerCase().includes('noindex');
 
-  // HTTP errors
   if (page.httpStatus !== null && page.httpStatus >= 400) {
     issues.push({
       category: 'technical',
@@ -105,7 +104,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
     });
   }
 
-  // Fetch failures
   if (page.fetchStatus === 'timeout') {
     issues.push({
       category: 'technical',
@@ -128,7 +126,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
     });
   }
 
-  // Missing title (skip if noindex)
   if (!isNoindex && page.fetchStatus === 'ok') {
     if (!page.title || page.title.trim().length === 0) {
       issues.push({
@@ -153,7 +150,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
       });
     }
 
-    // Missing meta description
     if (!page.metaDescription || page.metaDescription.trim().length === 0) {
       issues.push({
         category: 'metadata',
@@ -164,7 +160,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
       });
     }
 
-    // Missing canonical
     if (!page.canonical) {
       issues.push({
         category: 'technical',
@@ -187,7 +182,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
       });
     }
 
-    // No H1
     if (page.h1Count === 0) {
       issues.push({
         category: 'content',
@@ -198,7 +192,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
       });
     }
 
-    // Multiple H1s
     if (page.h1Count > 1) {
       issues.push({
         category: 'content',
@@ -213,7 +206,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
       });
     }
 
-    // Slow response
     if (page.responseTimeMs !== null && page.responseTimeMs > 3000) {
       issues.push({
         category: 'technical',
@@ -228,7 +220,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
       });
     }
 
-    // Extra redirect hops
     if (page.redirectCount > 1) {
       issues.push({
         category: 'technical',
@@ -244,7 +235,6 @@ function generateIssues(page: CrawlPageResult): GeneratedIssue[] {
     }
   }
 
-  // Noindex but in sitemap
   if (isNoindex) {
     issues.push({
       category: 'technical',
@@ -270,7 +260,6 @@ async function persistBatch(
   runId: string,
   results: CrawlPageResult[],
 ) {
-  // 1. Insert page rows
   const pageRows = results.map((r) => ({
     run_id: runId,
     url: r.url,
@@ -304,7 +293,6 @@ async function persistBatch(
     console.error('[crawl-worker] page insert failed:', pageErr.message);
   }
 
-  // 2. Generate + insert issues
   const allIssues = results.flatMap(generateIssues);
 
   if (allIssues.length > 0) {
@@ -331,13 +319,12 @@ async function persistBatch(
 }
 
 // ------------------------------------------------------------
-// Broken link check — dedupe links across pages, check unique
+// Broken link check
 // ------------------------------------------------------------
 async function checkInternalLinks(
   supabase: ReturnType<typeof getAdminClient>,
   runId: string,
 ) {
-  // Pull internal links from pages in this run
   const { data: pages } = await supabase
     .from('seo_crawl_pages')
     .select('url, internal_links')
@@ -347,7 +334,6 @@ async function checkInternalLinks(
 
   if (!pages || pages.length === 0) return 0;
 
-  // Build a map: target URL → list of source URLs
   const targetToSources = new Map<string, string[]>();
   for (const p of pages) {
     const links = (p.internal_links as string[]) ?? [];
@@ -357,7 +343,6 @@ async function checkInternalLinks(
     }
   }
 
-  // Check which targets we've already checked in this run
   const { data: existing } = await supabase
     .from('seo_crawl_links')
     .select('normalized_target')
@@ -367,20 +352,24 @@ async function checkInternalLinks(
     (existing ?? []).map((e) => e.normalized_target),
   );
 
-  // Take a batch of unchecked targets
   const targetsToCheck = Array.from(targetToSources.keys())
     .filter((t) => !alreadyChecked.has(t))
     .slice(0, LINK_CHECK_BATCH);
 
   if (targetsToCheck.length === 0) return 0;
 
-  // HEAD-check each target
   let brokenCount = 0;
   const linkRows: Array<Record<string, unknown>> = [];
 
   for (const target of targetsToCheck) {
     const sources = targetToSources.get(target) ?? [];
-    let category: 'ok' | 'broken' | 'redirect' | 'timeout' | 'blocked' | 'unknown' = 'unknown';
+    let category:
+      | 'ok'
+      | 'broken'
+      | 'redirect'
+      | 'timeout'
+      | 'blocked'
+      | 'unknown' = 'unknown';
     let httpStatus: number | null = null;
     let errorMessage: string | null = null;
 
@@ -431,6 +420,171 @@ async function checkInternalLinks(
 }
 
 // ------------------------------------------------------------
+// Auto-snapshot helper (Phase D)
+// ------------------------------------------------------------
+async function captureSnapshotForRun(
+  supabase: ReturnType<typeof getAdminClient>,
+  runId: string,
+): Promise<{ snapshotId?: string; score?: number; error?: string }> {
+  const { data: existing } = await supabase
+    .from('seo_audit_snapshots')
+    .select('id, seo_health_score')
+    .eq('run_id', runId)
+    .maybeSingle();
+
+  if (existing) {
+    return { snapshotId: existing.id, score: existing.seo_health_score };
+  }
+
+  const { data: openIssues } = await supabase
+    .from('seo_audit_results')
+    .select('id, category, severity, issue, path, details')
+    .eq('resolved', false);
+
+  const issues = openIssues ?? [];
+
+  const seenPerSeverity: Record<string, Set<string>> = {
+    critical: new Set(),
+    high: new Set(),
+    medium: new Set(),
+    low: new Set(),
+  };
+
+  const issueFingerprints = new Set<string>();
+
+  for (const i of issues) {
+    const sev = i.severity as keyof typeof seenPerSeverity;
+    const check =
+      ((i.details as Record<string, unknown> | null)?.check as string) ??
+      'unknown';
+    const path = i.path ?? 'agg';
+    const fp = `${check}::${path}`;
+
+    issueFingerprints.add(fp);
+    if (seenPerSeverity[sev]) seenPerSeverity[sev].add(fp);
+  }
+
+  const criticalCount = seenPerSeverity.critical.size;
+  const highCount = seenPerSeverity.high.size;
+  const mediumCount = seenPerSeverity.medium.size;
+  const lowCount = seenPerSeverity.low.size;
+
+  const { data: brokenLinks } = await supabase
+    .from('seo_crawl_links')
+    .select('target_url, normalized_target, category')
+    .eq('run_id', runId)
+    .eq('category', 'broken');
+
+  const linkFingerprints = Array.from(
+    new Set(
+      (brokenLinks ?? []).map(
+        (l) => `${l.category}::${l.normalized_target || l.target_url}`,
+      ),
+    ),
+  ).sort();
+
+  const brokenLinkCount = linkFingerprints.length;
+
+  const { data: runMeta } = await supabase
+    .from('seo_crawl_runs')
+    .select('total_urls, processed_urls, failed_urls')
+    .eq('id', runId)
+    .maybeSingle();
+
+  const totalUrls = runMeta?.total_urls ?? 0;
+  const crawledUrls = runMeta?.processed_urls ?? 0;
+  const failedUrls = runMeta?.failed_urls ?? 0;
+  const crawlFailureCount = failedUrls;
+
+  const { data: psiRows } = await supabase
+    .from('seo_audit_pagespeed')
+    .select('lighthouse_performance')
+    .eq('strategy', 'mobile')
+    .not('lighthouse_performance', 'is', null);
+
+  let pagespeedAvgScore: number | null = null;
+  if (psiRows && psiRows.length > 0) {
+    const valid = psiRows
+      .map((r) => r.lighthouse_performance)
+      .filter((v): v is number => typeof v === 'number');
+    if (valid.length > 0) {
+      pagespeedAvgScore = valid.reduce((s, v) => s + v, 0) / valid.length;
+    }
+  }
+
+  const base = 100;
+  const criticalPenalty = criticalCount * -15;
+  const highPenalty = highCount * -8;
+  const mediumPenalty = mediumCount * -3;
+  const lowPenalty = lowCount * -1;
+  const brokenLinkPenalty = brokenLinkCount * -10;
+  const crawlFailurePenalty = crawlFailureCount * -5;
+  const pagespeedAvailable = pagespeedAvgScore !== null;
+  const pagespeedPenalty = pagespeedAvailable
+    ? -Math.round((100 - (pagespeedAvgScore as number)) * 0.2)
+    : null;
+
+  const rawTotal =
+    base +
+    criticalPenalty +
+    highPenalty +
+    mediumPenalty +
+    lowPenalty +
+    brokenLinkPenalty +
+    crawlFailurePenalty +
+    (pagespeedPenalty ?? 0);
+
+  const finalScore = Math.max(0, Math.min(100, Math.round(rawTotal)));
+
+  const breakdown = {
+    base,
+    criticalPenalty,
+    highPenalty,
+    mediumPenalty,
+    lowPenalty,
+    brokenLinkPenalty,
+    crawlFailurePenalty,
+    pagespeedPenalty,
+    pagespeedAvailable,
+    rawTotal,
+    finalScore,
+    formulaVersion: 'v1',
+  };
+
+  const { data: snapshot, error } = await supabase
+    .from('seo_audit_snapshots')
+    .insert({
+      run_id: runId,
+      capture_type: 'auto',
+      seo_health_score: finalScore,
+      formula_version: 'v1',
+      score_breakdown: breakdown,
+      total_urls: totalUrls,
+      crawled_urls: crawledUrls,
+      failed_urls: failedUrls,
+      critical_count: criticalCount,
+      high_count: highCount,
+      medium_count: mediumCount,
+      low_count: lowCount,
+      broken_link_count: brokenLinkCount,
+      crawl_failure_count: crawlFailureCount,
+      pagespeed_avg_score: pagespeedAvgScore,
+      issue_fingerprints: Array.from(issueFingerprints).sort(),
+      link_fingerprints: linkFingerprints,
+      notes: 'Auto-captured on crawl completion',
+      captured_by: null,
+    })
+    .select('id, seo_health_score')
+    .single();
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return { snapshotId: snapshot.id, score: snapshot.seo_health_score };
+}
+
+// ------------------------------------------------------------
 // Worker entry
 // ------------------------------------------------------------
 export async function GET(request: Request) {
@@ -441,7 +595,6 @@ export async function GET(request: Request) {
   const supabase = getAdminClient();
 
   try {
-    // 1. Find the active or latest queued run
     let { data: run } = await supabase
       .from('seo_crawl_runs')
       .select('*')
@@ -457,7 +610,6 @@ export async function GET(request: Request) {
       });
     }
 
-    // 2. Mark running if not already
     if (run.status === 'queued') {
       await supabase
         .from('seo_crawl_runs')
@@ -466,7 +618,6 @@ export async function GET(request: Request) {
       run = { ...run, status: 'running' };
     }
 
-    // 3. Claim next batch
     const { data: claimed, error: claimErr } = await supabase.rpc(
       'claim_crawl_batch',
       { p_run_id: run.id, p_batch_size: BATCH_SIZE },
@@ -487,9 +638,10 @@ export async function GET(request: Request) {
       retry_count: number;
     }>;
 
-    // 4. Queue empty → mark run completed
+    // ============================================================
+    // QUEUE EMPTY → complete + snapshot
+    // ============================================================
     if (rows.length === 0) {
-      // Count broken links + issues for the summary
       const { count: issueCount } = await supabase
         .from('seo_audit_results')
         .select('id', { count: 'exact', head: true })
@@ -511,25 +663,41 @@ export async function GET(request: Request) {
         })
         .eq('id', run.id);
 
+      // Auto-snapshot (Phase D)
+      let snapshotResult: {
+        snapshotId?: string;
+        score?: number;
+        error?: string;
+      } = {};
+      try {
+        snapshotResult = await captureSnapshotForRun(supabase, run.id);
+      } catch (err) {
+        console.error('[crawl-worker] snapshot failed:', err);
+        snapshotResult = {
+          error: err instanceof Error ? err.message : 'Unknown snapshot error',
+        };
+      }
+
       return NextResponse.json({
         success: true,
         message: 'Crawl completed.',
         runId: run.id,
+        snapshot: snapshotResult,
       });
     }
 
-    // 5. Crawl the batch
+    // ============================================================
+    // PROCESS BATCH
+    // ============================================================
     const urls = rows.map((r) => r.url);
     const results = await crawlBatch(urls, CONCURRENCY);
 
-    // 6. Persist pages + issues
     const { pageCount, issueCount: newIssues } = await persistBatch(
       supabase,
       run.id,
       results,
     );
 
-    // 7. Mark queue items done/failed based on fetch status
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const result = results[i];
@@ -547,10 +715,8 @@ export async function GET(request: Request) {
         .eq('id', row.id);
     }
 
-    // 8. Check a slice of internal links
     const newBroken = await checkInternalLinks(supabase, run.id);
 
-    // 9. Update run progress
     const successCount = results.filter(
       (r) => r.fetchStatus === 'ok' || r.fetchStatus === 'skipped',
     ).length;
