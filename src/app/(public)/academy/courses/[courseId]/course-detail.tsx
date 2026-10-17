@@ -74,6 +74,9 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 
+// 🟢 GA4 IMPORT
+import { trackEvent } from '@/lib/analytics/track';
+
 import type { Course, Module, Enrollment, Review, Lesson } from './types';
 
 // ============================================================
@@ -347,6 +350,14 @@ export default function CourseDetail({
         .single();
 
       if (error) throw error;
+
+      // 🟢 ADD THIS GA4 TRACKING EVENT
+      trackEvent('enrollment_success', {
+        course_id: course.id,
+        course_title: course.title,
+        course_price: course.price,
+        is_free: course.is_free,
+      });
 
       setEnrollment(data);
       addSuccess(`Successfully enrolled in "${course.title}"!`);
@@ -962,9 +973,9 @@ function ModuleAccordion({
         className="flex w-full items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-muted/20 sm:px-5"
       >
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/50">
-          {isExpanded ? <ChevronLeft className="h-4 w-4 -rotate-90" /> : <ChevronRight className="h-4 w-4" />}
+          {isExpanded ? <ChevronLeft className="h-4 w-4 -rotate-90" /> : <ChevronRight className="h-4 w-4 Review" />}
         </div>
-        <div className="min-w-0 flex-1">
+        <Carddiv className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">Module {module.order_number}</span>
             {progress === 100 && totalCount > 0 && (
@@ -1100,7 +1111,7 @@ function RatingSummary({
   );
 }
 
-function ReviewCard({ review }: { review: Review }) {
+function({ review }: { review: Review }) {
   return (
     <Card className="rounded-3xl border-border/40 bg-card/60 p-5 sm:p-6">
       <div className="flex gap-4">
