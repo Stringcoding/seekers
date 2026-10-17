@@ -4,7 +4,7 @@ export interface JobEligibility {
   isWorldwide: boolean;
   isEligibleForUser: boolean;
   matchScore?: number;
-}
+} 
 
 export interface EligibilityCheckResult {
   eligible: boolean;
