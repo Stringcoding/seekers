@@ -3,7 +3,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
+// Import the icon
+
+ 
 import {
+  BarChart3,
   LayoutDashboard,
   Settings,
   FileText,
@@ -79,6 +83,11 @@ const SEO_NAV_ITEMS: NavItem[] = [
     href: '/admin/seo/log',
     icon: <History className="h-4 w-4" />,
   },
+  {
+  label: 'Insights',
+  href: '/admin/insights',
+  icon: <BarChart3 className="h-4 w-4" />,
+},
   
 ];
 
