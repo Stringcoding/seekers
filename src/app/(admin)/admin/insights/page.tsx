@@ -2,7 +2,10 @@
 import { Suspense } from 'react';
 import { getAnalyticsDashboard } from '@/lib/actions/admin/analytics/get-insights';
 import { Card } from '@/components/ui/card';
-import { Users, MousePointerClick, Eye, Clock, Activity, Briefcase, GraduationCap, UserPlus } from 'lucide-react';
+import { Users, MousePointerClick, Eye, Clock, Activity, Briefcase, GraduationCap, UserPlus, Globe, TrendingUp } from 'lucide-react';
+
+// 🟢 Import Recharts
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,42 +40,67 @@ async function DashboardData({ days }: { days: number }) {
     );
   }
 
-  const { overview, topPages, events } = data;
+  const { overview, topPages, events, timeSeries, acquisition } = data;
 
   return (
     <div className="space-y-6">
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <StatCard
-          label="Active Users"
-          value={overview.activeUsers.toLocaleString()}
-          icon={Users}
-          description={`Last ${days} days`}
-        />
-        <StatCard
-          label="Sessions"
-          value={overview.sessions.toLocaleString()}
-          icon={MousePointerClick}
-          description={`Last ${days} days`}
-        />
-        <StatCard
-          label="Page Views"
-          value={overview.screenPageViews.toLocaleString()}
-          icon={Eye}
-          description={`Last ${days} days`}
-        />
-        <StatCard
-          label="Engagement Rate"
-          value={`${(overview.engagementRate * 100).toFixed(1)}%`}
-          icon={Activity}
-          description="Non-bounce sessions"
-        />
-        <StatCard
-          label="Avg. Session"
-          value={`${Math.round(overview.averageSessionDuration)}s`}
-          icon={Clock}
-          description="Time on site"
-        />
+        <StatCard label="Active Users" value={overview.activeUsers.toLocaleString()} icon={Users} description={`Last ${days} days`} />
+        <StatCard label="Sessions" value={overview.sessions.toLocaleString()} icon={MousePointerClick} description={`Last ${days} days`} />
+        <StatCard label="Page Views" value={overview.screenPageViews.toLocaleString()} icon={Eye} description={`Last ${days} days`} />
+        <StatCard label="Engagement Rate" value={`${(overview.engagementRate * 100).toFixed(1)}%`} icon={Activity} description="Non-bounce sessions" />
+        <StatCard label="Avg. Session" value={`${Math.round(overview.averageSessionDuration)}s`} icon={Clock} description="Time on site" />
+      </div>
+
+      {/* 🟢 NEW: Traffic Chart & Acquisition */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Chart */}
+        <Card className="lg:col-span-2 p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm">
+          <div className="flex items-center gap-2 mb-6">
+            <TrendingUp className="h-4 w-4 text-primary" />
+            <h2 className="font-bold text-lg">Traffic Trend</h2>
+          </div>
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={timeSeries} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorUsers" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#333" opacity={0.2} />
+                <XAxis dataKey="date" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
+                <RechartsTooltip 
+                  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                  labelStyle={{ fontWeight: 'bold', color: '#000' }}
+                />
+                <Area type="monotone" dataKey="users" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorUsers)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        {/* Acquisition */}
+        <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm">
+          <div className="flex items-center gap-2 mb-6">
+            <Globe className="h-4 w-4 text-primary" />
+            <h2 className="font-bold text-lg">Traffic Sources</h2>
+          </div>
+          <div className="space-y-4">
+            {acquisition.map((item) => (
+              <div key={item.channel} className="flex items-center justify-between">
+                <span className="text-sm font-medium text-muted-foreground">{item.channel}</span>
+                <span className="font-bold">{item.sessions.toLocaleString()}</span>
+              </div>
+            ))}
+            {acquisition.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-4">No acquisition data yet.</p>
+            )}
+          </div>
+        </Card>
       </div>
 
       {/* 🟢 NEW: Custom Events / Conversions */}
@@ -133,7 +161,7 @@ async function DashboardData({ days }: { days: number }) {
               {topPages.length === 0 && (
                 <tr>
                   <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">
-                    No traffic data found for this period yet. (It can take up to 24 hours for Google to process new data).
+                    No traffic data found for this period yet.
                   </td>
                 </tr>
               )}
@@ -165,6 +193,10 @@ function DashboardSkeleton() {
         {[1, 2, 3, 4, 5].map((i) => (
           <div key={i} className="h-32 bg-muted/40 rounded-xl" />
         ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 h-[400px] bg-muted/40 rounded-xl" />
+        <div className="h-[400px] bg-muted/40 rounded-xl" />
       </div>
       <div className="h-24 bg-muted/40 rounded-xl" />
       <div className="h-96 bg-muted/40 rounded-xl" />
