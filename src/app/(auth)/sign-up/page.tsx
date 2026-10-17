@@ -32,6 +32,9 @@ import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { useCountry } from '@/providers/country-provider';
 
+// 🟢 GA4 IMPORT
+import { trackEvent } from '@/lib/analytics/track';
+
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" width="16" height="16" {...props}>
@@ -294,6 +297,9 @@ export default function SignUpPage() {
 
         addError(message);
         setIsGoogleLoading(false);
+      } else {
+        // 🟢 ADD GA4 TRACKING FOR GOOGLE SIGN UP INTENT
+        trackEvent('sign_up_started', { method: 'google' });
       }
 
       // On success, the browser is redirecting to Google.
@@ -448,6 +454,9 @@ export default function SignUpPage() {
 
       console.log('Signup returned no error.');
       console.log('Signup user available:', Boolean(user));
+
+      // 🟢 ADD GA4 TRACKING FOR SUCCESSFUL EMAIL SIGN UP
+      trackEvent('sign_up', { method: 'email' });
 
       if (typeof window !== 'undefined') {
         window.localStorage.setItem(
