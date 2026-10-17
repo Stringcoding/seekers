@@ -1,51 +1,52 @@
 // src/app/(admin)/admin/insights/page.tsx
-import { Suspense } from 'react';
-import dynamic from 'next/dynamic';
-import { getAnalyticsDashboard } from '@/lib/actions/admin/analytics/get-insights';
-import { Card } from '@/components/ui/card';
-import { 
-  Users, 
-  MousePointerClick, 
-  Eye, 
-  Clock, 
-  Activity, 
-  Briefcase, 
-  GraduationCap, 
-  UserPlus, 
-  Globe, 
-  TrendingUp 
-} from 'lucide-react';
-import { DateRangeSelector } from './date-range-selector';
 
-// 🟢 Dynamically import the chart with SSR disabled
-const TrafficChart = dynamic(
-  () => import('./traffic-chart').then((mod) => mod.TrafficChart),
-  { 
-    ssr: false,
-    loading: () => <div className="h-[300px] w-full bg-muted/20 animate-pulse rounded-xl" />
-  }
-);
+import { Suspense } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import {
+  Activity,
+  Briefcase,
+  Clock,
+  Eye,
+  Globe,
+  GraduationCap,
+  MousePointerClick,
+  TrendingUp,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+
+import { Card } from '@/components/ui/card';
+import { getAnalyticsDashboard } from '@/lib/actions/admin/analytics/get-insights';
+import { DateRangeSelector } from './date-range-selector';
+import { TrafficChart } from './traffic-chart';
 
 export const dynamic = 'force-dynamic';
 
-export default function InsightsPage({
-  searchParams,
-}: {
-  searchParams: { days?: string };
-}) {
-  const days = searchParams.days ? parseInt(searchParams.days, 10) : 30;
-  const validDays = [7, 30, 90, 365].includes(days) ? days : 30;
+type InsightsPageProps = {
+  searchParams: Promise<{ days?: string | string[] }>;
+};
+
+const VALID_DAY_RANGES = [7, 30, 90, 365] as const;
+
+export default async function InsightsPage({ searchParams }: InsightsPageProps) {
+  const params = await searchParams;
+  const rawDays = Array.isArray(params.days) ? params.days[0] : params.days;
+  const parsedDays = rawDays ? Number.parseInt(rawDays, 10) : 30;
+  const validDays = VALID_DAY_RANGES.includes(
+    parsedDays as (typeof VALID_DAY_RANGES)[number],
+  )
+    ? parsedDays
+    : 30;
 
   return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">Insights</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Real-time traffic and engagement data from Google Analytics 4.
+          <p className="mt-1 text-sm text-muted-foreground">
+            Traffic and engagement data from Google Analytics 4.
           </p>
         </div>
-        
         <DateRangeSelector currentDays={validDays} />
       </div>
 
@@ -63,7 +64,7 @@ async function DashboardData({ days }: { days: number }) {
     return (
       <Card className="p-10 text-center text-destructive">
         <p className="font-bold">Error Loading Analytics</p>
-        <p className="text-sm mt-2">{data.error}</p>
+        <p className="mt-2 text-sm">{data.error}</p>
       </Card>
     );
   }
@@ -72,98 +73,69 @@ async function DashboardData({ days }: { days: number }) {
 
   return (
     <div className="space-y-6">
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <section aria-label="Analytics overview" className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="Active Users" value={overview.activeUsers.toLocaleString()} icon={Users} description={`Last ${days} days`} />
         <StatCard label="Sessions" value={overview.sessions.toLocaleString()} icon={MousePointerClick} description={`Last ${days} days`} />
         <StatCard label="Page Views" value={overview.screenPageViews.toLocaleString()} icon={Eye} description={`Last ${days} days`} />
-        <StatCard label="Engagement Rate" value={`${(overview.engagementRate * 100).toFixed(1)}%`} icon={Activity} description="Non-bounce sessions" />
-        <StatCard label="Avg. Session" value={`${Math.round(overview.averageSessionDuration)}s`} icon={Clock} description="Time on site" />
-      </div>
+        <StatCard label="Engagement Rate" value={`${(overview.engagementRate * 100).toFixed(1)}%`} icon={Activity} description="Engaged sessions" />
+        <StatCard label="Avg. Session" value={`${Math.round(overview.averageSessionDuration)}s`} icon={Clock} description="Average session duration" />
+      </section>
 
-      {/* Traffic Chart & Acquisition */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm">
-          <div className="flex items-center gap-2 mb-6">
-            <TrendingUp className="h-4 w-4 text-primary" />
-            <h2 className="font-bold text-lg">Traffic Trend</h2>
+      <section aria-label="Traffic analytics" className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="border-border/40 bg-card/60 p-4 shadow-sm backdrop-blur-xl sm:p-6 lg:col-span-2">
+          <div className="mb-6 flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h2 className="text-lg font-bold">Traffic Trend</h2>
           </div>
-          {/* 🟢 Use the dynamic component here */}
           <TrafficChart data={timeSeries} />
         </Card>
 
-        <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm">
-          <div className="flex items-center gap-2 mb-6">
-            <Globe className="h-4 w-4 text-primary" />
-            <h2 className="font-bold text-lg">Traffic Sources</h2>
+        <Card className="border-border/40 bg-card/60 p-4 shadow-sm backdrop-blur-xl sm:p-6">
+          <div className="mb-6 flex items-center gap-2">
+            <Globe className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h2 className="text-lg font-bold">Traffic Sources</h2>
           </div>
           <div className="space-y-4">
             {acquisition.map((item) => (
-              <div key={item.channel} className="flex items-center justify-between">
+              <div key={item.channel} className="flex items-center justify-between gap-4">
                 <span className="text-sm font-medium text-muted-foreground">{item.channel}</span>
-                <span className="font-bold">{item.sessions.toLocaleString()}</span>
+                <span className="font-bold tabular-nums">{item.sessions.toLocaleString()}</span>
               </div>
             ))}
             {acquisition.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-4">No acquisition data yet.</p>
+              <p className="py-4 text-center text-sm text-muted-foreground">No acquisition data yet.</p>
             )}
           </div>
         </Card>
-      </div>
+      </section>
 
-      {/* Custom Events / Conversions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-blue-500/10 text-blue-500 rounded-xl">
-            <Briefcase className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground font-semibold uppercase">Apply Clicks</p>
-            <p className="text-2xl font-black">{events.click_apply.toLocaleString()}</p>
-          </div>
-        </Card>
-        <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-emerald-500/10 text-emerald-500 rounded-xl">
-            <UserPlus className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground font-semibold uppercase">New Sign Ups</p>
-            <p className="text-2xl font-black">{events.sign_up.toLocaleString()}</p>
-          </div>
-        </Card>
-        <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-purple-500/10 text-purple-500 rounded-xl">
-            <GraduationCap className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground font-semibold uppercase">Course Enrollments</p>
-            <p className="text-2xl font-black">{events.enrollment_success.toLocaleString()}</p>
-          </div>
-        </Card>
-      </div>
+      <section aria-label="Tracked events" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <EventCard label="Apply Clicks" value={events.click_apply} icon={Briefcase} iconClassName="bg-blue-500/10 text-blue-500" />
+        <EventCard label="New Sign Ups" value={events.sign_up} icon={UserPlus} iconClassName="bg-emerald-500/10 text-emerald-500" />
+        <EventCard label="Course Enrollments" value={events.enrollment_success} icon={GraduationCap} iconClassName="bg-purple-500/10 text-purple-500" />
+      </section>
 
-      {/* Top Pages Table */}
-      <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm">
-        <h2 className="font-bold text-lg mb-4">Top Landing Pages</h2>
+      <Card className="border-border/40 bg-card/60 p-4 shadow-sm backdrop-blur-xl sm:p-6">
+        <h2 className="mb-4 text-lg font-bold">Top Landing Pages</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="text-xs text-muted-foreground uppercase bg-muted/30">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/30 text-xs uppercase text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 rounded-tl-lg">Page Path</th>
-                <th className="px-4 py-3 text-right">Views</th>
-                <th className="px-4 py-3 text-right rounded-tr-lg">Unique Users</th>
+                <th scope="col" className="rounded-tl-lg px-4 py-3">Page Path</th>
+                <th scope="col" className="px-4 py-3 text-right">Views</th>
+                <th scope="col" className="rounded-tr-lg px-4 py-3 text-right">Unique Users</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
-              {topPages.map((page, i) => (
-                <tr key={i} className="hover:bg-muted/20">
-                  <td className="px-4 py-3 font-mono text-xs text-primary truncate max-w-[300px]">
-                    <a href={`https://aiseeker.online${page.path}`} target="_blank" rel="noreferrer" className="hover:underline">
+              {topPages.map((page) => (
+                <tr key={page.path} className="hover:bg-muted/20">
+                  <td className="max-w-[300px] truncate px-4 py-3 font-mono text-xs text-primary">
+                    <a href={`https://aiseeker.online${page.path}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
                       {page.path}
                     </a>
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold">{page.views.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right text-muted-foreground">{page.users.toLocaleString()}</td>
+                  <td className="px-4 py-3 text-right font-semibold tabular-nums">{page.views.toLocaleString()}</td>
+                  <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">{page.users.toLocaleString()}</td>
                 </tr>
               ))}
               {topPages.length === 0 && (
@@ -181,33 +153,67 @@ async function DashboardData({ days }: { days: number }) {
   );
 }
 
-function StatCard({ label, value, icon: Icon, description }: { label: string; value: string; icon: any; description: string }) {
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+  description,
+}: {
+  label: string;
+  value: string;
+  icon: LucideIcon;
+  description: string;
+}) {
   return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</span>
-        <Icon className="h-4 w-4 text-primary" />
+    <Card className="border-border/40 bg-card/60 p-4 shadow-sm backdrop-blur-xl">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
+        <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
       </div>
-      <div className="text-2xl font-black">{value}</div>
-      <p className="text-[10px] text-muted-foreground mt-1">{description}</p>
+      <div className="text-2xl font-black tabular-nums">{value}</div>
+      <p className="mt-1 text-[10px] text-muted-foreground">{description}</p>
+    </Card>
+  );
+}
+
+function EventCard({
+  label,
+  value,
+  icon: Icon,
+  iconClassName,
+}: {
+  label: string;
+  value: number;
+  icon: LucideIcon;
+  iconClassName: string;
+}) {
+  return (
+    <Card className="flex items-center gap-4 border-border/40 bg-card/60 p-6 shadow-sm backdrop-blur-xl">
+      <div className={`rounded-xl p-3 ${iconClassName}`}>
+        <Icon className="h-6 w-6" aria-hidden="true" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase text-muted-foreground">{label}</p>
+        <p className="text-2xl font-black tabular-nums">{value.toLocaleString()}</p>
+      </div>
     </Card>
   );
 }
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-32 bg-muted/40 rounded-xl" />
+    <div className="animate-pulse space-y-6" aria-label="Loading analytics">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        {[1, 2, 3, 4, 5].map((item) => (
+          <div key={item} className="h-32 rounded-xl bg-muted/40" />
         ))}
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 h-[400px] bg-muted/40 rounded-xl" />
-        <div className="h-[400px] bg-muted/40 rounded-xl" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="h-[400px] rounded-xl bg-muted/40 lg:col-span-2" />
+        <div className="h-[400px] rounded-xl bg-muted/40" />
       </div>
-      <div className="h-24 bg-muted/40 rounded-xl" />
-      <div className="h-96 bg-muted/40 rounded-xl" />
+      <div className="h-24 rounded-xl bg-muted/40" />
+      <div className="h-96 rounded-xl bg-muted/40" />
     </div>
   );
 }
