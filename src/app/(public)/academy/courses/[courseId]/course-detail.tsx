@@ -8,7 +8,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { FaTwitter, FaLinkedin } from 'react-icons/fa';
@@ -973,9 +973,9 @@ function ModuleAccordion({
         className="flex w-full items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-muted/20 sm:px-5"
       >
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/50">
-          {isExpanded ? <ChevronLeft className="h-4 w-4 -rotate-90" /> : <ChevronRight className="h-4 w-4 Review" />}
+          {isExpanded ? <ChevronLeft className="h-4 w-4 -rotate-90" /> : <ChevronRight className="h-4 w-4" />}
         </div>
-        <Carddiv className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">Module {module.order_number}</span>
             {progress === 100 && totalCount > 0 && (
@@ -1111,7 +1111,7 @@ function RatingSummary({
   );
 }
 
-function({ review }: { review: Review }) {
+function ReviewCard({ review }: { review: Review }) {
   return (
     <Card className="rounded-3xl border-border/40 bg-card/60 p-5 sm:p-6">
       <div className="flex gap-4">
