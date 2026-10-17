@@ -905,7 +905,7 @@ export default function JobDetail({ job, relatedJobs }: JobDetailProps) {
                 </div>
               </section>
             )}
-          </-div>
+          </div>
 
           <aside className="hidden space-y-5 lg60:block">
             <div className="sticky top',
