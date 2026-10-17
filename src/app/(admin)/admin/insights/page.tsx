@@ -2,7 +2,7 @@
 import { Suspense } from 'react';
 import { getAnalyticsDashboard } from '@/lib/actions/admin/analytics/get-insights';
 import { Card } from '@/components/ui/card';
-import { Users, MousePointerClick, Eye, Clock, Activity } from 'lucide-react';
+import { Users, MousePointerClick, Eye, Clock, Activity, Briefcase, GraduationCap, UserPlus } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,6 @@ export default function InsightsPage() {
       </div>
 
       <Suspense fallback={<DashboardSkeleton />}>
-        {/* We pass 30 days by default. You can add a client-side date picker later */}
         <DashboardData days={30} />
       </Suspense>
     </div>
@@ -38,7 +37,7 @@ async function DashboardData({ days }: { days: number }) {
     );
   }
 
-  const { overview, topPages } = data;
+  const { overview, topPages, events } = data;
 
   return (
     <div className="space-y-6">
@@ -74,6 +73,37 @@ async function DashboardData({ days }: { days: number }) {
           icon={Clock}
           description="Time on site"
         />
+      </div>
+
+      {/* 🟢 NEW: Custom Events / Conversions */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm flex items-center gap-4">
+          <div className="p-3 bg-blue-500/10 text-blue-500 rounded-xl">
+            <Briefcase className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-semibold uppercase">Apply Clicks</p>
+            <p className="text-2xl font-black">{events.click_apply.toLocaleString()}</p>
+          </div>
+        </Card>
+        <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm flex items-center gap-4">
+          <div className="p-3 bg-emerald-500/10 text-emerald-500 rounded-xl">
+            <UserPlus className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-semibold uppercase">New Sign Ups</p>
+            <p className="text-2xl font-black">{events.sign_up.toLocaleString()}</p>
+          </div>
+        </Card>
+        <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm flex items-center gap-4">
+          <div className="p-3 bg-purple-500/10 text-purple-500 rounded-xl">
+            <GraduationCap className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-semibold uppercase">Course Enrollments</p>
+            <p className="text-2xl font-black">{events.enrollment_success.toLocaleString()}</p>
+          </div>
+        </Card>
       </div>
 
       {/* Top Pages Table */}
@@ -136,6 +166,7 @@ function DashboardSkeleton() {
           <div key={i} className="h-32 bg-muted/40 rounded-xl" />
         ))}
       </div>
+      <div className="h-24 bg-muted/40 rounded-xl" />
       <div className="h-96 bg-muted/40 rounded-xl" />
     </div>
   );
