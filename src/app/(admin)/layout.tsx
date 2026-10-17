@@ -1,5 +1,5 @@
 // src/app/(admin)/layout.tsx
-//
+// 
 // Server-side admin guard.
 //
 // This layout wraps every route under /admin/* and runs on the
