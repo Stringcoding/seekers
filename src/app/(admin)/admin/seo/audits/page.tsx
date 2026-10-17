@@ -22,6 +22,12 @@ import {
   PlayCircle,
   ChevronDown,
   ChevronUp,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  History,
+  Camera,
+  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -63,6 +69,14 @@ import {
   type CrawlPage,
   type CrawlLink,
 } from '@/lib/actions/admin/seo/get-crawl-results';
+import { captureSnapshot } from '@/lib/actions/admin/seo/capture-snapshot';
+import {
+  getSnapshotDiff,
+  getSnapshots,
+  type AuditSnapshot,
+  type SnapshotDiff,
+} from '@/lib/actions/admin/seo/get-snapshots';
+import { scoreBand } from '@/lib/seo/score';
 import type { SeoAuditResult } from '@/types/seo';
 
 const SEVERITY_CONFIG: Record<
@@ -97,9 +111,6 @@ const CATEGORY_CONFIG: Record<string, string> = {
   content: 'Content',
 };
 
-// ------------------------------------------------------------
-// Core Web Vitals thresholds (per Google)
-// ------------------------------------------------------------
 type MetricStatus = 'good' | 'ni' | 'poor' | 'unknown';
 
 function lcpStatus(ms: number | null): MetricStatus {
@@ -140,6 +151,14 @@ const STATUS_BG: Record<MetricStatus, string> = {
   unknown: 'bg-muted-foreground/40',
 };
 
+const SCORE_BAND_COLORS: Record<string, string> = {
+  excellent: 'text-emerald-500',
+  good: 'text-emerald-500',
+  fair: 'text-amber-500',
+  poor: 'text-orange-500',
+  critical: 'text-rose-500',
+};
+
 export default function AuditsPage() {
   const { addSuccess, addError } = useToast();
 
@@ -155,7 +174,7 @@ export default function AuditsPage() {
   >('all');
   const [resolving, setResolving] = useState<string | null>(null);
 
-  // Phase B state
+  // Phase B
   const [psiRunning, setPsiRunning] = useState(false);
   const [psiResults, setPsiResults] = useState<PageSpeedResult[]>([]);
   const [psiLastRun, setPsiLastRun] = useState<string | null>(null);
@@ -166,7 +185,7 @@ export default function AuditsPage() {
   const [psiActionLoading, setPsiActionLoading] = useState<string | null>(null);
   const [psiCleaning, setPsiCleaning] = useState(false);
 
-  // Phase C state
+  // Phase C
   const [crawlStarting, setCrawlStarting] = useState(false);
   const [crawlRun, setCrawlRun] = useState<CrawlRun | null>(null);
   const [crawlQueue, setCrawlQueue] = useState<{
@@ -181,23 +200,35 @@ export default function AuditsPage() {
   const [crawlBroken, setCrawlBroken] = useState<CrawlLink[]>([]);
   const [crawlExpanded, setCrawlExpanded] = useState(false);
 
+  // Phase D
+  const [snapshotDiff, setSnapshotDiff] = useState<SnapshotDiff | null>(null);
+  const [snapshots, setSnapshots] = useState<AuditSnapshot[]>([]);
+  const [snapshotting, setSnapshotting] = useState(false);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [breakdownExpanded, setBreakdownExpanded] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
-    const [summaryData, resultsData, psi, psiLast, crawl] = await Promise.all([
-      getAuditSummary(),
-      getAuditResults({
-        severity: severityFilter,
-        category: categoryFilter,
-      }),
-      getLatestPageSpeedResults(),
-      getPageSpeedLastRun(),
-      getLatestCrawlRun(),
-    ]);
+    const [summaryData, resultsData, psi, psiLast, crawl, diff, snaps] =
+      await Promise.all([
+        getAuditSummary(),
+        getAuditResults({
+          severity: severityFilter,
+          category: categoryFilter,
+        }),
+        getLatestPageSpeedResults(),
+        getPageSpeedLastRun(),
+        getLatestCrawlRun(),
+        getSnapshotDiff(),
+        getSnapshots(20),
+      ]);
     setSummary(summaryData);
     setResults(resultsData);
     setPsiResults(psi);
     setPsiLastRun(psiLast);
     setCrawlRun(crawl);
+    setSnapshotDiff(diff);
+    setSnapshots(snaps);
 
     if (crawl) {
       const [queue, pages, links] = await Promise.all([
@@ -271,7 +302,6 @@ export default function AuditsPage() {
     }
   };
 
-  // Phase B handlers
   const handleResolvePsi = async (id: string) => {
     setPsiActionLoading(id);
     const res = await resolvePageSpeedResult(id);
@@ -400,7 +430,6 @@ export default function AuditsPage() {
     addSuccess(`Exported ${filtered.length} rows to CSV.`);
   };
 
-  // Phase C handlers
   const handleStartCrawl = async () => {
     setCrawlStarting(true);
     const res = await startCrawl(300);
@@ -429,11 +458,27 @@ export default function AuditsPage() {
     }
   };
 
+  const handleCaptureSnapshot = async () => {
+    setSnapshotting(true);
+    const res = await captureSnapshot({ captureType: 'manual' });
+    setSnapshotting(false);
+
+    if (res.success) {
+      addSuccess(
+        res.alreadyExists
+          ? 'Snapshot already exists for this run.'
+          : `Snapshot captured. Score: ${res.score ?? '—'}/100`,
+      );
+      load();
+    } else {
+      addError(res.error ?? 'Snapshot failed');
+    }
+  };
+
   const lastRunLabel = summary?.lastRunAt
     ? new Date(summary.lastRunAt).toLocaleString()
     : 'Never';
 
-  // Grouped + filtered PageSpeed results
   const psiGrouped = useMemo(() => {
     const filtered = psiResults.filter((r) => {
       if (psiStrategyFilter !== 'all' && r.strategy !== psiStrategyFilter)
@@ -453,7 +498,6 @@ export default function AuditsPage() {
     [psiResults],
   );
 
-  // Crawl derived values
   const crawlProblemPages = useMemo(
     () =>
       crawlPages.filter(
@@ -465,6 +509,11 @@ export default function AuditsPage() {
       ),
     [crawlPages],
   );
+
+  const latestSnapshot = snapshotDiff?.current ?? null;
+  const band = latestSnapshot
+    ? scoreBand(latestSnapshot.seo_health_score)
+    : 'poor';
 
   return (
     <div className="space-y-6 pb-12">
@@ -482,6 +531,25 @@ export default function AuditsPage() {
 
         <div className="flex flex-col sm:flex-row gap-2">
           <Button
+            onClick={handleCaptureSnapshot}
+            disabled={snapshotting}
+            variant="outline"
+            className="gap-2 rounded-xl font-semibold"
+          >
+            {snapshotting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Capturing...
+              </>
+            ) : (
+              <>
+                <Camera className="h-4 w-4" />
+                Snapshot Now
+              </>
+            )}
+          </Button>
+
+          <Button
             onClick={handleRunPageSpeed}
             disabled={psiRunning}
             variant="outline"
@@ -495,7 +563,7 @@ export default function AuditsPage() {
             ) : (
               <>
                 <Gauge className="h-4 w-4" />
-                Run PageSpeed Audit
+                Run PageSpeed
               </>
             )}
           </Button>
@@ -519,6 +587,323 @@ export default function AuditsPage() {
           </Button>
         </div>
       </div>
+
+      {/* ============================================================
+          PHASE D — SEO Health Score + Diff
+          ============================================================ */}
+      {latestSnapshot && (
+        <Card className="p-5 bg-card/60 backdrop-blur-2xl border border-border/40 rounded-2xl shadow-xl">
+          <div className="flex flex-col md:flex-row md:items-start gap-6">
+            {/* Big score */}
+            <div className="flex-shrink-0 text-center md:text-left">
+              <div className="flex items-center gap-2 mb-1">
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  AI Seeker SEO Health Score
+                </p>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span
+                  className={cn(
+                    'text-5xl font-black tracking-tight',
+                    SCORE_BAND_COLORS[band],
+                  )}
+                >
+                  {latestSnapshot.seo_health_score ?? '—'}
+                </span>
+                <span className="text-sm text-muted-foreground">/ 100</span>
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-1">
+                Formula {latestSnapshot.formula_version} ·{' '}
+                {latestSnapshot.capture_type}
+              </p>
+
+              {/* Delta vs previous */}
+              {snapshotDiff?.previous && snapshotDiff.scoreDelta !== null && (
+                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border/40 bg-background/50 px-3 py-1">
+                  {snapshotDiff.scoreDelta > 0 ? (
+                    <>
+                      <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
+                      <span className="text-xs font-bold text-emerald-500">
+                        +{snapshotDiff.scoreDelta}
+                      </span>
+                    </>
+                  ) : snapshotDiff.scoreDelta < 0 ? (
+                    <>
+                      <TrendingDown className="h-3.5 w-3.5 text-rose-500" />
+                      <span className="text-xs font-bold text-rose-500">
+                        {snapshotDiff.scoreDelta}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Minus className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="text-xs font-bold text-muted-foreground">
+                        No change
+                      </span>
+                    </>
+                  )}
+                  <span className="text-[10px] text-muted-foreground">
+                    vs previous
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Breakdown preview */}
+            <div className="flex-1 min-w-0">
+              <button
+                onClick={() => setBreakdownExpanded((v) => !v)}
+                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 mb-3"
+              >
+                {breakdownExpanded ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+                {breakdownExpanded ? 'Hide' : 'Show'} score breakdown
+              </button>
+
+              {/* Compact issue counts */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <ScoreCount
+                  label="Critical"
+                  value={latestSnapshot.critical_count}
+                  delta={
+                    snapshotDiff?.severityChanges.critical ?? null
+                  }
+                  tone="critical"
+                />
+                <ScoreCount
+                  label="High"
+                  value={latestSnapshot.high_count}
+                  delta={snapshotDiff?.severityChanges.high ?? null}
+                  tone="high"
+                />
+                <ScoreCount
+                  label="Medium"
+                  value={latestSnapshot.medium_count}
+                  delta={snapshotDiff?.severityChanges.medium ?? null}
+                  tone="medium"
+                />
+                <ScoreCount
+                  label="Low"
+                  value={latestSnapshot.low_count}
+                  delta={snapshotDiff?.severityChanges.low ?? null}
+                  tone="low"
+                />
+              </div>
+
+              {/* Full breakdown */}
+              {breakdownExpanded && latestSnapshot.score_breakdown && (
+                <div className="mt-4 rounded-lg border border-border/30 bg-background/40 p-3 text-[11px] font-mono space-y-1">
+                  <BreakdownRow
+                    label="Base"
+                    value={
+                      (latestSnapshot.score_breakdown as any).base ?? 100
+                    }
+                  />
+                  <BreakdownRow
+                    label={`Critical (${latestSnapshot.critical_count})`}
+                    value={
+                      (latestSnapshot.score_breakdown as any)
+                        .criticalPenalty ?? 0
+                    }
+                  />
+                  <BreakdownRow
+                    label={`High (${latestSnapshot.high_count})`}
+                    value={
+                      (latestSnapshot.score_breakdown as any).highPenalty ?? 0
+                    }
+                  />
+                  <BreakdownRow
+                    label={`Medium (${latestSnapshot.medium_count})`}
+                    value={
+                      (latestSnapshot.score_breakdown as any).mediumPenalty ??
+                      0
+                    }
+                  />
+                  <BreakdownRow
+                    label={`Low (${latestSnapshot.low_count})`}
+                    value={
+                      (latestSnapshot.score_breakdown as any).lowPenalty ?? 0
+                    }
+                  />
+                  <BreakdownRow
+                    label={`Broken links (${latestSnapshot.broken_link_count})`}
+                    value={
+                      (latestSnapshot.score_breakdown as any)
+                        .brokenLinkPenalty ?? 0
+                    }
+                  />
+                  <BreakdownRow
+                    label={`Crawl failures (${latestSnapshot.crawl_failure_count})`}
+                    value={
+                      (latestSnapshot.score_breakdown as any)
+                        .crawlFailurePenalty ?? 0
+                    }
+                  />
+                  <BreakdownRow
+                    label={
+                      (latestSnapshot.score_breakdown as any)
+                        .pagespeedAvailable
+                        ? `PageSpeed avg ${latestSnapshot.pagespeed_avg_score?.toFixed(0) ?? '—'}`
+                        : 'PageSpeed (unavailable)'
+                    }
+                    value={
+                      (latestSnapshot.score_breakdown as any)
+                        .pagespeedPenalty ?? null
+                    }
+                    unavailable={
+                      !(latestSnapshot.score_breakdown as any)
+                        .pagespeedAvailable
+                    }
+                  />
+                  <div className="border-t border-border/30 mt-2 pt-2">
+                    <BreakdownRow
+                      label="Final score"
+                      value={latestSnapshot.seo_health_score}
+                      bold
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Compatibility / discovery notes */}
+              {snapshotDiff?.compatibilityNote && (
+                <p className="mt-3 text-[11px] text-amber-600">
+                  ⚠️ {snapshotDiff.compatibilityNote}
+                </p>
+              )}
+              {snapshotDiff?.discoveryNote && (
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  ℹ️ {snapshotDiff.discoveryNote}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Diff summary */}
+          {snapshotDiff?.previous && (
+            <div className="mt-5 pt-4 border-t border-border/40 grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <DiffChip
+                label="New issues"
+                value={snapshotDiff.newIssues.length}
+                tone="bad"
+              />
+              <DiffChip
+                label="Resolved"
+                value={snapshotDiff.resolvedIssues.length}
+                tone="good"
+              />
+              <DiffChip
+                label="Still open"
+                value={snapshotDiff.stillOpenIssues.length}
+                tone="neutral"
+              />
+              <DiffChip
+                label="New broken links"
+                value={snapshotDiff.newLinks.length}
+                tone="bad"
+              />
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* ============================================================
+          PHASE D — Snapshot history
+          ============================================================ */}
+      {snapshots.length > 0 && (
+        <Card className="p-5 bg-card/60 backdrop-blur-2xl border border-border/40 rounded-2xl shadow-xl">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-3">
+              <History className="h-4 w-4 text-primary" />
+              <div>
+                <p className="text-sm font-bold">Snapshot History</p>
+                <p className="text-xs text-muted-foreground">
+                  {snapshots.length} snapshot
+                  {snapshots.length === 1 ? '' : 's'} recorded
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setHistoryExpanded((v) => !v)}
+              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+            >
+              {historyExpanded ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+              {historyExpanded ? 'Hide' : 'Show'} all
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            {snapshots
+              .slice(0, historyExpanded ? undefined : 3)
+              .map((snap, idx) => {
+                const prev = snapshots[idx + 1];
+                const delta =
+                  prev &&
+                  snap.seo_health_score !== null &&
+                  prev.seo_health_score !== null
+                    ? snap.seo_health_score - prev.seo_health_score
+                    : null;
+
+                return (
+                  <div
+                    key={snap.id}
+                    className="flex items-center justify-between rounded-lg border border-border/30 bg-background/40 px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={cn(
+                          'font-black text-base tabular-nums',
+                          SCORE_BAND_COLORS[scoreBand(snap.seo_health_score)],
+                        )}
+                      >
+                        {snap.seo_health_score ?? '—'}
+                      </span>
+                      <span className="text-muted-foreground truncate">
+                        {new Date(snap.captured_at).toLocaleString()}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className="rounded-md text-[9px] font-semibold"
+                      >
+                        {snap.capture_type}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+                      <span>C {snap.critical_count}</span>
+                      <span>H {snap.high_count}</span>
+                      <span>M {snap.medium_count}</span>
+                      <span>L {snap.low_count}</span>
+                      {delta !== null && (
+                        <span
+                          className={cn(
+                            'font-bold tabular-nums',
+                            delta > 0
+                              ? 'text-emerald-500'
+                              : delta < 0
+                                ? 'text-rose-500'
+                                : 'text-muted-foreground',
+                          )}
+                        >
+                          {delta > 0 ? '+' : ''}
+                          {delta}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </Card>
+      )}
 
       {/* Summary cards */}
       {summary && (
@@ -613,9 +998,7 @@ export default function AuditsPage() {
         </div>
       </Card>
 
-      {/* ============================================================
-          PHASE C — Crawler
-          ============================================================ */}
+      {/* Phase C — Crawler */}
       <Card className="p-5 bg-card/60 backdrop-blur-2xl border border-border/40 rounded-2xl shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
@@ -678,7 +1061,6 @@ export default function AuditsPage() {
           </p>
         ) : (
           <>
-            {/* Progress bar */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold">
@@ -707,7 +1089,6 @@ export default function AuditsPage() {
               </div>
             </div>
 
-            {/* Summary chips */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
               <div className="rounded-lg border border-border/30 bg-background/40 px-3 py-2">
                 <p className="text-[10px] uppercase text-muted-foreground">
@@ -741,7 +1122,6 @@ export default function AuditsPage() {
               </div>
             </div>
 
-            {/* Expand toggle */}
             {crawlPages.length > 0 && (
               <button
                 onClick={() => setCrawlExpanded((v) => !v)}
@@ -759,7 +1139,6 @@ export default function AuditsPage() {
 
             {crawlExpanded && (
               <div className="mt-3 space-y-3">
-                {/* Broken links */}
                 {crawlBroken.length > 0 && (
                   <div className="rounded-lg border border-rose-500/20 bg-rose-500/[0.03] p-3">
                     <p className="text-xs font-bold text-rose-600 mb-2">
@@ -781,7 +1160,6 @@ export default function AuditsPage() {
                   </div>
                 )}
 
-                {/* Pages with problems */}
                 {crawlProblemPages.length > 0 && (
                   <div className="rounded-lg border border-border/30 bg-background/40 p-3">
                     <p className="text-xs font-bold mb-2">
@@ -816,11 +1194,8 @@ export default function AuditsPage() {
         )}
       </Card>
 
-      {/* ============================================================
-          PHASE B — PageSpeed Insights
-          ============================================================ */}
+      {/* Phase B — PageSpeed */}
       <Card className="p-5 bg-card/60 backdrop-blur-2xl border border-border/40 rounded-2xl shadow-xl">
-        {/* Card header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
             <Gauge className="h-4 w-4 text-primary" />
@@ -864,7 +1239,6 @@ export default function AuditsPage() {
                 size="sm"
                 onClick={() => setPsiShowResolved((v) => !v)}
                 className="h-9 rounded-lg gap-1.5 text-xs font-semibold"
-                title="Toggle resolved visibility"
               >
                 <Check className="h-3.5 w-3.5" />
                 {psiShowResolved ? 'Hiding nothing' : 'Resolved hidden'}
@@ -902,7 +1276,6 @@ export default function AuditsPage() {
                 onClick={handleClearAll}
                 disabled={psiCleaning}
                 className="h-9 rounded-lg gap-1.5 text-xs font-semibold text-destructive hover:text-destructive"
-                title="Delete ALL PageSpeed results"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Clear
@@ -913,8 +1286,7 @@ export default function AuditsPage() {
 
         {psiResults.length === 0 ? (
           <p className="text-xs text-muted-foreground py-6 text-center">
-            No PageSpeed data yet. Click &ldquo;Run PageSpeed Audit&rdquo; to
-            fetch.
+            No PageSpeed data yet. Click &ldquo;Run PageSpeed&rdquo; to fetch.
           </p>
         ) : Object.keys(psiGrouped).length === 0 ? (
           <p className="text-xs text-muted-foreground py-6 text-center">
@@ -981,7 +1353,116 @@ export default function AuditsPage() {
 }
 
 // ============================================================
-// SUB-COMPONENTS
+// Phase D subcomponents
+// ============================================================
+
+function ScoreCount({
+  label,
+  value,
+  delta,
+  tone,
+}: {
+  label: string;
+  value: number;
+  delta: number | null;
+  tone: 'critical' | 'high' | 'medium' | 'low';
+}) {
+  const toneClass: Record<string, string> = {
+    critical: 'text-destructive',
+    high: 'text-orange-600',
+    medium: 'text-amber-600',
+    low: 'text-blue-600',
+  };
+  return (
+    <div className="rounded-lg border border-border/30 bg-background/40 px-3 py-2">
+      <p className="text-[10px] uppercase text-muted-foreground tracking-wider">
+        {label}
+      </p>
+      <div className="flex items-baseline gap-1.5">
+        <p className={cn('text-lg font-black tabular-nums', toneClass[tone])}>
+          {value}
+        </p>
+        {delta !== null && delta !== 0 && (
+          <span
+            className={cn(
+              'text-[10px] font-bold',
+              delta < 0 ? 'text-emerald-500' : 'text-rose-500',
+            )}
+          >
+            {delta > 0 ? '+' : ''}
+            {delta}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function BreakdownRow({
+  label,
+  value,
+  bold = false,
+  unavailable = false,
+}: {
+  label: string;
+  value: number | null;
+  bold?: boolean;
+  unavailable?: boolean;
+}) {
+  const display = unavailable
+    ? 'n/a'
+    : value === null
+      ? '—'
+      : value > 0
+        ? `+${value}`
+        : String(value);
+
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-muted-foreground">{label}</span>
+      <span
+        className={cn(
+          'tabular-nums',
+          bold && 'font-bold',
+          unavailable && 'text-muted-foreground italic',
+          !unavailable && value !== null && value < 0 && 'text-rose-500',
+          !unavailable && value !== null && value > 0 && 'text-emerald-500',
+        )}
+      >
+        {display}
+      </span>
+    </div>
+  );
+}
+
+function DiffChip({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: 'good' | 'bad' | 'neutral';
+}) {
+  const toneClass: Record<string, string> = {
+    good: 'text-emerald-500',
+    bad: 'text-rose-500',
+    neutral: 'text-muted-foreground',
+  };
+  return (
+    <div className="rounded-lg border border-border/30 bg-background/40 px-3 py-2">
+      <p className="text-[10px] uppercase text-muted-foreground tracking-wider">
+        {label}
+      </p>
+      <p className={cn('text-sm font-bold tabular-nums', toneClass[tone])}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+// ============================================================
+// Existing subcomponents (unchanged)
 // ============================================================
 
 function SummaryCard({
@@ -1180,10 +1661,6 @@ function AuditResultCard({
   );
 }
 
-// ============================================================
-// Phase B — PageSpeed UI
-// ============================================================
-
 function MetricChip({
   label,
   value,
@@ -1339,9 +1816,4 @@ function PageSpeedStrategyCard({
         </>
       ) : (
         <p className="text-xs text-muted-foreground">
-          {result.error_message ?? 'No data'}
-        </p>
-      )}
-    </div>
-  );
-}
+          {result.error_message ?? 'No data
