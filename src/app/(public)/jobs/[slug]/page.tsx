@@ -483,6 +483,28 @@ export default async function JobDetailPage({
   // ----------------------------------------------------------
   // JSON-LD: JobPosting
   // ----------------------------------------------------------
+  
+  // 1. Map employment types to Google's allowed Enums
+  const employmentTypeMap: Record<string, string> = {
+    'full-time': 'FULL_TIME',
+    'part-time': 'PART_TIME',
+    'contract': 'CONTRACTOR',
+    'freelance': 'CONTRACTOR',
+    'one-time-gig': 'TEMPORARY',
+  };
+  const schemaEmploymentType = job.employment_type 
+    ? employmentTypeMap[job.employment_type] || 'OTHER'
+    : 'OTHER';
+
+  // 2. Format country codes into readable names (Google requirement)
+  const formatCountryForSchema = (code: string) => {
+    try {
+      return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code;
+    } catch {
+      return code;
+    }
+  };
+
   const jobPostingSchema = {
     '@context': 'https://schema.org',
     '@type': 'JobPosting',
@@ -494,9 +516,7 @@ export default async function JobDetailPage({
           validThrough: job.expires_at ?? job.application_deadline ?? undefined,
         }
       : {}),
-    employmentType: job.employment_type
-      ? [job.employment_type.toUpperCase().replace(/-/g, '_')]
-      : undefined,
+    employmentType: schemaEmploymentType,
     hiringOrganization: job.company
       ? {
           '@type': 'Organization',
@@ -507,6 +527,8 @@ export default async function JobDetailPage({
           ...(job.company.logo_url ? { logo: job.company.logo_url } : {}),
         }
       : { '@type': 'Organization', name: 'AI Seeker' },
+      
+    // 3. Handle Location correctly (Remote vs On-site)
     ...(job.is_worldwide
       ? {
           jobLocationType: 'TELECOMMUTE',
@@ -514,18 +536,30 @@ export default async function JobDetailPage({
             { '@type': 'Country', name: 'Worldwide' },
           ],
         }
-      : job.countries.length > 0
+      : job.is_remote
         ? {
-            jobLocationType: job.is_remote ? 'TELECOMMUTE' : undefined,
-            applicantLocationRequirements: job.countries.map((code) => ({
-              '@type': 'Country',
-              name: code,
-            })),
+            jobLocationType: 'TELECOMMUTE',
+            ...(job.countries.length > 0
+              ? {
+                  applicantLocationRequirements: job.countries.map((code) => ({
+                    '@type': 'Country',
+                    name: formatCountryForSchema(code),
+                  })),
+                }
+              : {}),
           }
-        : {}),
-    ...(job.is_remote && !job.is_worldwide
-      ? { jobLocationType: 'TELECOMMUTE' }
-      : {}),
+        : {
+            // Required for non-remote jobs
+            jobLocation: {
+              '@type': 'Place',
+              address: {
+                '@type': 'PostalAddress',
+                addressLocality: job.location || 'Remote',
+                addressCountry: job.countries[0] || 'US',
+              },
+            },
+          }),
+          
     ...(job.salary_min || job.salary_max
       ? {
           baseSalary: {
