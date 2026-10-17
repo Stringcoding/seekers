@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  NotebookPen,
   LayoutDashboard,
   Users,
   Briefcase,
@@ -56,6 +57,11 @@ const NAV_ITEMS: NavEntry[] = [
     href: '/admin',
     icon: <LayoutDashboard className="h-4 w-4" />,
     exact: true,
+  },
+    {
+    label: 'Academy',
+    href: '/admin/academy',
+    icon: <NotebookPen className="h-4 w-4" />,
   },
   {
     label: 'Users',
