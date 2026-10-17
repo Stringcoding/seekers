@@ -618,7 +618,6 @@ export default function AuditsPage() {
                 {latestSnapshot.capture_type}
               </p>
 
-              {/* Delta vs previous */}
               {snapshotDiff?.previous && snapshotDiff.scoreDelta !== null && (
                 <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border/40 bg-background/50 px-3 py-1">
                   {snapshotDiff.scoreDelta > 0 ? (
@@ -650,7 +649,7 @@ export default function AuditsPage() {
               )}
             </div>
 
-            {/* Breakdown preview */}
+            {/* Breakdown */}
             <div className="flex-1 min-w-0">
               <button
                 onClick={() => setBreakdownExpanded((v) => !v)}
@@ -664,14 +663,11 @@ export default function AuditsPage() {
                 {breakdownExpanded ? 'Hide' : 'Show'} score breakdown
               </button>
 
-              {/* Compact issue counts */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <ScoreCount
                   label="Critical"
                   value={latestSnapshot.critical_count}
-                  delta={
-                    snapshotDiff?.severityChanges.critical ?? null
-                  }
+                  delta={snapshotDiff?.severityChanges.critical ?? null}
                   tone="critical"
                 />
                 <ScoreCount
@@ -694,7 +690,6 @@ export default function AuditsPage() {
                 />
               </div>
 
-              {/* Full breakdown */}
               {breakdownExpanded && latestSnapshot.score_breakdown && (
                 <div className="mt-4 rounded-lg border border-border/30 bg-background/40 p-3 text-[11px] font-mono space-y-1">
                   <BreakdownRow
@@ -769,7 +764,6 @@ export default function AuditsPage() {
                 </div>
               )}
 
-              {/* Compatibility / discovery notes */}
               {snapshotDiff?.compatibilityNote && (
                 <p className="mt-3 text-[11px] text-amber-600">
                   ⚠️ {snapshotDiff.compatibilityNote}
@@ -783,7 +777,6 @@ export default function AuditsPage() {
             </div>
           </div>
 
-          {/* Diff summary */}
           {snapshotDiff?.previous && (
             <div className="mt-5 pt-4 border-t border-border/40 grid grid-cols-2 sm:grid-cols-4 gap-2">
               <DiffChip
@@ -1462,7 +1455,7 @@ function DiffChip({
 }
 
 // ============================================================
-// Existing subcomponents (unchanged)
+// Existing subcomponents (Phase A + B)
 // ============================================================
 
 function SummaryCard({
@@ -1816,4 +1809,9 @@ function PageSpeedStrategyCard({
         </>
       ) : (
         <p className="text-xs text-muted-foreground">
-          {result.error_message ?? 'No data
+          {result.error_message ?? 'No data'}
+        </p>
+      )}
+    </div>
+  );
+}
