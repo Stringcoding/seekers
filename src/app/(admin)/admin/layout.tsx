@@ -1,4 +1,4 @@
-// src/app/(admin)/admin/layout.tsx
+// src/app/(admin)/admin/layout.tsx 
 //
 // Top-level admin layout.
 //
