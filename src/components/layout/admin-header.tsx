@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   Users,
@@ -129,6 +129,7 @@ function isActive(
 
 export function AdminHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, signOut } = useAuth();
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -260,25 +261,31 @@ export function AdminHeader() {
                   </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link
-                    href="/dashboard"
-                    className="flex items-center gap-2 cursor-pointer"
-                  >
-                    <UserIcon className="h-3.5 w-3.5" />
-                    My Dashboard
-                  </Link>
+
+                <DropdownMenuItem
+                  className="flex items-center gap-2 cursor-pointer"
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    router.push('/dashboard');
+                  }}
+                >
+                  <UserIcon className="h-3.5 w-3.5" />
+                  My Dashboard
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link
-                    href="/admin/settings"
-                    className="flex items-center gap-2 cursor-pointer"
-                  >
-                    <Settings className="h-3.5 w-3.5" />
-                    Settings
-                  </Link>
+
+                <DropdownMenuItem
+                  className="flex items-center gap-2 cursor-pointer"
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    router.push('/admin/settings');
+                  }}
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  Settings
                 </DropdownMenuItem>
+
                 <DropdownMenuSeparator />
+
                 <DropdownMenuItem
                   onSelect={(event) => {
                     event.preventDefault();
