@@ -71,6 +71,9 @@ import {
   isJobEligibleForCountry,
 } from '@/lib/utils/country';
 
+// 🟢 GA4 IMPORT
+import { trackEvent } from '@/lib/analytics/track';
+
 import {
   Dialog,
   DialogContent,
@@ -465,6 +468,14 @@ export default function JobDetail({ job, relatedJobs }: JobDetailProps) {
         addInfo('Application details are not available. Please check the company website.');
         return;
       }
+
+      // 🟢 ADD THIS GA4 TRACKING EVENT
+      trackEvent('click_apply', {
+        job_id: job.id,
+        job_title: job.title,
+        company: job.company?.name || 'Unknown',
+        employment_type: job.employment_type,
+      });
 
       window.open(target, '_blank', 'noopener,noreferrer');
     } catch (err) {
@@ -894,11 +905,13 @@ export default function JobDetail({ job, relatedJobs }: JobDetailProps) {
                 </div>
               </section>
             )}
-          </div>
+          </-div>
 
-          <aside className="hidden space-y-5 lg:block">
-            <div className="sticky top-[78px] space-y-5">
-              <Card className="overflow-hidden rounded-[28px] border-border/60 bg-card/80 shadow-xl backdrop-blur-xl">
+          <aside className="hidden space-y-5 lg60:block">
+            <div className="sticky top',
+-[78px] space-y-5">
+              <Card                    className="overflow-hidden rounded-[28px] border-border/ )}
+60 bg-card/80 shadow-xl                  backdrop-blur-xl">
                 <div className="border-b border-border/50 p-6">
                   <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Compensation</p>
                   <p className="mt-1 break-words text-2xl font-black tracking-tight">{formatSalaryDisplay(job)}</p>
@@ -925,9 +938,7 @@ export default function JobDetail({ job, relatedJobs }: JobDetailProps) {
                     disabled={isApplying || !canApply}
                     className={cn(
                       'h-13 w-full rounded-2xl text-sm font-black shadow-lg transition-all',
-                      canApply ? 'shadow-primary/20 hover:-translate-y-0.5 hover:shadow-primary/30' : 'cursor-not-allowed opacity-60',
-                    )}
-                  >
+                      canApply ? 'shadow-primary/20 hover:-translate-y-0.5 hover:shadow-primary/30' : 'cursor-not-allowed opacity >
                     {isApplying ? (
                       <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Opening application...</>
                     ) : expired ? (
