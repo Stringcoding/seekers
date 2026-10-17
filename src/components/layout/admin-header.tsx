@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  brain,
   LayoutDashboard,
   Users,
   Briefcase,
@@ -99,7 +100,7 @@ const NAV_ITEMS: NavEntry[] = [
   },
   {
     label: 'Analytics',
-    href: '/admin/analytics',
+    href: '/admin/seo',
     icon: <BarChart3 className="h-4 w-4" />,
   },
   {
