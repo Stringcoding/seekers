@@ -1,6 +1,6 @@
 // src/app/(admin)/layout.tsx
 // 
-// this is Server-side admin guard.
+// this is Server-side admin guard. 
 //
 // This layout wraps every route under /admin/* and runs on the
 // server BEFORE any HTML is sent to the browser. It performs the
