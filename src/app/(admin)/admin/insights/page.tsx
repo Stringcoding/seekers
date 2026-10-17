@@ -54,7 +54,8 @@ export default function InsightsPage({
 async function DashboardData({ days }: { days: number }) {
   const data = await getAnalyticsDashboard(days);
 
-  if (data.error) {
+  // 🟢 THE FIX IS HERE: Use 'error' in data instead of data.error
+  if ('error' in data) {
     return (
       <Card className="p-10 text-center text-destructive">
         <p className="font-bold">Error Loading Analytics</p>
