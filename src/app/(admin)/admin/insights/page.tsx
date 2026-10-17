@@ -2,14 +2,34 @@
 import { Suspense } from 'react';
 import { getAnalyticsDashboard } from '@/lib/actions/admin/analytics/get-insights';
 import { Card } from '@/components/ui/card';
-import { Users, MousePointerClick, Eye, Clock, Activity, Briefcase, GraduationCap, UserPlus, Globe, TrendingUp } from 'lucide-react';
+import { 
+  Users, 
+  MousePointerClick, 
+  Eye, 
+  Clock, 
+  Activity, 
+  Briefcase, 
+  GraduationCap, 
+  UserPlus, 
+  Globe, 
+  TrendingUp 
+} from 'lucide-react';
 
-// 🟢 Import Recharts
+// 🟢 Import Recharts and Date Selector
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
+import { DateRangeSelector } from './date-range-selector';
 
 export const dynamic = 'force-dynamic';
 
-export default function InsightsPage() {
+export default function InsightsPage({
+  searchParams,
+}: {
+  searchParams: { days?: string };
+}) {
+  // Parse days from URL, default to 30
+  const days = searchParams.days ? parseInt(searchParams.days, 10) : 30;
+  const validDays = [7, 30, 90, 365].includes(days) ? days : 30;
+
   return (
     <div className="space-y-6 p-6 max-w-7xl mx-auto">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -19,10 +39,13 @@ export default function InsightsPage() {
             Real-time traffic and engagement data from Google Analytics 4.
           </p>
         </div>
+        
+        {/* 🟢 New Date Picker */}
+        <DateRangeSelector currentDays={validDays} />
       </div>
 
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardData days={30} />
+      <Suspense key={validDays} fallback={<DashboardSkeleton />}>
+        <DashboardData days={validDays} />
       </Suspense>
     </div>
   );
@@ -53,9 +76,8 @@ async function DashboardData({ days }: { days: number }) {
         <StatCard label="Avg. Session" value={`${Math.round(overview.averageSessionDuration)}s`} icon={Clock} description="Time on site" />
       </div>
 
-      {/* 🟢 NEW: Traffic Chart & Acquisition */}
+      {/* Traffic Chart & Acquisition */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Chart */}
         <Card className="lg:col-span-2 p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm">
           <div className="flex items-center gap-2 mb-6">
             <TrendingUp className="h-4 w-4 text-primary" />
@@ -83,7 +105,6 @@ async function DashboardData({ days }: { days: number }) {
           </div>
         </Card>
 
-        {/* Acquisition */}
         <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm">
           <div className="flex items-center gap-2 mb-6">
             <Globe className="h-4 w-4 text-primary" />
@@ -103,7 +124,7 @@ async function DashboardData({ days }: { days: number }) {
         </Card>
       </div>
 
-      {/* 🟢 NEW: Custom Events / Conversions */}
+      {/* Custom Events / Conversions */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm flex items-center gap-4">
           <div className="p-3 bg-blue-500/10 text-blue-500 rounded-xl">
