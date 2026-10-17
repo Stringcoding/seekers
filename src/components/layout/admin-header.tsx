@@ -119,7 +119,11 @@ function isActive(
   exact = false
 ): boolean {
   if (!pathname) return false;
-  if (exact) return pathname === href;
+
+  if (exact) {
+    return pathname === href;
+  }
+
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -139,11 +143,8 @@ export function AdminHeader() {
   }, [pathname]);
 
   useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    document.body.style.overflow = mobileOpen ? 'hidden' : '';
+
     return () => {
       document.body.style.overflow = '';
     };
@@ -153,6 +154,7 @@ export function AdminHeader() {
     const meta = user?.user_metadata as
       | { full_name?: string; name?: string }
       | undefined;
+
     return meta?.full_name || meta?.name || user?.email || 'Admin';
   }, [user]);
 
@@ -164,28 +166,30 @@ export function AdminHeader() {
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur-xl">
         <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
           {/* Left: brand + hamburger */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden h-9 w-9 -ml-1 rounded-xl"
+              className="-ml-1 h-9 w-9 rounded-xl lg:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label="Open admin menu"
             >
               <Menu className="h-5 w-5" />
             </Button>
 
-            <Link href="/admin" className="flex items-center gap-2.5 shrink-0">
+            <Link href="/admin" className="flex shrink-0 items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/70 shadow-lg shadow-primary/30">
                 <ShieldCheck className="h-4 w-4 text-white" />
               </div>
+
               <div className="flex items-center gap-2">
-                <span className="hidden sm:inline font-extrabold tracking-tight text-foreground">
+                <span className="hidden font-extrabold tracking-tight text-foreground sm:inline">
                   AI Seeker
                 </span>
+
                 <Badge
                   variant="outline"
-                  className="text-[10px] font-semibold border-primary/30 text-primary bg-primary/5"
+                  className="border-primary/30 bg-primary/5 text-[10px] font-semibold text-primary"
                 >
                   Admin
                 </Badge>
@@ -193,22 +197,23 @@ export function AdminHeader() {
             </Link>
           </div>
 
-          {/* Center: nav */}
+          {/* Center: desktop navigation */}
           <nav
-            className="hidden xl:flex items-center gap-0.5 rounded-2xl border border-border/50 bg-muted/30 p-1 overflow-x-auto"
+            className="hidden items-center gap-0.5 overflow-x-auto rounded-2xl border border-border/50 bg-muted/30 p-1 xl:flex"
             aria-label="Admin navigation"
           >
             {NAV_ITEMS.map((item) => {
               const active = isActive(pathname, item.href, item.exact);
+
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all',
+                    'flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-all',
                     active
-                      ? 'bg-background text-primary shadow-sm border border-border/60'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
+                      ? 'border border-border/60 bg-background text-primary shadow-sm'
+                      : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
                   )}
                 >
                   {item.icon}
@@ -218,13 +223,13 @@ export function AdminHeader() {
             })}
           </nav>
 
-          {/* Right: view site + user */}
+          {/* Right: view site + user menu */}
           <div className="flex items-center gap-2">
             <Button
               asChild
               variant="ghost"
               size="sm"
-              className="hidden sm:inline-flex h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              className="hidden h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground sm:inline-flex"
             >
               <Link href="/" target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -236,49 +241,49 @@ export function AdminHeader() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-2 py-1.5 hover:bg-background transition-colors"
+                  className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-2 py-1.5 transition-colors hover:bg-background"
+                  aria-label="Open account menu"
                 >
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/15 text-primary text-xs font-bold">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/15 text-xs font-bold text-primary">
                     {initial}
                   </div>
-                  <div className="hidden md:flex flex-col items-start leading-tight">
-                    <span className="text-xs font-semibold text-foreground max-w-[140px] truncate">
+
+                  <div className="hidden flex-col items-start leading-tight md:flex">
+                    <span className="max-w-[140px] truncate text-xs font-semibold text-foreground">
                       {displayName}
                     </span>
-                    <span className="text-[10px] text-muted-foreground max-w-[140px] truncate">
+
+                    <span className="max-w-[140px] truncate text-[10px] text-muted-foreground">
                       {displayEmail}
                     </span>
                   </div>
                 </button>
               </DropdownMenuTrigger>
+
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel className="flex flex-col">
-                  <span className="text-sm font-semibold truncate">
+                  <span className="truncate text-sm font-semibold">
                     {displayName}
                   </span>
-                  <span className="text-[11px] text-muted-foreground font-normal truncate">
+
+                  <span className="truncate text-[11px] font-normal text-muted-foreground">
                     {displayEmail}
                   </span>
                 </DropdownMenuLabel>
+
                 <DropdownMenuSeparator />
 
                 <DropdownMenuItem
-                  className="flex items-center gap-2 cursor-pointer"
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    router.push('/dashboard');
-                  }}
+                  className="flex cursor-pointer items-center gap-2"
+                  onClick={() => router.push('/dashboard')}
                 >
                   <UserIcon className="h-3.5 w-3.5" />
                   My Dashboard
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  className="flex items-center gap-2 cursor-pointer"
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    router.push('/admin/settings');
-                  }}
+                  className="flex cursor-pointer items-center gap-2"
+                  onClick={() => router.push('/admin/settings')}
                 >
                   <Settings className="h-3.5 w-3.5" />
                   Settings
@@ -287,11 +292,10 @@ export function AdminHeader() {
                 <DropdownMenuSeparator />
 
                 <DropdownMenuItem
-                  onSelect={(event) => {
-                    event.preventDefault();
+                  onClick={() => {
                     void signOut();
                   }}
-                  className="flex items-center gap-2 cursor-pointer text-destructive focus:text-destructive"
+                  className="flex cursor-pointer items-center gap-2 text-destructive focus:text-destructive"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Sign Out
@@ -316,7 +320,8 @@ export function AdminHeader() {
             aria-hidden="true"
           />
 
-          <div className="absolute inset-y-0 left-0 w-[85%] max-w-sm bg-background border-r border-border/60 shadow-2xl flex flex-col">
+          <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col border-r border-border/60 bg-background shadow-2xl">
+            {/* Drawer header */}
             <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
               <Link
                 href="/admin"
@@ -326,18 +331,21 @@ export function AdminHeader() {
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/70 shadow-lg shadow-primary/30">
                   <ShieldCheck className="h-4 w-4 text-white" />
                 </div>
+
                 <div className="flex items-center gap-2">
                   <span className="font-extrabold tracking-tight text-foreground">
                     AI Seeker
                   </span>
+
                   <Badge
                     variant="outline"
-                    className="text-[10px] font-semibold border-primary/30 text-primary bg-primary/5"
+                    className="border-primary/30 bg-primary/5 text-[10px] font-semibold text-primary"
                   >
                     Admin
                   </Badge>
                 </div>
               </Link>
+
               <Button
                 variant="ghost"
                 size="icon"
@@ -349,9 +357,11 @@ export function AdminHeader() {
               </Button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+            {/* Drawer navigation */}
+            <div className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
               {NAV_ITEMS.map((item) => {
                 const active = isActive(pathname, item.href, item.exact);
+
                 return (
                   <Link
                     key={item.href}
@@ -365,18 +375,21 @@ export function AdminHeader() {
                     )}
                   >
                     {item.icon}
+
                     <span className="flex-1">{item.label}</span>
+
                     <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
                   </Link>
                 );
               })}
             </div>
 
-            <div className="border-t border-border/60 p-3 space-y-2">
+            {/* Drawer actions */}
+            <div className="space-y-2 border-t border-border/60 p-3">
               <Button
                 asChild
                 variant="outline"
-                className="w-full justify-start h-10 gap-2 text-sm"
+                className="h-10 w-full justify-start gap-2 text-sm"
                 onClick={() => setMobileOpen(false)}
               >
                 <Link href="/" target="_blank" rel="noopener noreferrer">
@@ -384,9 +397,10 @@ export function AdminHeader() {
                   View Public Site
                 </Link>
               </Button>
+
               <Button
                 variant="outline"
-                className="w-full justify-start h-10 gap-2 text-sm text-destructive hover:text-destructive"
+                className="h-10 w-full justify-start gap-2 text-sm text-destructive hover:text-destructive"
                 onClick={() => {
                   setMobileOpen(false);
                   void signOut();
