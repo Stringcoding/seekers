@@ -10,20 +10,18 @@ import {
   Users,
   Briefcase,
   Building2,
-  GraduationCap,
-  Newspaper,
+  Layers,
+  Globe,
+  WrenchOff,
+  TrendingUp,
+  Crown,
   BarChart3,
-  MoreHorizontal,
+  Settings,
   ExternalLink,
   LogOut,
   Menu,
   X,
   ShieldCheck,
-  Settings,
-  Globe,
-  Tag,
-  CreditCard,
-  Sparkles,
   ChevronRight,
   User as UserIcon,
 } from 'lucide-react';
@@ -42,27 +40,19 @@ import {
 import { useAuth } from '@/providers/auth-provider';
 
 // =============================================
-// NAV CONFIGURATION
+// NAVIGATION
 // =============================================
 
 interface NavEntry {
   label: string;
   href: string;
   icon: React.ReactNode;
-  /** Match logic: exact pathname OR pathname starts with `${href}/`. */
   exact?: boolean;
 }
 
-interface MoreEntry {
-  label: string;
-  href: string;
-  icon: React.ReactNode;
-  description?: string;
-}
-
-const PRIMARY_NAV: NavEntry[] = [
+const NAV_ITEMS: NavEntry[] = [
   {
-    label: 'Dashboard',
+    label: 'Overview',
     href: '/admin',
     icon: <LayoutDashboard className="h-4 w-4" />,
     exact: true,
@@ -83,64 +73,39 @@ const PRIMARY_NAV: NavEntry[] = [
     icon: <Building2 className="h-4 w-4" />,
   },
   {
-    label: 'Academy',
-    href: '/admin/academy',
-    icon: <GraduationCap className="h-4 w-4" />,
+    label: 'Categories',
+    href: '/admin/categories',
+    icon: <Layers className="h-4 w-4" />,
   },
   {
-    label: 'Blog',
-    href: '/admin/blog',
-    icon: <Newspaper className="h-4 w-4" />,
+    label: 'Countries',
+    href: '/admin/countries',
+    icon: <Globe className="h-4 w-4" />,
+  },
+  {
+    label: 'Coming-soon',
+    href: '/admin/page-visibility',
+    icon: <WrenchOff className="h-4 w-4" />,
+  },
+  {
+    label: 'Referrals',
+    href: '/admin/referrals',
+    icon: <TrendingUp className="h-4 w-4" />,
+  },
+  {
+    label: 'Subscriptions',
+    href: '/admin/subscriptions',
+    icon: <Crown className="h-4 w-4" />,
   },
   {
     label: 'Analytics',
     href: '/admin/analytics',
     icon: <BarChart3 className="h-4 w-4" />,
   },
-];
-
-const MORE_NAV: MoreEntry[] = [
-  {
-    label: 'Categories',
-    href: '/admin/categories',
-    icon: <Tag className="h-4 w-4" />,
-    description: 'Job and content categories',
-  },
-  {
-    label: 'Countries',
-    href: '/admin/countries',
-    icon: <Globe className="h-4 w-4" />,
-    description: 'Supported countries and eligibility',
-  },
-  {
-    label: 'Referrals',
-    href: '/admin/referrals',
-    icon: <Sparkles className="h-4 w-4" />,
-    description: 'Referral codes and conversions',
-  },
-  {
-    label: 'Subscriptions',
-    href: '/admin/subscriptions',
-    icon: <CreditCard className="h-4 w-4" />,
-    description: 'Plans and billing',
-  },
-  {
-    label: 'Talent Pool',
-    href: '/admin/talent-pool',
-    icon: <Users className="h-4 w-4" />,
-    description: 'Opted-in talent directory',
-  },
-  {
-    label: 'Page Visibility',
-    href: '/admin/page-visibility',
-    icon: <ShieldCheck className="h-4 w-4" />,
-    description: 'Toggle public page availability',
-  },
   {
     label: 'Settings',
     href: '/admin/settings',
     icon: <Settings className="h-4 w-4" />,
-    description: 'Platform configuration',
   },
 ];
 
@@ -159,7 +124,7 @@ function isActive(
 }
 
 // =============================================
-// COMPONENT
+// HEADER
 // =============================================
 
 export function AdminHeader() {
@@ -168,12 +133,10 @@ export function AdminHeader() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Close mobile drawer on route change.
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
 
-  // Lock body scroll when the mobile drawer is open.
   useEffect(() => {
     if (mobileOpen) {
       document.body.style.overflow = 'hidden';
@@ -193,20 +156,13 @@ export function AdminHeader() {
   }, [user]);
 
   const displayEmail = user?.email ?? '';
-
   const initial = displayName.charAt(0).toUpperCase() || 'A';
-
-  // Which "More" entries are currently active — highlight the trigger.
-  const moreIsActive = useMemo(
-    () => MORE_NAV.some((entry) => isActive(pathname, entry.href)),
-    [pathname]
-  );
 
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur-xl">
         <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
-          {/* ---------------- Left: brand + hamburger ---------------- */}
+          {/* Left: brand + hamburger */}
           <div className="flex items-center gap-3 min-w-0">
             <Button
               variant="ghost"
@@ -218,10 +174,7 @@ export function AdminHeader() {
               <Menu className="h-5 w-5" />
             </Button>
 
-            <Link
-              href="/admin"
-              className="flex items-center gap-2.5 shrink-0"
-            >
+            <Link href="/admin" className="flex items-center gap-2.5 shrink-0">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/70 shadow-lg shadow-primary/30">
                 <ShieldCheck className="h-4 w-4 text-white" />
               </div>
@@ -239,19 +192,19 @@ export function AdminHeader() {
             </Link>
           </div>
 
-          {/* ---------------- Center: primary nav ---------------- */}
+          {/* Center: nav */}
           <nav
-            className="hidden lg:flex items-center gap-0.5 rounded-2xl border border-border/50 bg-muted/30 p-1"
+            className="hidden xl:flex items-center gap-0.5 rounded-2xl border border-border/50 bg-muted/30 p-1 overflow-x-auto"
             aria-label="Admin navigation"
           >
-            {PRIMARY_NAV.map((item) => {
+            {NAV_ITEMS.map((item) => {
               const active = isActive(pathname, item.href, item.exact);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all',
+                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all',
                     active
                       ? 'bg-background text-primary shadow-sm border border-border/60'
                       : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
@@ -262,55 +215,9 @@ export function AdminHeader() {
                 </Link>
               );
             })}
-
-            {/* More ▾ */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className={cn(
-                    'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all',
-                    moreIsActive
-                      ? 'bg-background text-primary shadow-sm border border-border/60'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
-                  )}
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                  <span>More</span>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  More Admin Sections
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {MORE_NAV.map((entry) => (
-                  <DropdownMenuItem key={entry.href} asChild>
-                    <Link
-                      href={entry.href}
-                      className="flex items-start gap-2.5 cursor-pointer"
-                    >
-                      <span className="mt-0.5 text-muted-foreground">
-                        {entry.icon}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium leading-tight">
-                          {entry.label}
-                        </div>
-                        {entry.description && (
-                          <div className="text-[11px] text-muted-foreground leading-tight mt-0.5">
-                            {entry.description}
-                          </div>
-                        )}
-                      </div>
-                    </Link>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
           </nav>
 
-          {/* ---------------- Right: view site + user ---------------- */}
+          {/* Right: view site + user */}
           <div className="flex items-center gap-2">
             <Button
               asChild
@@ -388,7 +295,7 @@ export function AdminHeader() {
         </div>
       </header>
 
-      {/* ---------------- Mobile drawer ---------------- */}
+      {/* Mobile drawer */}
       {mobileOpen && (
         <div
           className="fixed inset-0 z-50 lg:hidden"
@@ -396,16 +303,13 @@ export function AdminHeader() {
           aria-modal="true"
           aria-label="Admin navigation"
         >
-          {/* Backdrop */}
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
 
-          {/* Drawer */}
           <div className="absolute inset-y-0 left-0 w-[85%] max-w-sm bg-background border-r border-border/60 shadow-2xl flex flex-col">
-            {/* Drawer header */}
             <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
               <Link
                 href="/admin"
@@ -438,9 +342,8 @@ export function AdminHeader() {
               </Button>
             </div>
 
-            {/* Drawer body */}
             <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-              {PRIMARY_NAV.map((item) => {
+              {NAV_ITEMS.map((item) => {
                 const active = isActive(pathname, item.href, item.exact);
                 return (
                   <Link
@@ -460,34 +363,8 @@ export function AdminHeader() {
                   </Link>
                 );
               })}
-
-              <div className="pt-3 mt-3 border-t border-border/60">
-                <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  More
-                </div>
-                {MORE_NAV.map((entry) => {
-                  const active = isActive(pathname, entry.href);
-                  return (
-                    <Link
-                      key={entry.href}
-                      href={entry.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-                        active
-                          ? 'bg-primary/10 text-primary'
-                          : 'text-foreground/80 hover:bg-accent/60 hover:text-foreground'
-                      )}
-                    >
-                      {entry.icon}
-                      <span className="flex-1">{entry.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
             </div>
 
-            {/* Drawer footer */}
             <div className="border-t border-border/60 p-3 space-y-2">
               <Button
                 asChild
