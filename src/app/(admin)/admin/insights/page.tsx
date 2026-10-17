@@ -1,5 +1,6 @@
 // src/app/(admin)/admin/insights/page.tsx
 import { Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import { getAnalyticsDashboard } from '@/lib/actions/admin/analytics/get-insights';
 import { Card } from '@/components/ui/card';
 import { 
@@ -14,10 +15,16 @@ import {
   Globe, 
   TrendingUp 
 } from 'lucide-react';
-
-// 🟢 Import Recharts and Date Selector
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { DateRangeSelector } from './date-range-selector';
+
+// 🟢 Dynamically import the chart with SSR disabled
+const TrafficChart = dynamic(
+  () => import('./traffic-chart').then((mod) => mod.TrafficChart),
+  { 
+    ssr: false,
+    loading: () => <div className="h-[300px] w-full bg-muted/20 animate-pulse rounded-xl" />
+  }
+);
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +33,6 @@ export default function InsightsPage({
 }: {
   searchParams: { days?: string };
 }) {
-  // Parse days from URL, default to 30
   const days = searchParams.days ? parseInt(searchParams.days, 10) : 30;
   const validDays = [7, 30, 90, 365].includes(days) ? days : 30;
 
@@ -40,7 +46,6 @@ export default function InsightsPage({
           </p>
         </div>
         
-        {/* 🟢 New Date Picker */}
         <DateRangeSelector currentDays={validDays} />
       </div>
 
@@ -54,7 +59,6 @@ export default function InsightsPage({
 async function DashboardData({ days }: { days: number }) {
   const data = await getAnalyticsDashboard(days);
 
-  // 🟢 THE FIX IS HERE: Use 'error' in data instead of data.error
   if ('error' in data) {
     return (
       <Card className="p-10 text-center text-destructive">
@@ -84,26 +88,8 @@ async function DashboardData({ days }: { days: number }) {
             <TrendingUp className="h-4 w-4 text-primary" />
             <h2 className="font-bold text-lg">Traffic Trend</h2>
           </div>
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={timeSeries} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorUsers" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#333" opacity={0.2} />
-                <XAxis dataKey="date" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
-                <RechartsTooltip 
-                  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                  labelStyle={{ fontWeight: 'bold', color: '#000' }}
-                />
-                <Area type="monotone" dataKey="users" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorUsers)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          {/* 🟢 Use the dynamic component here */}
+          <TrafficChart data={timeSeries} />
         </Card>
 
         <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 shadow-sm">
