@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/archive-jobs",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/crawl-seo",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}
