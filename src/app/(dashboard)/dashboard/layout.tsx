@@ -1,3 +1,5 @@
+// src/app/(dashboard)/dashboard/layout.tsx
+
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -9,50 +11,19 @@ import {
   Target,
   Award,
   BarChart3,
-  Settings,
   ChevronRight,
   ChevronDown,
   LayoutDashboard,
-  Users,
   Clock,
-  Calendar,
   CheckCircle2,
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
-  Crown,
-  Star,
-  Trophy,
-  Medal,
-  Gem,
-  Diamond,
-  ArrowUpRight,
   Menu,
   X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
-import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
@@ -63,7 +34,7 @@ import { ErrorBoundary } from '@/components/shared/error-boundary';
 const supabase = createClient();
 
 // =============================================
-// NAVIGATION CONFIGURATION - REMOVED Progress & Settings
+// NAVIGATION CONFIGURATION
 // =============================================
 
 interface NavItem {
@@ -81,7 +52,6 @@ const ACADEMY_NAV_ITEMS: NavItem[] = [
     href: '/dashboard/academy',
     icon: <LayoutDashboard className="h-4 w-4" />,
   },
-  
   {
     label: 'My Assessments',
     href: '/dashboard/academy/assessments',
@@ -116,7 +86,6 @@ const ACADEMY_NAV_ITEMS: NavItem[] = [
     badge: 'Certified',
     badgeColor: 'success',
   },
-  // ❌ REMOVED: Progress & Settings
 ];
 
 // =============================================
@@ -380,10 +349,8 @@ export default function DashboardAcademyLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const { user, loading: authLoading } = useAuth();
-  const { addError } = useToast();
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -430,17 +397,6 @@ export default function DashboardAcademyLayout({
     };
   }, [user]);
 
-  // Check auth
-  useEffect(() => {
-    if (authLoading) return;
-
-    if (!user) {
-      addError('Please sign in to access your dashboard');
-      router.push('/sign-in');
-      return;
-    }
-  }, [user, authLoading, router, addError]);
-
   // Close mobile menu on route change
   useEffect(() => {
     if (isMobileMenuOpen && prevPathnameRef.current !== null && prevPathnameRef.current !== pathname) {
@@ -452,7 +408,7 @@ export default function DashboardAcademyLayout({
   // Loading state
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="flex-1 flex items-center justify-center py-20">
         <div className="flex flex-col items-center gap-4 p-8 rounded-3xl bg-card/40 backdrop-blur-2xl border border-border/40 shadow-2xl">
           <div className="h-16 w-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center animate-pulse shadow-lg shadow-primary/20">
             <GraduationCap className="h-8 w-8 text-primary" />
@@ -476,7 +432,7 @@ export default function DashboardAcademyLayout({
   });
 
   return (
-    <div className="flex min-h-screen bg-background relative overflow-x-hidden">
+    <div className="flex min-h-[calc(100vh-64px)] bg-background relative overflow-x-hidden">
       {/* Mobile Menu Backdrop */}
       {isMobileMenuOpen && (
         <div
@@ -485,10 +441,10 @@ export default function DashboardAcademyLayout({
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar (Starts below the 64px header) */}
       <div
         className={cn(
-          "fixed inset-y-0 left-0 z-50 h-full transition-transform duration-300 ease-in-out lg:translate-x-0",
+          "fixed top-16 bottom-0 left-0 z-50 transition-transform duration-300 ease-in-out lg:translate-x-0",
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -507,7 +463,7 @@ export default function DashboardAcademyLayout({
         isCollapsed ? "lg:ml-16" : "lg:ml-64"
       )}>
         {/* Header */}
-        <header className="sticky top-0 z-30 border-b border-border/40 bg-background/95 backdrop-blur-xl">
+        <header className="sticky top-16 z-30 border-b border-border/40 bg-background/95 backdrop-blur-xl">
           <div className="flex h-16 items-center justify-between px-4 sm:px-6">
             <div className="flex items-center gap-3">
               {/* Mobile Menu Toggle */}
@@ -520,15 +476,15 @@ export default function DashboardAcademyLayout({
                 <Menu className="h-5 w-5 text-foreground" />
               </Button>
 
-              {/* Breadcrumbs - Fixed readability */}
+              {/* Breadcrumbs */}
               <div className="hidden sm:flex items-center gap-2 text-sm font-medium">
                 <Link href="/dashboard/academy" className="text-muted-foreground hover:text-primary transition-colors">
                   Academy
                 </Link>
-                {breadcrumbs.map((crumb, index) => (
+                {breadcrumbs.slice(2).map((crumb, index) => (
                   <div key={crumb.href} className="flex items-center gap-2">
                     <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
-                    {index === breadcrumbs.length - 1 ? (
+                    {index === breadcrumbs.slice(2).length - 1 ? (
                       <span className="text-foreground font-semibold">
                         {crumb.label}
                       </span>
@@ -546,7 +502,7 @@ export default function DashboardAcademyLayout({
             </div>
 
             <div className="flex items-center gap-3">
-              {/* Quick Stats - Fixed readability */}
+              {/* Quick Stats */}
               <div className="hidden md:flex items-center gap-3 text-xs">
                 <Badge variant="outline" className="gap-1.5 text-foreground border-border/40 bg-background/60">
                   <BookOpen className="h-3 w-3 text-primary" />
