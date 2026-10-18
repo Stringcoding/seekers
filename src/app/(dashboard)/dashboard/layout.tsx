@@ -11,6 +11,7 @@ import {
   Target,
   Award,
   BarChart3,
+  ChevronRight,
   ChevronDown,
   LayoutDashboard,
   Clock,
@@ -334,6 +335,14 @@ export default function DashboardAcademyLayout({
     return null;
   }
 
+  // Generate breadcrumbs
+  const pathSegments = pathname?.split('/').filter(Boolean) || [];
+  const breadcrumbs = pathSegments.map((segment, index) => {
+    const href = '/' + pathSegments.slice(0, index + 1).join('/');
+    const label = segment.charAt(0).toUpperCase() + segment.slice(1);
+    return { href, label };
+  });
+
   return (
     <div className="flex min-h-[calc(100vh-64px)] bg-background relative overflow-x-hidden">
       {/* Mobile Menu Backdrop */}
@@ -343,16 +352,6 @@ export default function DashboardAcademyLayout({
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
-
-      {/* Mobile Sidebar Toggle Button (Floating) */}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="lg:hidden fixed bottom-6 right-6 z-50 h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-xl hover:bg-primary/90"
-        onClick={() => setIsMobileMenuOpen(true)}
-      >
-        <Menu className="h-5 w-5" />
-      </Button>
 
       {/* Sidebar (Starts exactly below the 64px global header) */}
       <div
@@ -375,6 +374,59 @@ export default function DashboardAcademyLayout({
         "flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out",
         isCollapsed ? "lg:ml-16" : "lg:ml-64"
       )}>
+        
+        {/* Clean Neat Sub-Header */}
+        <header className="sticky top-16 z-30 border-b border-border/40 bg-background/95 backdrop-blur-xl">
+          <div className="flex h-14 items-center justify-between px-4 sm:px-6">
+            <div className="flex items-center gap-3">
+              {/* Mobile Menu Toggle */}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden h-9 w-9 -ml-2 rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
+                onClick={() => setIsMobileMenuOpen(true)}
+              >
+                <Menu className="h-5 w-5 text-foreground" />
+              </Button>
+
+              {/* Breadcrumbs */}
+              <div className="hidden sm:flex items-center gap-2 text-sm font-medium">
+                <Link href="/dashboard/academy" className="text-muted-foreground hover:text-primary transition-colors">
+                  Academy
+                </Link>
+                {breadcrumbs.slice(2).map((crumb, index) => (
+                  <div key={crumb.href} className="flex items-center gap-2">
+                    <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
+                    {index === breadcrumbs.slice(2).length - 1 ? (
+                      <span className="text-foreground font-semibold">
+                        {crumb.label}
+                      </span>
+                    ) : (
+                      <Link
+                        href={crumb.href}
+                        className="text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        {crumb.label}
+                      </Link>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right Side Actions */}
+            <div className="flex items-center gap-3">
+              <Link href="/dashboard">
+                <Button variant="ghost" size="sm" className="gap-1.5 rounded-xl text-xs text-foreground hover:text-primary hover:bg-primary/10">
+                  <LayoutDashboard className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Main</span>
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </header>
+
+        {/* Page Content */}
         <main className="flex-1 bg-background/60">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 w-full animate-in fade-in-50 duration-300">
             <ErrorBoundary
