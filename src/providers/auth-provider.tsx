@@ -39,19 +39,6 @@ export interface AuthUser extends User {
 // =============================================
 // OAUTH PROVIDERS
 // =============================================
-//
-// Only providers listed here can be requested
-// by the UI. Adding LinkedIn later is a one-line
-// change to this map plus one button.
-//
-// Supabase provider identifiers:
-//   - Google     -> 'google'
-//   - LinkedIn   -> 'linkedin_oidc'  (OpenID Connect)
-//   - GitHub     -> 'github'
-//
-// Scopes are requested at the provider level so
-// we never accidentally ask for more than
-// "openid email profile".
 
 export type OAuthProvider =
   | 'google'
@@ -400,28 +387,12 @@ export const AuthProvider = ({
           return;
         }
 
-        /**
-         * IMPORTANT:
-         *
-         * DO NOT call router.push() for SIGNED_IN here.
-         *
-         * Supabase may emit SIGNED_IN when a tab is
-         * refocused. Treating that as a new login causes
-         * unnecessary navigation/page refresh behavior.
-         */
-
         switch (event) {
           // -----------------------------------------
           // SIGNED IN
           // -----------------------------------------
 
           case 'SIGNED_IN': {
-            /**
-             * Update authentication state only.
-             *
-             * Redirecting is handled by the explicit
-             * signIn() function below.
-             */
             void applySession(newSession, {
               updateLoading: false,
               notify: true,
@@ -441,10 +412,6 @@ export const AuthProvider = ({
 
             onAuthStateChange?.(null);
 
-            /**
-             * Only redirect if we are not already
-             * redirecting.
-             */
             if (!redirectingRef.current) {
               redirectingRef.current = true;
 
@@ -463,24 +430,9 @@ export const AuthProvider = ({
           // -----------------------------------------
 
           case 'TOKEN_REFRESHED': {
-            /**
-             * Token refresh happens automatically.
-             *
-             * DO NOT:
-             * - set loading to true
-             * - router.push()
-             * - reload the page
-             *
-             * Simply update the session.
-             */
             if (newSession) {
               setSession(newSession);
 
-              /**
-               * Keep the existing user object when possible.
-               * This prevents unnecessary UI remounts while
-               * Supabase silently refreshes the token.
-               */
               setUser((currentUser) => {
                 if (!currentUser) {
                   return currentUser;
@@ -538,12 +490,6 @@ export const AuthProvider = ({
           // -----------------------------------------
 
           case 'INITIAL_SESSION': {
-            /**
-             * Initialization is already handled above
-             * using getSession().
-             *
-             * Do nothing here to avoid duplicate work.
-             */
             break;
           }
 
@@ -600,12 +546,6 @@ export const AuthProvider = ({
           notify: true,
         });
 
-        /**
-         * IMPORTANT:
-         *
-         * Redirect ONLY here because this is an
-         * explicit user login action.
-         */
         if (typeof window !== 'undefined') {
           const urlParams =
             new URLSearchParams(
@@ -621,10 +561,11 @@ export const AuthProvider = ({
           const adminStatus =
             await checkAdminStatus(authUser);
 
+          // 🟢 UPDATED: Redirect to /control-center for admins
           if (redirectToParam) {
             router.push(redirectToParam);
           } else if (adminStatus) {
-            router.push('/admin');
+            router.push('/control-center');
           } else {
             router.push(redirectTo);
           }
@@ -772,9 +713,6 @@ export const AuthProvider = ({
       provider: OAuthProvider
     ): Promise<{ error: AuthError | null }> => {
       try {
-        // Guard: only allow providers we have explicitly
-        // whitelisted. Protects against accidental future
-        // misuse of this function with an arbitrary string.
         const scopes = PROVIDER_SCOPES[provider];
 
         if (!scopes) {
@@ -787,8 +725,6 @@ export const AuthProvider = ({
           };
         }
 
-        // Ensure we have an origin. This function is
-        // client-only; the guard is defensive.
         if (
           typeof window === 'undefined' ||
           !window.location?.origin
@@ -806,19 +742,9 @@ export const AuthProvider = ({
           await supabase.auth.signInWithOAuth({
             provider,
             options: {
-              // NOTE:
-              // The browser leaves this page when the
-              // redirect to the provider starts. On return,
-              // /auth/callback performs the code exchange
-              // and sends the user to /dashboard (or /admin).
-              // We therefore do NOT router.push() here.
               redirectTo:
                 `${window.location.origin}/callback`,
               scopes,
-              // Prompt for account selection every time.
-              // Prevents silently reusing the last Google
-              // session, which is what most users expect
-              // when they explicitly click "Continue with".
               queryParams: {
                 prompt: 'select_account',
               },
@@ -826,15 +752,9 @@ export const AuthProvider = ({
           });
 
         if (error) {
-          // Do not throw — the UI needs to display the
-          // message. Swallowing or throwing here would
-          // make brief §8 (understandable error messages)
-          // impossible to satisfy.
           return { error };
         }
 
-        // The redirect is now in flight. Return success;
-        // the page will unload momentarily.
         return { error: null };
       } catch (error) {
         console.error(
@@ -842,8 +762,6 @@ export const AuthProvider = ({
           error
         );
 
-        // Normalize unknown throws into an AuthError so
-        // callers only ever see one error shape.
         if (error instanceof AuthError) {
           return { error };
         }
@@ -1011,12 +929,9 @@ export const useAuth = (): AuthContextType => {
 
 export const AuthLoadingScreen = () => (
   <div className="relative min-h-screen flex items-center justify-center overflow-hidden bg-background">
-    {/* Ambient background */}
     <div className="absolute -top-40 -left-40 w-96 h-96 bg-primary/20 rounded-full blur-3xl pointer-events-none" />
-
     <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
 
-    {/* Glass card */}
     <div className="relative z-10 p-8 rounded-3xl border border-white/20 dark:border-white/10 bg-card/75 dark:bg-slate-900/80 backdrop-blur-2xl shadow-2xl shadow-black/20 text-center space-y-4 max-w-xs w-full mx-4 animate-in fade-in-0 zoom-in-95 duration-300">
       <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent rounded-3xl pointer-events-none" />
 
