@@ -4,7 +4,7 @@
 //
 // Applies ONLY to /admin/academy/* routes.
 //
-// Responsibilities:
+// Responsibilities:  
 //   - Render the academy-specific sidebar
 //   - Provide the content container for academy pages
 //
