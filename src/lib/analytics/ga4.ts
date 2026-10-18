@@ -3,13 +3,23 @@ import 'server-only';
 import { BetaAnalyticsDataClient } from '@google-analytics/data';
 
 function getAnalyticsClient() {
-  const clientEmail = process.env.GA4_CLIENT_EMAIL;
+  let clientEmail = process.env.GA4_CLIENT_EMAIL;
+  let privateKey = '';
   
-  // Clean the private key to ensure Vercel didn't mess up the formatting
-  let privateKey = process.env.GA4_PRIVATE_KEY || '';
-  privateKey = privateKey.replace(/\\n/g, '\n'); // Convert literal \n to real newlines
-  privateKey = privateKey.replace(/"/g, ''); // Strip any accidental quotes
-  privateKey = privateKey.trim(); // Remove trailing spaces
+  // 🟢 Decode the base64 key 
+  if (process.env.GA4_PRIVATE_KEY_BASE64) {
+    try {
+      const decoded = Buffer.from(process.env.GA4_PRIVATE_KEY_BASE64, 'base64').toString('utf8');
+      const json = JSON.parse(decoded);
+      clientEmail = json.client_email; // Grab the email directly from the decoded file
+      privateKey = json.private_key;
+    } catch (e) {
+      console.error("Failed to parse Base64 key:", e);
+    }
+  } else {
+    // Fallback to the old method just in case
+    privateKey = process.env.GA4_PRIVATE_KEY?.replace(/\\n/g, '\n').replace(/"/g, '').trim() || '';
+  }
 
   if (!clientEmail || !privateKey) {
     throw new Error('Missing GA4 credentials in environment variables.');
