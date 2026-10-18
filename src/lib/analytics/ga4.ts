@@ -4,14 +4,22 @@ import { BetaAnalyticsDataClient } from '@google-analytics/data';
 
 function getAnalyticsClient() {
   const clientEmail = process.env.GA4_CLIENT_EMAIL;
-  const privateKey = process.env.GA4_PRIVATE_KEY?.replace(/\\n/g, '\n');
+  
+  // Clean the private key to ensure Vercel didn't mess up the formatting
+  let privateKey = process.env.GA4_PRIVATE_KEY || '';
+  privateKey = privateKey.replace(/\\n/g, '\n'); // Convert literal \n to real newlines
+  privateKey = privateKey.replace(/"/g, ''); // Strip any accidental quotes
+  privateKey = privateKey.trim(); // Remove trailing spaces
 
   if (!clientEmail || !privateKey) {
     throw new Error('Missing GA4 credentials in environment variables.');
   }
 
   return new BetaAnalyticsDataClient({
-    credentials: { client_email: clientEmail, private_key: privateKey },
+    credentials: {
+      client_email: clientEmail,
+      private_key: privateKey,
+    },
   });
 }
 
@@ -98,7 +106,6 @@ export async function fetchGA4Events(days: number = 30) {
   return events;
 }
 
-// 🟢 NEW: Time Series (Traffic over time)
 export async function fetchGA4TimeSeries(days: number = 30) {
   const propertyId = process.env.GA4_PROPERTY_ID;
   if (!propertyId) throw new Error('Missing GA4_PROPERTY_ID');
@@ -113,8 +120,7 @@ export async function fetchGA4TimeSeries(days: number = 30) {
   });
 
   return (response.rows || []).map((row) => {
-    const dateStr = row.dimensionValues?.[0].value || ''; // YYYYMMDD
-    // Format to "Oct 17"
+    const dateStr = row.dimensionValues?.[0].value || '';
     const formattedDate = dateStr.length === 8
       ? new Date(`${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6, 8)}`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
       : dateStr;
@@ -127,7 +133,6 @@ export async function fetchGA4TimeSeries(days: number = 30) {
   });
 }
 
-// 🟢 NEW: Traffic Acquisition (Where users come from)
 export async function fetchGA4Acquisition(days: number = 30) {
   const propertyId = process.env.GA4_PROPERTY_ID;
   if (!propertyId) throw new Error('Missing GA4_PROPERTY_ID');
