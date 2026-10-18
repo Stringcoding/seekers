@@ -14,9 +14,9 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import {
   CreditCard,
   ScanFace,
@@ -32,17 +32,20 @@ import {
   FileText,
   Folder,
   LayoutDashboard,
+  ChevronRight,
   ChevronDown,
-  DollarSign,
   Menu,
   X,
+  DollarSign,
+  Globe,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils/cn';
-import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/providers/auth-provider';
+import { useToast } from '@/providers/toast-provider';
 
 // =============================================
 // NAV CONFIGURATION
@@ -410,13 +413,18 @@ function AcademySidebar({
         </div>
       </ScrollArea>
 
-      {/* Bottom stats */}
-      <div className="p-3 border-t border-border/40 bg-background/80 backdrop-blur-xl">
-        {!isCollapsed && (
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold px-2">
-            Academy
-          </p>
-        )}
+      {/* Bottom Back to Admin Button (Matched from SEO layout) */}
+      <div className="p-3 border-t border-border/40 bg-background/80">
+        <Link href="/admin">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full gap-2 rounded-xl text-xs font-medium justify-start"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            {!isCollapsed && <span>Back to Admin</span>}
+          </Button>
+        </Link>
       </div>
     </aside>
   );
@@ -431,19 +439,65 @@ export default function AcademyLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const pathname = usePathname();
+  const { user, loading: authLoading, isAdmin } = useAuth();
+  const { addError } = useToast();
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const mobileMenuCloseRef = useRef(false);
 
-  // Close drawer on route change.
+  // Fallback auth guard (Server guard already protects this, but retained for safety)
   useEffect(() => {
-    setIsMobileMenuOpen(false);
+    if (authLoading) return;
+    if (!user) {
+      router.push('/sign-in');
+      return;
+    }
+    if (!isAdmin) {
+      addError('Access denied. Admin privileges required.');
+      router.push('/');
+    }
+  }, [user, authLoading, isAdmin, router, addError]);
+
+  // Close mobile menu on route change
+  useEffect(() => {
+    if (!mobileMenuCloseRef.current) {
+      mobileMenuCloseRef.current = true;
+      const t = setTimeout(() => setIsMobileMenuOpen(false), 0);
+      return () => clearTimeout(t);
+    }
   }, [pathname]);
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4 p-8 rounded-3xl bg-card/40 backdrop-blur-2xl border border-border/40 shadow-2xl">
+          <div className="h-16 w-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center animate-pulse">
+            <GraduationCap className="h-8 w-8 text-primary" />
+          </div>
+          <p className="text-sm font-semibold tracking-wide text-foreground">
+            Loading Academy...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !isAdmin) return null;
+
+  // Generate breadcrumbs
+  const pathSegments = pathname?.split('/').filter(Boolean) || [];
+  const breadcrumbs = pathSegments.map((segment, index) => {
+    const href = '/' + pathSegments.slice(0, index + 1).join('/');
+    const label = segment.charAt(0).toUpperCase() + segment.slice(1);
+    return { href, label };
+  });
+
   return (
-    <div className="flex relative">
-      {/* Mobile backdrop */}
+    <div className="flex min-h-screen bg-background relative overflow-x-hidden">
+      {/* Mobile Menu Backdrop */}
       {isMobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
@@ -454,7 +508,7 @@ export default function AcademyLayout({
       {/* Sidebar */}
       <div
         className={cn(
-          'fixed top-16 bottom-0 left-0 z-30 transition-transform duration-300 ease-in-out lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 h-full transition-transform duration-300 ease-in-out lg:translate-x-0',
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -467,25 +521,74 @@ export default function AcademyLayout({
         />
       </div>
 
-      {/* Main content — offset by sidebar width on large screens */}
+      {/* Main Content */}
       <div
         className={cn(
-          'flex-1 min-w-0 transition-all duration-300 ease-in-out',
+          'flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out',
           isCollapsed ? 'lg:ml-16' : 'lg:ml-64'
         )}
       >
-        {/* Mobile sidebar toggle */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="lg:hidden fixed bottom-4 left-4 z-30 h-11 w-11 rounded-full bg-primary text-primary-foreground shadow-xl hover:bg-primary/90"
-          onClick={() => setIsMobileMenuOpen(true)}
-          aria-label="Open academy menu"
-        >
-          <Menu className="h-5 w-5" />
-        </Button>
+        {/* Top Header (Matched from SEO layout) */}
+        <header className="sticky top-0 z-30 border-b border-border/40 bg-background/95 backdrop-blur-xl">
+          <div className="flex h-16 items-center justify-between px-4 sm:px-6">
+            <div className="flex items-center gap-3">
+              {/* Mobile Menu Toggle */}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden h-9 w-9 rounded-xl hover:bg-primary/10 hover:text-primary"
+                onClick={() => setIsMobileMenuOpen(true)}
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
 
-        {children}
+              {/* Breadcrumbs */}
+              <div className="hidden sm:flex items-center gap-2 text-sm font-medium">
+                <Link
+                  href="/admin/academy"
+                  className="text-muted-foreground hover:text-primary transition-colors"
+                >
+                  Academy
+                </Link>
+                {breadcrumbs.slice(2).map((crumb, index) => (
+                  <div key={crumb.href} className="flex items-center gap-2">
+                    <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
+                    {index === breadcrumbs.slice(2).length - 1 ? (
+                      <span className="text-foreground font-semibold">
+                        {crumb.label}
+                      </span>
+                    ) : (
+                      <Link
+                        href={crumb.href}
+                        className="text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        {crumb.label}
+                      </Link>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right Side Badge */}
+            <div className="flex items-center gap-3">
+              <Badge
+                variant="outline"
+                className="gap-1.5 text-foreground border-border/40 bg-background/60"
+              >
+                <GraduationCap className="h-3 w-3 text-primary" />
+                <span className="hidden sm:inline">Academy Center</span>
+              </Badge>
+            </div>
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="flex-1 bg-background/60">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 w-full">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );
