@@ -2,7 +2,7 @@
 
 import type { Metadata, Viewport } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
-import './globals.css';
+import './globals.css'; 
 import { GoogleAnalytics } from '@next/third-parties/google';
 import { ThemeProvider } from '@/providers/theme-provider';
 import { AuthProvider } from '@/providers/auth-provider';
@@ -10,6 +10,7 @@ import { CountryProvider } from '@/providers/country-provider';
 import { ToastProvider } from '@/providers/toast-provider';
 import { LayoutContent } from '@/components/layout/layout-content';
 import { cn } from '@/lib/utils/cn';
+
 
 // CHANGED: import all site constants from single source of truth
 import {
