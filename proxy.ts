@@ -189,12 +189,23 @@ export async function proxy(request: NextRequest) {
     // ============================================================
     // 0. SECURITY: BLOCK DIRECT ACCESS TO /admin
     // ============================================================
-    // If a bot or user tries to visit /admin, we return a 404 to
-    // hide the fact that an admin panel exists. The real admin
-    // panel is served at /control-center via the rewrite in next.config.ts
     if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-        // Silently return 404 Not Found
+        // Silently return 404 Not Found to hide the admin panel
         return new NextResponse(null, { status: 404 });
+    }
+
+    // ============================================================
+    // 0.1 SECURITY: FORCE ADMIN LOGIN REDIRECT FOR /control-center
+    // ============================================================
+    // If someone tries to access /control-center without a Supabase 
+    // auth cookie, we redirect them to the sign-in page with the 
+    // correct ?redirect= parameter so the UI hides public options.
+    if (pathname === '/control-center') {
+        const hasAuthCookie = request.cookies.getAll().some(cookie => cookie.name.startsWith('sb-'));
+        
+        if (!hasAuthCookie) {
+            return NextResponse.redirect(new URL('/sign-in?redirect=/control-center', request.url));
+        }
     }
 
     // ============================================================
