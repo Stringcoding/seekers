@@ -235,6 +235,8 @@ function SignInContent() {
     addInfo('LinkedIn sign-in coming soon!');
   };
 
+  const isAdminRoute = redirectTo === '/admin' || redirectTo.startsWith('/admin');
+
   return (
     <div className="min-h-screen bg-background relative overflow-hidden flex">
       {/* Ambient Glassmorphic Background Glows */}
@@ -272,7 +274,7 @@ function SignInContent() {
           </div>
 
           {/* Admin Redirect Notice */}
-          {(redirectTo === '/admin' || redirectTo.startsWith('/admin')) && (
+          {isAdminRoute && (
             <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 flex items-center gap-2 mb-4">
               <Shield className="h-4 w-4 text-primary shrink-0" />
               <p className="text-xs text-foreground">
@@ -468,13 +470,15 @@ function SignInContent() {
               )}
             </Button>
 
-            {/* Sign Up Redirect */}
-            <p className="text-center text-xs text-muted-foreground pt-2">
-              Don&apos;t have an account?{' '}
-              <Link href="/sign-up" className="text-primary hover:underline font-bold">
-                Sign Up Free
-              </Link>
-            </p>
+            {/* 🟢 SIGN UP REDIRECT (HIDDEN ON ADMIN ROUTE) */}
+            {!isAdminRoute && (
+              <p className="text-center text-xs text-muted-foreground pt-2">
+                Don&apos;t have an account?{' '}
+                <Link href="/sign-up" className="text-primary hover:underline font-bold">
+                  Sign Up Free
+                </Link>
+              </p>
+            )}
           </form>
 
           {/* Trust Indicators */}
