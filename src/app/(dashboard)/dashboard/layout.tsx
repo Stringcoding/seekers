@@ -2,8 +2,8 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useState, useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
   GraduationCap,
@@ -11,7 +11,6 @@ import {
   Target,
   Award,
   BarChart3,
-  ChevronRight,
   ChevronDown,
   LayoutDashboard,
   Clock,
@@ -89,16 +88,8 @@ const ACADEMY_NAV_ITEMS: NavItem[] = [
 ];
 
 // =============================================
-// SUB-COMPONENTS
+// SIDEBAR COMPONENT
 // =============================================
-
-interface AcademySidebarProps {
-  isCollapsed: boolean;
-  onToggle: () => void;
-  pathname: string;
-  isMobileMenuOpen: boolean;
-  onMobileMenuClose: () => void;
-}
 
 function AcademySidebar({
   isCollapsed,
@@ -106,10 +97,15 @@ function AcademySidebar({
   pathname,
   isMobileMenuOpen,
   onMobileMenuClose,
-}: AcademySidebarProps) {
+}: {
+  isCollapsed: boolean;
+  onToggle: () => void;
+  pathname: string;
+  isMobileMenuOpen: boolean;
+  onMobileMenuClose: () => void;
+}) {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
 
-  // Auto-expand active parent items
   useEffect(() => {
     ACADEMY_NAV_ITEMS.forEach((item) => {
       if (item.children) {
@@ -126,19 +122,14 @@ function AcademySidebar({
   const toggleExpand = (label: string) => {
     setExpandedItems(prev => {
       const next = new Set(prev);
-      if (next.has(label)) {
-        next.delete(label);
-      } else {
-        next.add(label);
-      }
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
       return next;
     });
   };
 
   const isActive = (href: string) => {
-    if (href === '/dashboard/academy') {
-      return pathname === href;
-    }
+    if (href === '/dashboard/academy') return pathname === href;
     return pathname?.startsWith(href) || pathname === href;
   };
 
@@ -159,7 +150,7 @@ function AcademySidebar({
         isCollapsed ? "w-16" : "w-64"
       )}
     >
-      {/* Logo Section */}
+      {/* Sidebar Header */}
       <div className="p-4 border-b border-border/40 flex items-center justify-between bg-background/80">
         <div className="flex items-center gap-2.5 overflow-hidden">
           <div className="shrink-0 h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-primary/60 flex items-center justify-center shadow-lg shadow-primary/30">
@@ -168,7 +159,7 @@ function AcademySidebar({
           {!isCollapsed && (
             <div className="flex flex-col">
               <span className="font-extrabold text-sm tracking-tight text-foreground">My Academy</span>
-              <span className="text-[10px] text-muted-foreground font-medium">Learning Dashboard</span>
+              <span className="text-[10px] text-muted-foreground font-medium">Learning</span>
             </div>
           )}
         </div>
@@ -221,14 +212,6 @@ function AcademySidebar({
                       {!isCollapsed && (
                         <>
                           <span className="flex-1 text-left">{item.label}</span>
-                          {item.badge && (
-                            <Badge className={cn(
-                              "text-[10px] px-1.5 py-0 border font-semibold",
-                              getBadgeVariant(item.badgeColor)
-                            )}>
-                              {item.badge}
-                            </Badge>
-                          )}
                           <ChevronDown className={cn(
                             "h-3.5 w-3.5 transition-transform duration-200 text-muted-foreground group-hover:text-foreground",
                             isExpanded && "rotate-180"
@@ -236,7 +219,7 @@ function AcademySidebar({
                         </>
                       )}
                     </button>
-                    {!isCollapsed && isExpanded && hasChildren && item.children && (
+                    {!isCollapsed && isExpanded && item.children && (
                       <div className="ml-4 pl-3 mt-1.5 space-y-1 border-l border-border/40">
                         {item.children.map((child) => (
                           <Link
@@ -293,7 +276,7 @@ function AcademySidebar({
         </div>
       </ScrollArea>
 
-      {/* Bottom - Quick Stats */}
+      {/* Bottom Stats */}
       <div className="p-3 border-t border-border/40 bg-background/80 backdrop-blur-xl">
         <div className="space-y-2">
           {!isCollapsed && (
@@ -304,39 +287,18 @@ function AcademySidebar({
             </div>
           )}
           <div className="grid grid-cols-2 gap-1.5">
-            <StatBadge 
-              icon={<BookOpen className="h-3 w-3" />} 
-              label="Courses" 
-              count={0}
-              isCollapsed={isCollapsed}
-            />
-            <StatBadge 
-              icon={<Award className="h-3 w-3" />} 
-              label="Certificates" 
-              count={0}
-              isCollapsed={isCollapsed}
-            />
+            <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-background/50 border border-border/30 justify-center lg:justify-start">
+              <BookOpen className="h-3 w-3" />
+              {!isCollapsed && <span className="text-xs font-medium text-foreground">0</span>}
+            </div>
+            <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-background/50 border border-border/30 justify-center lg:justify-start">
+              <Award className="h-3 w-3" />
+              {!isCollapsed && <span className="text-xs font-medium text-foreground">0</span>}
+            </div>
           </div>
         </div>
       </div>
     </aside>
-  );
-}
-
-function StatBadge({ icon, label, count, isCollapsed }: any) {
-  return (
-    <div className={cn(
-      "flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-background/50 border border-border/30",
-      isCollapsed && "justify-center px-1.5"
-    )}>
-      {icon}
-      {!isCollapsed && (
-        <>
-          <span className="text-xs font-medium text-foreground">{count}</span>
-          <span className="text-[9px] text-muted-foreground">{label}</span>
-        </>
-      )}
-    </div>
   );
 }
 
@@ -354,48 +316,7 @@ export default function DashboardAcademyLayout({
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [stats, setStats] = useState({ courses: 0, certificates: 0 });
-  
-  const statsFetched = useRef(false);
   const prevPathnameRef = useRef<string | null>(null);
-
-  // Fetch stats for sidebar
-  useEffect(() => {
-    if (!user || statsFetched.current) return;
-
-    let cancelled = false;
-
-    const fetchStats = async () => {
-      try {
-        const { count: courses } = await supabase
-          .from('academy_course_enrollments')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id);
-
-        const { count: certificates } = await supabase
-          .from('academy_credentials')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id);
-
-        if (!cancelled) {
-          setStats({
-            courses: courses || 0,
-            certificates: certificates || 0,
-          });
-          statsFetched.current = true;
-        }
-      } catch (error) {
-        if (!cancelled) {
-          console.error('Error fetching stats:', error);
-        }
-      }
-    };
-    void fetchStats();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -405,31 +326,13 @@ export default function DashboardAcademyLayout({
     prevPathnameRef.current = pathname;
   }, [pathname, isMobileMenuOpen]);
 
-  // Loading state
   if (authLoading) {
-    return (
-      <div className="flex-1 flex items-center justify-center py-20">
-        <div className="flex flex-col items-center gap-4 p-8 rounded-3xl bg-card/40 backdrop-blur-2xl border border-border/40 shadow-2xl">
-          <div className="h-16 w-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center animate-pulse shadow-lg shadow-primary/20">
-            <GraduationCap className="h-8 w-8 text-primary" />
-          </div>
-          <p className="text-sm font-semibold tracking-wide text-foreground">Loading Academy...</p>
-        </div>
-      </div>
-    );
+    return <div className="p-8 text-center text-muted-foreground">Loading layout...</div>;
   }
 
   if (!user) {
     return null;
   }
-
-  // Generate breadcrumbs
-  const pathSegments = pathname?.split('/').filter(Boolean) || [];
-  const breadcrumbs = pathSegments.map((segment, index) => {
-    const href = '/' + pathSegments.slice(0, index + 1).join('/');
-    const label = segment.charAt(0).toUpperCase() + segment.slice(1);
-    return { href, label };
-  });
 
   return (
     <div className="flex min-h-[calc(100vh-64px)] bg-background relative overflow-x-hidden">
@@ -441,10 +344,20 @@ export default function DashboardAcademyLayout({
         />
       )}
 
-      {/* Sidebar (Starts below the 64px header) */}
+      {/* Mobile Sidebar Toggle Button (Floating) */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="lg:hidden fixed bottom-6 right-6 z-50 h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-xl hover:bg-primary/90"
+        onClick={() => setIsMobileMenuOpen(true)}
+      >
+        <Menu className="h-5 w-5" />
+      </Button>
+
+      {/* Sidebar (Starts exactly below the 64px global header) */}
       <div
         className={cn(
-          "fixed top-16 bottom-0 left-0 z-50 transition-transform duration-300 ease-in-out lg:translate-x-0",
+          "fixed top-16 bottom-0 left-0 z-40 transition-transform duration-300 ease-in-out lg:translate-x-0",
           isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -457,75 +370,11 @@ export default function DashboardAcademyLayout({
         />
       </div>
 
-      {/* Main Content */}
+      {/* Main Content (Offset by sidebar width on desktop) */}
       <div className={cn(
         "flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out",
         isCollapsed ? "lg:ml-16" : "lg:ml-64"
       )}>
-        {/* Header */}
-        <header className="sticky top-16 z-30 border-b border-border/40 bg-background/95 backdrop-blur-xl">
-          <div className="flex h-16 items-center justify-between px-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              {/* Mobile Menu Toggle */}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="lg:hidden h-9 w-9 rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
-                onClick={() => setIsMobileMenuOpen(true)}
-              >
-                <Menu className="h-5 w-5 text-foreground" />
-              </Button>
-
-              {/* Breadcrumbs */}
-              <div className="hidden sm:flex items-center gap-2 text-sm font-medium">
-                <Link href="/dashboard/academy" className="text-muted-foreground hover:text-primary transition-colors">
-                  Academy
-                </Link>
-                {breadcrumbs.slice(2).map((crumb, index) => (
-                  <div key={crumb.href} className="flex items-center gap-2">
-                    <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
-                    {index === breadcrumbs.slice(2).length - 1 ? (
-                      <span className="text-foreground font-semibold">
-                        {crumb.label}
-                      </span>
-                    ) : (
-                      <Link
-                        href={crumb.href}
-                        className="text-muted-foreground hover:text-primary transition-colors"
-                      >
-                        {crumb.label}
-                      </Link>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {/* Quick Stats */}
-              <div className="hidden md:flex items-center gap-3 text-xs">
-                <Badge variant="outline" className="gap-1.5 text-foreground border-border/40 bg-background/60">
-                  <BookOpen className="h-3 w-3 text-primary" />
-                  {stats.courses} Courses
-                </Badge>
-                <Badge variant="outline" className="gap-1.5 text-foreground border-border/40 bg-background/60">
-                  <Award className="h-3 w-3 text-primary" />
-                  {stats.certificates} Certificates
-                </Badge>
-              </div>
-
-              {/* Back to Dashboard */}
-              <Link href="/dashboard">
-                <Button variant="ghost" size="sm" className="gap-1.5 rounded-xl text-xs text-foreground hover:text-primary hover:bg-primary/10">
-                  <LayoutDashboard className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Main</span>
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </header>
-
-        {/* Page Content */}
         <main className="flex-1 bg-background/60">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 w-full animate-in fade-in-50 duration-300">
             <ErrorBoundary
