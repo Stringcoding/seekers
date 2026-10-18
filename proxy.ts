@@ -112,25 +112,18 @@ const COUNTRY_CODE_TO_SLUG: Record<string, string> = Object.entries(
  */
 function getDetectedCountry(request: NextRequest): string {
     try {
-        // Vercel provides country via this header
         const countryCode = request.headers.get('x-vercel-ip-country');
-
         if (countryCode && countryCode.length === 2) {
             return countryCode.toUpperCase();
         }
-
-        // Fallback: Check Cloudflare headers (if using Cloudflare)
         const cfCountry = request.headers.get('cf-ipcountry');
         if (cfCountry && cfCountry.length === 2) {
             return cfCountry.toUpperCase();
         }
-
-        // Fallback: Check Fastly headers
         const fastlyCountry = request.headers.get('fastly-client-ip-country');
         if (fastlyCountry && fastlyCountry.length === 2) {
             return fastlyCountry.toUpperCase();
         }
-
         return 'US';
     } catch (error) {
         console.error('❌ Error detecting country:', error);
@@ -138,43 +131,27 @@ function getDetectedCountry(request: NextRequest): string {
     }
 }
 
-/**
- * Get country from cookie
- */
 function getCookieCountry(request: NextRequest): string | null {
     try {
         const cookie = request.cookies.get(COUNTRY_COOKIE_NAME);
         return cookie?.value || null;
     } catch (error) {
-        console.error('❌ Error reading country cookie:', error);
         return null;
     }
 }
 
-/**
- * Check if country code is valid (2 letters)
- */
 function isValidCountryCode(code: string): boolean {
     return /^[A-Z]{2}$/.test(code);
 }
 
-/**
- * Get country slug from code
- */
 function getCountrySlug(code: string): string {
     return COUNTRY_CODE_TO_SLUG[code] || code.toLowerCase();
 }
 
-/**
- * Get country code from slug
- */
 function getCountryCodeFromSlug(slug: string): string | null {
     return COUNTRY_SLUG_MAP[slug.toLowerCase()] || null;
 }
 
-/**
- * Check if path is a country job page
- */
 function isCountryJobPage(pathname: string): boolean {
     return (
         pathname.startsWith('/jobs/') &&
@@ -184,9 +161,6 @@ function isCountryJobPage(pathname: string): boolean {
     );
 }
 
-/**
- * Check if path is a country category page
- */
 function isCountryCategoryPage(pathname: string): boolean {
     return (
         pathname.startsWith('/categories/') &&
@@ -195,9 +169,6 @@ function isCountryCategoryPage(pathname: string): boolean {
     );
 }
 
-/**
- * Check if path is a country company page
- */
 function isCountryCompanyPage(pathname: string): boolean {
     return (
         pathname.startsWith('/companies/') &&
@@ -216,22 +187,23 @@ export async function proxy(request: NextRequest) {
     const pathname = url.pathname;
 
     // ============================================================
-    // 0. MANAGED REDIRECTS (runs first — fast path)
+    // 0. SECURITY: BLOCK DIRECT ACCESS TO /admin
     // ============================================================
-    //
-    // Check the admin-managed redirect table before doing anything
-    // else. If a match is found, return immediately. This is the
-    // fastest possible path: no Supabase session refresh, no
-    // country detection, no cache headers.
-    //
-    // The cache layer guarantees we don't query the DB on every
-    // request. Worst-case cost is a Map lookup.
+    // If a bot or user tries to visit /admin, we return a 404 to
+    // hide the fact that an admin panel exists. The real admin
+    // panel is served at /control-center via the rewrite in next.config.ts
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+        // Silently return 404 Not Found
+        return new NextResponse(null, { status: 404 });
+    }
 
+    // ============================================================
+    // 0.5 MANAGED REDIRECTS (runs first — fast path)
+    // ============================================================
     try {
         const redirects = await getCachedRedirects();
 
         if (redirects.length > 0) {
-            // Normalize: strip trailing slash so /about and /about/ match
             const normalizedPath =
                 pathname.endsWith('/') && pathname.length > 1
                     ? pathname.slice(0, -1)
@@ -245,7 +217,6 @@ export async function proxy(request: NextRequest) {
             });
 
             if (match) {
-                // Build absolute destination URL. Preserve query string.
                 let targetUrl: string;
                 if (/^https?:\/\//i.test(match.destination_path)) {
                     targetUrl = match.destination_path;
@@ -256,8 +227,6 @@ export async function proxy(request: NextRequest) {
                     ).toString();
                 }
 
-                // Preserve the incoming query string unless the
-                // destination already contains one.
                 if (!targetUrl.includes('?') && url.search) {
                     targetUrl += url.search;
                 }
@@ -266,39 +235,12 @@ export async function proxy(request: NextRequest) {
             }
         }
     } catch (err) {
-        // Never let a redirect lookup failure break the request.
-        // Log and fall through to normal handling.
         console.error('[proxy] Redirect lookup failed:', err);
     }
 
     // ============================================================
     // 1. SUPABASE SESSION REFRESH
     // ============================================================
-    //
-    // @supabase/ssr requires that cookies be refreshed on every
-    // navigation. The documented pattern is:
-    //
-    //   1. Create a mutable response.
-    //   2. Create a Supabase client whose cookie adapter reads from
-    //      `request.cookies` and writes to BOTH `request.cookies`
-    //      (so downstream code sees fresh values) and the response
-    //      (so the browser stores the rotated tokens).
-    //   3. Call supabase.auth.getUser() — this is what actually
-    //      triggers the token rotation if the access token has
-    //      expired and a valid refresh token exists.
-    //
-    // IMPORTANT:
-    //   - We do NOT make any authorization decisions in the proxy.
-    //     Route-level guards and RLS are still the source of truth.
-    //   - We do NOT block the request on auth failure. A user
-    //     with no session still gets the page; the page decides
-    //     whether to redirect to /sign-in.
-    //   - Errors are swallowed after logging so a transient
-    //     Supabase hiccup does not take down the whole site.
-    //
-    // This satisfies brief §7 (session management) and §8
-    // (session refresh continues to work).
-
     let response = NextResponse.next({
         request: {
             headers: request.headers,
@@ -323,18 +265,12 @@ export async function proxy(request: NextRequest) {
                             return request.cookies.getAll();
                         },
                         setAll(cookiesToSet) {
-                            // Mirror cookies onto the incoming request
-                            // so downstream server components reading
-                            // `cookies()` see the rotated values.
                             cookiesToSet.forEach(
                                 ({ name, value }) => {
                                     request.cookies.set(name, value);
                                 }
                             );
 
-                            // Rebuild the outgoing response so it
-                            // carries the refreshed cookies back to
-                            // the browser.
                             response = NextResponse.next({
                                 request: {
                                     headers: request.headers,
@@ -355,17 +291,9 @@ export async function proxy(request: NextRequest) {
                 }
             );
 
-            // getUser() refreshes the session if needed.
-            // Do not remove this call or the `await` — without it,
-            // Supabase does not have an opportunity to rotate
-            // expired tokens, and long sessions will silently
-            // drop to unauthenticated on the next request.
-            const { error: authError } =
-                await supabase.auth.getUser();
+            const { error: authError } = await supabase.auth.getUser();
 
             if (authError) {
-                // Expected for anonymous visitors — no log spam.
-                // Only log unexpected shapes (network, config).
                 const code = (authError as { code?: string }).code;
                 if (
                     code !== 'no_session' &&
@@ -383,7 +311,6 @@ export async function proxy(request: NextRequest) {
                 '❌ [Proxy] Unexpected error during Supabase session refresh:',
                 error
             );
-            // Swallow — continue without refreshing.
         }
     }
 
@@ -394,18 +321,12 @@ export async function proxy(request: NextRequest) {
     try {
         const detectedCountry = getDetectedCountry(request);
         const cookieCountry = getCookieCountry(request);
-
-        // Use cookie if available, otherwise detected
         const effectiveCountry = cookieCountry || detectedCountry;
 
-        // ============================================================
-        // 3. SET COOKIE (if not set or expired)
-        // ============================================================
-
+        // 3. SET COOKIE
         const existingCookie = request.cookies.get(COUNTRY_COOKIE_NAME);
 
         if (!existingCookie) {
-            // Set cookie for new visitors
             response.cookies.set(COUNTRY_COOKIE_NAME, detectedCountry, {
                 maxAge: COOKIE_MAX_AGE,
                 path: '/',
@@ -413,51 +334,29 @@ export async function proxy(request: NextRequest) {
                 secure: process.env.NODE_ENV === 'production',
                 httpOnly: true,
             });
-        } else if (existingCookie.value !== detectedCountry) {
-            // Update cookie if detection differs (but keep user's choice)
-            // We only update if the user hasn't manually changed it
-            // The manual change is tracked by the cookie being set via the action
-            // We respect the existing cookie value
         }
 
-        // ============================================================
         // 4. SET HEADERS FOR SERVER COMPONENTS
-        // ============================================================
-
-        // User's selected country (from cookie or detected)
         response.headers.set(COUNTRY_HEADER_NAME, effectiveCountry);
-
-        // Detected country (IP-based, for reference)
         response.headers.set(DETECTED_COUNTRY_HEADER, detectedCountry);
-
-        // Whether user is using detected vs selected
         const isUsingDetected = effectiveCountry === detectedCountry;
         response.headers.set('x-is-using-detected', String(isUsingDetected));
 
-        // ============================================================
         // 5. URL REWRITING FOR SEO (Country Pages)
-        // ============================================================
-
-        // Handle /jobs/[country] URLs
         if (isCountryJobPage(pathname)) {
             const segments = pathname.split('/');
             const countrySlug = segments[2];
-
             if (countrySlug && countrySlug !== 'worldwide') {
                 const countryCode = getCountryCodeFromSlug(countrySlug);
-
                 if (countryCode) {
-                    // Set header for the page component
                     response.headers.set(REQUESTED_COUNTRY_HEADER, countryCode);
                 }
             }
         }
 
-        // Handle /categories/[country]/[category] URLs
         if (isCountryCategoryPage(pathname)) {
             const segments = pathname.split('/');
             const countrySlug = segments[2];
-
             if (countrySlug) {
                 const countryCode = getCountryCodeFromSlug(countrySlug);
                 if (countryCode) {
@@ -466,11 +365,9 @@ export async function proxy(request: NextRequest) {
             }
         }
 
-        // Handle /companies/[country] URLs
         if (isCountryCompanyPage(pathname)) {
             const segments = pathname.split('/');
             const countrySlug = segments[2];
-
             if (countrySlug) {
                 const countryCode = getCountryCodeFromSlug(countrySlug);
                 if (countryCode) {
@@ -479,11 +376,7 @@ export async function proxy(request: NextRequest) {
             }
         }
 
-        // ============================================================
         // 6. CACHE HEADERS
-        // ============================================================
-
-        // Cache country-specific pages
         if (isCountryJobPage(pathname) || isCountryCategoryPage(pathname)) {
             response.headers.set(
                 'Cache-Control',
@@ -491,14 +384,10 @@ export async function proxy(request: NextRequest) {
             );
         }
 
-        // ============================================================
-        // 7. PERFORMANCE LOGGING (development only)
-        // ============================================================
-
+        // 7. PERFORMANCE LOGGING
         if (process.env.NODE_ENV === 'development') {
             const endTime = performance.now();
             const duration = (endTime - startTime).toFixed(2);
-
             console.log(
                 `🔍 [Proxy] ${pathname} | Detected: ${detectedCountry} | Effective: ${effectiveCountry} | ${duration}ms`
             );
@@ -506,16 +395,9 @@ export async function proxy(request: NextRequest) {
 
         return response;
     } catch (error) {
-        // ============================================================
-        // ERROR HANDLING - Fail gracefully
-        // ============================================================
-
         console.error('❌ [Proxy] Error:', error);
 
-        // Return a response with fallback headers
         const fallbackResponse = NextResponse.next();
-
-        // Set fallback country
         fallbackResponse.headers.set(COUNTRY_HEADER_NAME, 'US');
         fallbackResponse.headers.set(DETECTED_COUNTRY_HEADER, 'US');
         fallbackResponse.headers.set('x-proxy-error', 'true');
@@ -530,18 +412,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
     matcher: [
-        // Match all routes except:
-        // - API routes
-        // - Static assets
-        // - Image optimization
-        // - Next.js internal
         '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|css|js|woff|woff2|ttf|eot|ico|xml|json|txt)).*)',
     ],
 };
-
-// ============================================================
-// OPTIONAL: Route Segment Config
-// ============================================================
 
 export const runtime = 'edge';
 export const preferredRegion = 'auto';
