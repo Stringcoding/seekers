@@ -1,6 +1,6 @@
 // src/app/(admin)/admin/academy/layout.tsx
 //
-// Academy layout.
+// Academy layout. 
 //
 // Applies ONLY to /admin/academy/* routes.
 //
