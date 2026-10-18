@@ -69,6 +69,7 @@ function SignInContent() {
   const { signIn, signInWithProvider, user, isAdmin } = useAuth();
   const { addError, addSuccess, addInfo } = useToast();
 
+  // 🟢 UPDATED: Fallback redirect changed to /dashboard. 
   const redirectTo = searchParams.get('redirect') || searchParams.get('redirect_to') || '/dashboard';
 
   const [formData, setFormData] = useState({
@@ -92,10 +93,11 @@ function SignInContent() {
     }
   }, [searchParams, addSuccess]);
 
+  // 🟢 UPDATED: Redirect logic checks for /control-center instead of /admin
   useEffect(() => {
     if (user) {
-      if (isAdmin && (redirectTo === '/admin' || redirectTo.startsWith('/admin'))) {
-        router.push('/admin');
+      if (isAdmin && (redirectTo === '/control-center' || redirectTo.startsWith('/control-center'))) {
+        router.push('/control-center');
       } else {
         router.push(redirectTo);
       }
@@ -176,9 +178,10 @@ function SignInContent() {
 
       addSuccess('Welcome back! Redirecting...');
 
+      // 🟢 UPDATED: Redirect after login to /control-center
       setTimeout(() => {
-        if (isAdmin || redirectTo.startsWith('/admin')) {
-          router.push('/admin');
+        if (isAdmin || redirectTo.startsWith('/control-center')) {
+          router.push('/control-center');
         } else {
           router.push(redirectTo);
         }
@@ -214,10 +217,6 @@ function SignInContent() {
         addError(message);
         setIsGoogleLoading(false);
       }
-
-      // On success, the browser is redirecting to Google.
-      // We intentionally do not reset isLoading here —
-      // the page will unload momentarily.
     } catch (err) {
       console.error('[AI Seeker Signin] Google sign-in failed:', err);
 
@@ -235,8 +234,8 @@ function SignInContent() {
     addInfo('LinkedIn sign-in coming soon!');
   };
 
-  // 🟢 Boolean to hide social/register links on admin route
-  const isAdminRoute = redirectTo === '/admin' || redirectTo.startsWith('/admin');
+  // 🟢 UPDATED: Boolean checks for the new /control-center route
+  const isAdminRoute = redirectTo === '/control-center' || redirectTo.startsWith('/control-center');
 
   return (
     <div className="min-h-screen bg-background relative overflow-hidden flex">
@@ -557,10 +556,10 @@ function SignInContent() {
             </div>
           </div>
 
-          {/* Admin Access Link */}
+          {/* 🟢 ADMIN ACCESS LINK (UPDATED TO SECRET ROUTE) */}
           <div className="mt-6 text-center">
             <Link
-              href="/admin"
+              href="/control-center"
               className="text-xs text-white/60 hover:text-white transition-colors inline-flex items-center gap-1.5"
             >
               <Shield className="h-3.5 w-3.5" />
