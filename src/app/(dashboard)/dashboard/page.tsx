@@ -297,7 +297,7 @@ function DashboardContent() {
 
   if (isLoading || authLoading) {
     return (
-      <div className="space-y-6 pb-12 animate-pulse">
+      <div className="space-y-6 animate-pulse">
         <Skeleton className="h-12 w-64 rounded-xl" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}</div>
         <Skeleton className="h-24 w-full rounded-2xl" />
@@ -310,6 +310,7 @@ function DashboardContent() {
   const displayCountryFlag = userIsWorldwide ? '🌍' : getCountryFlag(selectedCountry) || '🌍';
 
   return (
+    // 🟢 FIXED: Removed min-h-screen and extra wrappers so it snaps to the top
     <div className="space-y-6 pb-12">
       
       {/* HEADER */}
