@@ -51,16 +51,17 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
   }, [isMobile]);
 
   // Lock body scroll on mobile overlay view
-  useEffect(() => {
-    if (isMobile && isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, [isMobile, isOpen]);
+  // Lock body scroll only while the mobile drawer is open.
+useEffect(() => {
+  if (!isMobile || !isOpen) return;
+
+  const previousOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+
+  return () => {
+    document.body.style.overflow = previousOverflow;
+  };
+}, [isMobile, isOpen]);
 
   const toggleCollapse = () => {
     const newState = !collapsed;
@@ -348,7 +349,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
   }
 
   // Desktop View
-  // Desktop View
+// Desktop View
 return (
   <aside
     className={cn(
