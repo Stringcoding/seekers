@@ -57,7 +57,7 @@ export default async function AdminGroupLayout({
 
   if (userError || !user) {
     // No session — send them to sign in, preserving the target.
-    redirect('/sign-in?redirect=/admin');
+    redirect('/sign-in?redirect=/control-center');
   }
 
   // ----------------------------------------------------------
