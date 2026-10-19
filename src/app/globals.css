@@ -189,6 +189,16 @@ div[class*="rounded-2xl"][class*="border"]:hover {
   margin: 0.125rem !important;
 }
 
+/* 🟢 FORCE HIDE NEXT.JS DEV TOOLS GRID ICON */
+nextjs-portal, 
+#__next-build-watcher,
+[data-nextjs-dev-tools-button] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 .choices__placeholder {
   color: var(--color-muted-foreground) !important;
   opacity: 1 !important;
