@@ -348,18 +348,18 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
   }
 
   // Desktop View
-  return (
-    <aside
-      className={cn(
-        'sticky top-0 h-screen bg-background border-r border-white/10 dark:border-white/5 transition-all duration-300 ease-in-out flex-shrink-0 z-20 shadow-xl shadow-black/5 hidden lg:flex',
-        collapsed && !isHovering ? 'w-[76px]' : 'w-[260px]'
-      )}
-      onMouseEnter={() => setIsHovering(true)}
-      onMouseLeave={() => setIsHovering(false)}
-    >
-      <SidebarContent />
-    </aside>
-  );
+  // Desktop View
+return (
+  <aside
+    className={cn(
+      'sticky top-0 z-20 hidden h-screen flex-shrink-0 border-r border-border bg-background shadow-sm lg:flex',
+      'transition-[width] duration-200 ease-in-out',
+      collapsed ? 'w-[76px]' : 'w-[260px]'
+    )}
+  >
+    <SidebarContent />
+  </aside>
+);
 };
 
 export default Sidebar;
