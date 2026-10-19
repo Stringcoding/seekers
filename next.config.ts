@@ -1,24 +1,25 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
-  
   experimental: {
     staleTimes: {
-      dynamic: 120, // Keeps dynamic pages cached in the router cache for 2 minutes (prevents refetch on tab focus)
-      static: 180,  // Keeps static pages cached for 3 minutes
+      dynamic: 120,
+      static: 180,
     },
   },
 
   async rewrites() {
     return [
       {
-        // 🟢 The Secret URL: http://aiseeker.online/control-center
+        // 🟢 The main route
         source: '/control-center',
-        
-        // 🟢 The actual folder: src/app/(admin)/admin
         destination: '/admin',
+      },
+      {
+        // 🟢 The wildcard for ALL sub-routes (e.g., /control-center/seo)
+        source: '/control-center/:path*',
+        destination: '/admin/:path*',
       },
     ];
   },
