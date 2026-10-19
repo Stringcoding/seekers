@@ -36,6 +36,7 @@ interface LayoutContentProps {
 const PROTECTED_PREFIXES = [
   '/dashboard',
   '/admin',
+  '/control-center', // 🟢 Added the secret admin route
 ] as const;
 
 const AUTH_PREFIXES = [
@@ -83,11 +84,9 @@ export function LayoutContent({
   // CHROME-LESS ROUTES
   // ----------------------------------------------------------
   //
-  // /dashboard/* and /admin/* return children untouched.
-  // Their own layouts supply whatever chrome they need.
-  //
-  // /sign-in, /sign-up, /forgot-password, /reset-password,
-  // /verify-email, /auth/* also return bare children.
+  // /dashboard/*, /admin/*, and /control-center/* return 
+  // children untouched. Their own layouts supply whatever 
+  // chrome they need.
 
   if (!renderChrome) {
     return <>{children}</>;
@@ -96,9 +95,6 @@ export function LayoutContent({
   // ----------------------------------------------------------
   // PUBLIC CHROME
   // ----------------------------------------------------------
-  //
-  // Header renders its own mobile drawer, so no separate
-  // MobileNav component is mounted here.
 
   return (
     <div
