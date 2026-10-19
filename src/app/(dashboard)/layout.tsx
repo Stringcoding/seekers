@@ -1,4 +1,5 @@
 // src/app/(dashboard)/layout.tsx
+
 'use client';
 
 import { useState } from 'react';
@@ -29,13 +30,14 @@ export default function DashboardGroupLayout({
   return (
     <div className="flex min-h-screen bg-background">
       
-      {/* 🟢 CSS HACK TO KILL THE FLOATING GRID ICON */}
+      {/* 🟢 KILLS THE NEXT.JS GRID ICON AND ANY FLOATING DEBUG TOOLS */}
       <style dangerouslySetInnerHTML={{__html: `
-        /* Hide the Next.js dev tools indicator if it's showing */
-        nextjs-portal { display: none !important; }
-        
-        /* Hide any floating absolute element in the top right that isn't part of the header */
-        body > div[style*="position: fixed"] { display: none !important; }
+        nextjs-portal, 
+        #__next-build-watcher,
+        [data-nextjs-toast-wrapper],
+        [data-nextjs-dev-tools-button] {
+          display: none !important;
+        }
       `}} />
 
       {/* Mobile Sidebar Overlay */}
