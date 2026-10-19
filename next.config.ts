@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  
+  // 🟢 THIS REMOVES THE GRID ICON
+  devIndicators: false,
+
   experimental: {
     staleTimes: {
       dynamic: 120,
@@ -11,16 +15,8 @@ const nextConfig: NextConfig = {
 
   async rewrites() {
     return [
-      {
-        // 🟢 The main route
-        source: '/control-center',
-        destination: '/admin',
-      },
-      {
-        // 🟢 The wildcard for ALL sub-routes (e.g., /control-center/seo)
-        source: '/control-center/:path*',
-        destination: '/admin/:path*',
-      },
+      { source: '/control-center', destination: '/admin' },
+      { source: '/control-center/:path*', destination: '/admin/:path*' },
     ];
   },
 };
