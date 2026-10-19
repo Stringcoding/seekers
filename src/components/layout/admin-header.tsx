@@ -58,7 +58,7 @@ const NAV_ITEMS: NavEntry[] = [
     icon: <LayoutDashboard className="h-4 w-4" />,
     exact: true,
   },
-    {
+  {
     label: 'Academy',
     href: '/admin/academy',
     icon: <NotebookPen className="h-4 w-4" />,
@@ -126,11 +126,15 @@ function isActive(
 ): boolean {
   if (!pathname) return false;
 
+  // 🟢 FIX: Translate the secret URL to the internal folder path
+  // so the navigation links highlight correctly
+  const normalizedPath = pathname.replace('/control-center', '/admin');
+
   if (exact) {
-    return pathname === href;
+    return normalizedPath === href;
   }
 
-  return pathname === href || pathname.startsWith(`${href}/`);
+  return normalizedPath === href || normalizedPath.startsWith(`${href}/`);
 }
 
 // =============================================
