@@ -1,3 +1,4 @@
+// src/app/(dashboard)/layout.tsx
 'use client';
 
 import { useState } from 'react';
@@ -13,14 +14,12 @@ export default function DashboardGroupLayout({
 }) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  const { loading, isAuthenticated } = useRequireAuth(
-    '/sign-in?redirect=/dashboard'
-  );
+  const { loading, isAuthenticated } = useRequireAuth('/sign-in?redirect=/dashboard');
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -28,23 +27,34 @@ export default function DashboardGroupLayout({
   if (!isAuthenticated) return null;
 
   return (
-    <div className="flex min-h-screen">
-      <Sidebar
-        isMobile
-        isOpen={isMobileSidebarOpen}
-        onClose={() => setIsMobileSidebarOpen(false)}
+    // 🟢 The main wrapper
+    <div className="flex min-h-screen bg-background">
+      
+      {/* Mobile Sidebar */}
+      <Sidebar 
+        isMobile={true} 
+        isOpen={isMobileSidebarOpen} 
+        onClose={() => setIsMobileSidebarOpen(false)} 
       />
+
+      {/* Desktop Sidebar */}
       <Sidebar isMobile={false} />
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <DashboardHeader
-          onMenuClick={() => setIsMobileSidebarOpen(true)}
-        />
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <div className="mx-auto w-full min-w-0 max-w-[1600px]">
+
+      {/* Main Content Area - flex-col ensures header stays on top */}
+      <div className="flex-1 flex flex-col min-w-0">
+        
+        {/* Header */}
+        <DashboardHeader onMenuClick={() => setIsMobileSidebarOpen(true)} />
+        
+        {/* Page Content */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto w-full max-w-[1600px]">
             {children}
           </div>
         </main>
+
       </div>
+
     </div>
   );
 }
