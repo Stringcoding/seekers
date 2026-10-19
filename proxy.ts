@@ -1,3 +1,4 @@
+
 // proxy.ts
 // Next.js 16 Proxy for Country Detection, URL Rewriting & Supabase Session Refresh
 // Production-ready with error handling, caching, and performance optimizations
@@ -186,25 +187,24 @@ export async function proxy(request: NextRequest) {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
-    // ============================================================
+    /// ============================================================
     // 0. SECURITY: BLOCK DIRECT ACCESS TO /admin
     // ============================================================
-    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-        // Silently return 404 Not Found to hide the admin panel
+    // We only block the exact /admin root to hide the panel.
+    // Sub-routes are protected by the layout.tsx auth guard anyway.
+    if (pathname === '/admin') {
         return new NextResponse(null, { status: 404 });
     }
 
     // ============================================================
-    // 0.1 SECURITY: FORCE ADMIN LOGIN REDIRECT FOR /control-center
+    // 0.1 SECURITY: PROTECT /control-center
     // ============================================================
-    // If someone tries to access /control-center without a Supabase 
-    // auth cookie, we redirect them to the sign-in page with the 
-    // correct ?redirect= parameter so the UI hides public options.
-    if (pathname === '/control-center') {
+    if (pathname === '/control-center' || pathname.startsWith('/control-center/')) {
         const hasAuthCookie = request.cookies.getAll().some(cookie => cookie.name.startsWith('sb-'));
         
         if (!hasAuthCookie) {
-            return NextResponse.redirect(new URL('/sign-in?redirect=/control-center', request.url));
+            // Redirect to sign-in, preserving the exact sub-route
+            return NextResponse.redirect(new URL(`/sign-in?redirect=${pathname}`, request.url));
         }
     }
 
