@@ -5,11 +5,6 @@
 // Receives the fully-hydrated job + relatedJobs as props from the
 // server component. All interactivity (view tracking, apply, save,
 // share, report, dialogs, tabs) lives here.
-//
-// This component does NOT fetch the job. It only fetches:
-//   - the user's saved-job state (authenticated)
-//   - the user's skill-match score (authenticated)
-//   - the recent activity log for this job (authenticated)
 
 'use client';
 
@@ -71,7 +66,6 @@ import {
   isJobEligibleForCountry,
 } from '@/lib/utils/country';
 
-// 🟢 GA4 IMPORT
 import { trackEvent } from '@/lib/analytics/track';
 
 import {
@@ -371,10 +365,31 @@ export default function JobDetail({ job, relatedJobs }: JobDetailProps) {
       await navigator.clipboard.writeText(window.location.href);
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
+      addSuccess('Link copied to clipboard');
     } catch { addError('Unable to copy link'); }
   };
 
-  const handleShare = () => setShowShareDialog(true);
+  // 🟢 FIXED: Native Share on Mobile, Dialog on Desktop
+  const handleShare = async () => {
+    const shareData = {
+      title: `${job.title} at ${job.company?.name || 'AI Seeker'}`,
+      text: `Check out this AI role: ${job.title} at ${job.company?.name || 'AI Seeker'}`,
+      url: window.location.href,
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share(shareData);
+        addSuccess('Shared successfully');
+      } catch (err: any) {
+        if (err.name !== 'AbortError') {
+          setShowShareDialog(true);
+        }
+      }
+    } else {
+      setShowShareDialog(true);
+    }
+  };
 
   const handleCreateAlert = async () => {
     if (!user) {
@@ -469,7 +484,6 @@ export default function JobDetail({ job, relatedJobs }: JobDetailProps) {
         return;
       }
 
-      // 🟢 ADD THIS GA4 TRACKING EVENT
       trackEvent('click_apply', {
         job_id: job.id,
         job_title: job.title,
