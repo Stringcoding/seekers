@@ -12,7 +12,7 @@ import {
   Users,
   Settings,
   HelpCircle,
- Active LogOut,
+  LogOut,
   ChevronLeft,
   ChevronDown,
   FileText,
@@ -136,7 +136,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
   ];
 
   const showCollapsed = collapsed && !isHovering && !isMobile;
-  const isAcademy = pathname?.startsWith('/dashboard/academy');
+  const isAcademyActive = pathname?.startsWith('/dashboard/academy');
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full relative select-none bg-background/80 backdrop-blur-2xl">
@@ -149,7 +149,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
       )}>
         {!showCollapsed ? (
           <>
-            {/* 🟢 FIXED: Using the real company logo */}
+            {/* 🟢 Real Logo */}
             <Link 
               href="/dashboard" 
               onClick={isMobile ? onClose : undefined} 
@@ -386,7 +386,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
               'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 group',
               item.active
                 ? 'bg-primary/12 text-primary font-semibold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+                : 'text-muted-foreground hover onClick:text-foreground hover:bg-muted/60',
               showCollapsed && 'justify-center px-0 py-3'
             )}
           >
@@ -401,7 +401,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
         ))}
 
         <button
-          onClick={signOut}
+         ={signOut}
           className={cn(
             'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 text-muted-foreground hover:text-destructive hover:bg-destructive/10 group',
             showCollapsed && 'justify-center px-0 py-3'
