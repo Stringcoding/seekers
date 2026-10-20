@@ -401,7 +401,7 @@ export default function DashboardAcademyLayout({
               <Link href="/dashboard">
                 <Button variant="ghost" size="sm" className="gap-1.5 rounded-xl text-xs text-foreground hover:text-primary hover:bg-primary/10">
                   <LayoutDashboard className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Main</span>
+                  <span className="hidden sm:inline">remove</span>
                 </Button>
               </Link>
             </div>
