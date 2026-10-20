@@ -1,1220 +1,856 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  type ReactNode,
+  type ChangeEvent,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
-  TrendingDown,
   Bookmark,
-  Search,
-  Grid3x3,
-  List,
-  Sparkles,
-  Clock,
-  Zap,
+  User,
   MapPin,
-  Building2,
-  DollarSign,
-  Calendar,
-  CheckCircle,
-  Trash2,
   Briefcase,
-  Loader2,
-  ArrowRight,
-  Eye,
-  BookmarkCheck,
-  Filter,
-  Layers,
-  TrendingUp,
-  SlidersHorizontal,
-  X,
-  RefreshCw,
-  Download,
-  Share2,
-  ExternalLink,
-  Heart,
-  Star,
-  Crown,
-  Shield,
-  Award,
-  Medal,
-  Trophy,
-  Gem,
-  Diamond,
-  Rocket,
-  Target,
-  Brain,
-  PenTool,
   Globe,
-  Users,
-  Mail,
-  Phone,
-  Globe2,
-  MapPin as MapPinIcon,
-  Check,
-  AlertCircle,
-  Info,
-  HelpCircle,
-  LifeBuoy,
-  Gift,
-  Ticket,
-  Percent,
-  Coins,
-  Wallet,
-  CreditCard,
-  Banknote,
-  Receipt,
-  FileText,
-  Folder,
-  FolderOpen,
-  File,
-  Download as DownloadIcon,
-  Upload,
-  Share,
-  Printer,
-  ChevronDown,
-  ChevronUp,
-  MoreVertical,
-  Menu,
+  Save,
+  X,
+  Sparkles,
+  Shield,
+  Clock,
+  Calendar,
+  Loader2,
+  CheckCircle2,
+  Code2,
+  Languages,
   Plus,
-  Minus,
-  ArrowUp,
-  ArrowDown,
-  ArrowUpRight,
-  ArrowDownRight,
-  BarChart3,
-  PieChart,
-  LineChart,
-  Activity,
+  ExternalLink,
+  Sliders,
+  Award,
+  Target,
+  Camera,
+  GraduationCap,
+  Mail,
 } from 'lucide-react';
+
+import {
+  FaGithub,
+  FaLinkedin,
+} from 'react-icons/fa';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ChoicesSelect } from '@/components/ui/choices-select';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from '@/components/ui/dropdown-menu';
+
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { createClient } from '@/lib/supabase/client';
+import { useCountry } from '@/providers/country-provider';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
-
-// ============================================
-// SUPABASE CLIENT - Stable reference outside component
-// ============================================
 
 const supabase = createClient();
 
-// ============================================
-// ✅ FIX 2: Fixed formatTimeAgo with addSuffix support
-// ============================================
+/* =========================================================
+   TYPES
+========================================================= */
 
-function formatTimeAgo(date: string | Date | null | undefined, options?: { addSuffix: boolean }): string {
-  if (!date) return 'Unknown';
-  try {
-    const d = typeof date === 'string' ? new Date(date) : date;
-    if (isNaN(d.getTime())) return 'Unknown';
-    
-    const now = new Date();
-    const diff = Math.floor((now.getTime() - d.getTime()) / 1000);
-    const suffix = options?.addSuffix ? ' ago' : '';
-    
-    if (diff < 60) return options?.addSuffix ? 'just now' : 'just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)}m${suffix}`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h${suffix}`;
-    if (diff < 604800) return `${Math.floor(diff / 86400)}d${suffix}`;
-    if (diff < 2592000) return `${Math.floor(diff / 604800)}w${suffix}`;
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  } catch {
-    return 'Unknown';
-  }
-}
-
-// ============================================
-// TYPES
-// ============================================
-
-interface SavedJob {
+interface Profile {
   id: string;
-  job_id: string;
-  user_id: string;
-  notes: string | null;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  country: string | null;
+  city: string | null;
+  timezone: string | null;
+  experience_level: string | null;
+  current_occupation: string | null;
+  employer: string | null;
+  highest_education: string | null;
+  field_of_study: string | null;
+  school: string | null;
+  linkedin_url: string | null;
+  github_url: string | null;
+  website_url: string | null;
+  resume_url: string | null;
+  languages: string[];
+  skills: string[];
+  interests: string[];
+  opt_in_talent_pool: boolean;
+  is_public: boolean;
+  is_verified: boolean;
+  email_notifications: boolean;
+  job_alerts: boolean;
+  last_active_at: string | null;
   created_at: string;
-  jobs: {
-    id: string;
-    title: string;
-    slug: string;
-    company_id: string;
-    location: string | null;
-    salary_min: number | null;
-    salary_max: number | null;
-    salary_currency: string | null;
-    salary_type: string | null;
-    project_type: string | null;
-    is_remote: boolean;
-    is_featured: boolean;
-    is_urgent: boolean;
-    experience_level: string | null;
-    employment_type: string | null;
-    posted_at: string | null;
-    application_deadline: string | null;
-    companies: {
-      id: string;
-      name: string;
-      slug: string;
-      logo_url: string | null;
-      is_verified: boolean;
-      headquarters: string | null;
-    } | null;
-  } | null;
+  updated_at: string;
+  role: string;
 }
 
-interface SavedJobStats {
-  total: number;
-  featured: number;
-  remote: number;
-  urgent: number;
-  recentlySaved: number;
+type TabKey = 'overview' | 'professional' | 'skills' | 'settings';
+
+interface FormData {
+  full_name: string;
+  username: string;
+  bio: string;
+  country: string;
+  city: string;
+  experience_level: string;
+  current_occupation: string;
+  employer: string;
+  highest_education: string;
+  field_of_study: string;
+  school: string;
+  linkedin_url: string;
+  github_url: string;
+  website_url: string;
+  languages: string[];
+  skills: string[];
+  interests: string[];
+  email_notifications: boolean;
+  job_alerts: boolean;
+  is_public: boolean;
+  opt_in_talent_pool: boolean;
 }
 
-// =============================================
-// CONSTANTS
-// =============================================
+/* =========================================================
+   CONSTANTS
+========================================================= */
 
-const EMPLOYMENT_TYPES: Record<string, string> = {
-  'full-time': 'Full Time',
-  'part-time': 'Part Time',
-  'contract': 'Contract',
-  'freelance': 'Freelance',
-  'internship': 'Internship',
-  'temporary': 'Temporary',
-};
-
-const EXPERIENCE_LEVELS: Record<string, string> = {
-  'entry': 'Entry Level',
-  'junior': 'Junior',
-  'mid': 'Mid Level',
-  'senior': 'Senior',
-  'lead': 'Lead',
-  'manager': 'Manager',
-  'director': 'Director',
-};
-
-const PROJECT_TYPE_STYLES: Record<string, string> = {
-  'contract': 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-  'full-time': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-  'one-time-gig': 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-  'part-time': 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-  'freelance': 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/20',
-  'internship': 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20',
-  'temporary': 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20',
-};
-
-const SALARY_TYPE_LABELS: Record<string, string> = {
-  hourly: '/hr',
-  yearly: '/yr',
-  monthly: '/mo',
-  'per-project': '/project',
-  'per-task': '/task',
-};
-
-const SORT_OPTIONS = [
-  { value: 'newest', label: 'Newest First' },
-  { value: 'oldest', label: 'Oldest First' },
-  { value: 'salary-high', label: 'Salary: High to Low' },
-  { value: 'salary-low', label: 'Salary: Low to High' },
-  { value: 'company', label: 'By Company' },
-  { value: 'deadline', label: 'Deadline Soon' },
+const EXPERIENCE_LEVEL_OPTIONS = [
+  { value: 'entry', label: 'Entry Level' },
+  { value: 'mid', label: 'Mid Level' },
+  { value: 'senior', label: 'Senior Level' },
+  { value: 'lead', label: 'Team Lead' },
+  { value: 'director', label: 'Director / Executive' },
 ];
 
-// =============================================
-// SUB-COMPONENTS
-// =============================================
+const EDUCATION_OPTIONS = [
+  { value: 'high_school', label: 'High School Diploma' },
+  { value: 'associate', label: 'Associate Degree' },
+  { value: 'bachelor', label: "Bachelor's Degree" },
+  { value: 'master', label: "Master's Degree" },
+  { value: 'phd', label: 'PhD / Doctorate' },
+  { value: 'certification', label: 'Professional Certification' },
+];
 
-interface StatsCardProps {
-  label: string;
-  value: number;
-  icon: React.ReactNode;
-  color: string;
-  trend?: number;
-  onClick?: () => void;
+const COUNTRY_OPTIONS = [
+  'Nigeria', 'United States', 'United Kingdom', 'Canada', 'India', 'Germany',
+  'Philippines', 'Brazil', 'Australia', 'Kenya', 'South Africa', 'Mexico',
+  'Spain', 'France', 'Italy', 'Netherlands', 'Sweden', 'Norway', 'Denmark',
+  'Finland', 'Poland', 'Ukraine', 'Romania', 'Bulgaria', 'Greece', 'Turkey',
+  'Israel', 'United Arab Emirates', 'Saudi Arabia', 'Singapore', 'Malaysia',
+  'Indonesia', 'Vietnam', 'Thailand', 'Pakistan', 'Bangladesh', 'Egypt',
+  'Morocco', 'Tunisia', 'Algeria', 'Ghana', 'Cameroon', 'Uganda', 'Tanzania',
+  'Zimbabwe', 'New Zealand', 'Ireland', 'Portugal', 'Switzerland', 'Austria',
+  'Belgium', 'Czech Republic', 'Hungary', 'Slovakia',
+];
+
+/* =========================================================
+   HELPERS
+========================================================= */
+
+function createEmptyFormData(defaultCountry = ''): FormData {
+  return {
+    full_name: '', username: '', bio: '', country: defaultCountry, city: '',
+    experience_level: '', current_occupation: '', employer: '',
+    highest_education: '', field_of_study: '', school: '',
+    linkedin_url: '', github_url: '', website_url: '',
+    languages: [], skills: [], interests: [],
+    email_notifications: true, job_alerts: true, is_public: true,
+    opt_in_talent_pool: false,
+  };
 }
 
-function StatsCard({ label, value, icon, color, trend, onClick }: StatsCardProps) {
+function profileToFormData(profile: Profile, defaultCountry = ''): FormData {
+  return {
+    full_name: profile.full_name || '',
+    username: profile.username || '',
+    bio: profile.bio || '',
+    country: profile.country || defaultCountry || '',
+    city: profile.city || '',
+    experience_level: profile.experience_level || '',
+    current_occupation: profile.current_occupation || '',
+    employer: profile.employer || '',
+    highest_education: profile.highest_education || '',
+    field_of_study: profile.field_of_study || '',
+    school: profile.school || '',
+    linkedin_url: profile.linkedin_url || '',
+    github_url: profile.github_url || '',
+    website_url: profile.website_url || '',
+    languages: Array.isArray(profile.languages) ? profile.languages : [],
+    skills: Array.isArray(profile.skills) ? profile.skills : [],
+    interests: Array.isArray(profile.interests) ? profile.interests : [],
+    email_notifications: profile.email_notifications !== false,
+    job_alerts: profile.job_alerts !== false,
+    is_public: profile.is_public !== false,
+    opt_in_talent_pool: profile.opt_in_talent_pool === true,
+  };
+}
+
+function getInitials(name: string | null | undefined): string {
+  if (!name) return 'U';
+  return name.split(' ').filter(Boolean).map((word) => word[0]).join('').toUpperCase().slice(0, 2);
+}
+
+function normalizeCountryName(country: unknown): string {
+  if (typeof country === 'string') return country;
+  if (country && typeof country === 'object' && 'name' in country) {
+    const name = (country as { name?: unknown }).name;
+    return typeof name === 'string' ? name : '';
+  }
+  return '';
+}
+
+/* =========================================================
+   REUSABLE COMPONENTS
+========================================================= */
+
+function SectionHeader({ icon, title, description }: { icon: ReactNode; title: string; description?: string; }) {
   return (
-    <Card
-      className={cn(
-        "p-4 bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300",
-        "hover:border-primary/30 hover:shadow-xl hover:-translate-y-0.5 group relative overflow-hidden",
-        onClick && "cursor-pointer"
-      )}
-      onClick={onClick}
-    >
-      <div className="absolute -right-12 -top-12 w-32 h-32 bg-linear-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-      
-      <div className="relative z-10">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-xs text-muted-foreground font-medium">{label}</p>
-            <p className="text-2xl font-bold mt-1">{value}</p>
-            {trend !== undefined && (
-              <div className={cn(
-                "flex items-center gap-0.5 text-xs mt-1",
-                trend > 0 ? "text-emerald-500" : "text-rose-500"
-              )}>
-                {trend > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                <span>{Math.abs(trend)}%</span>
-              </div>
-            )}
-          </div>
-          <div className={cn(
-            "h-10 w-10 rounded-full flex items-center justify-center shrink-0",
-            color
-          )}>
-            {icon}
-          </div>
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex items-start gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          {icon}
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold tracking-tight sm:text-xl">{title}</h2>
+          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
       </div>
-    </Card>
+    </div>
   );
 }
 
-// =============================================
-// CONTENT COMPONENT
-// =============================================
+/* =========================================================
+   EDIT PROFILE CONTENT
+========================================================= */
 
-function SavedJobsContent() {
+function EditProfileContent() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { addError, addSuccess } = useToast();
+  const countryContext = useCountry();
 
-  // State
-  const [savedJobs, setSavedJobs] = useState<SavedJob[]>([]);
-  const [stats, setStats] = useState<SavedJobStats | null>(null);
+  const defaultCountryName = useMemo(
+    () => normalizeCountryName(countryContext?.selectedCountry),
+    [countryContext?.selectedCountry]
+  );
+
+  const addErrorRef = useRef(addError);
+  const addSuccessRef = useRef(addSuccess);
+
+  useEffect(() => { addErrorRef.current = addError; }, [addError]);
+  useEffect(() => { addSuccessRef.current = addSuccess; }, [addSuccess]);
+
+  /* STATE */
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState('newest');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [selectedJob, setSelectedJob] = useState<SavedJob | null>(null);
-  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
-  const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false);
-  const [jobToRemove, setJobToRemove] = useState<string | null>(null);
-  const [isRemoveAllDialogOpen, setIsRemoveAllDialogOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [formData, setFormData] = useState<FormData>(() => createEmptyFormData(defaultCountryName));
+  const [skillInput, setSkillInput] = useState('');
+  const [languageInput, setLanguageInput] = useState('');
+  const [interestInput, setInterestInput] = useState('');
 
-  // Ref to track if initial load has been done
   const initialLoadDone = useRef(false);
 
-  // ============================================
-  // 🚀 FETCH SAVED JOBS
-  // ============================================
+  /* AUTH */
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace('/sign-in');
+    }
+  }, [authLoading, user, router]);
 
-  const fetchSavedJobs = useCallback(async () => {
-    if (!user) return;
+  /* FETCH PROFILE */
+  const fetchProfileData = useCallback(async () => {
+    const userId = user?.id;
+    if (!userId) return;
 
     setIsLoading(true);
-
     try {
-      const { data, error } = await supabase
-        .from('saved_jobs')
-        .select(`
-          id,
-          job_id,
-          user_id,
-          notes,
-          created_at,
-          jobs:job_id (
-            id,
-            title,
-            slug,
-            company_id,
-            location,
-            salary_min,
-            salary_max,
-            salary_currency,
-            salary_type,
-            project_type,
-            is_remote,
-            is_featured,
-            is_urgent,
-            experience_level,
-            employment_type,
-            posted_at,
-            application_deadline,
-            companies:company_id (
-              id,
-              name,
-              slug,
-              logo_url,
-              is_verified,
-              headquarters
-            )
-          )
-        `)
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
 
-      if (error) throw error;
+      if (profileError) throw profileError;
 
-      const transformedData: SavedJob[] = (data || []).map((item: any) => {
-        const jobData = item.jobs;
-        const companyData = jobData?.companies;
+      const normalizedProfile = profileData as Profile | null;
+      setProfile(normalizedProfile);
 
-        return {
-          id: item.id || '',
-          job_id: item.job_id || '',
-          user_id: item.user_id || '',
-          notes: item.notes || null,
-          created_at: item.created_at || new Date().toISOString(),
-          jobs: jobData ? {
-            id: jobData.id || '',
-            title: jobData.title || '',
-            slug: jobData.slug || '',
-            company_id: jobData.company_id || '',
-            location: jobData.location || null,
-            salary_min: jobData.salary_min || null,
-            salary_max: jobData.salary_max || null,
-            salary_currency: jobData.salary_currency || null,
-            salary_type: jobData.salary_type || null,
-            project_type: jobData.project_type || null,
-            is_remote: jobData.is_remote || false,
-            is_featured: jobData.is_featured || false,
-            is_urgent: jobData.is_urgent || false,
-            experience_level: jobData.experience_level || null,
-            employment_type: jobData.employment_type || null,
-            posted_at: jobData.posted_at || null,
-            application_deadline: jobData.application_deadline || null,
-            companies: companyData ? {
-              id: companyData.id || '',
-              name: companyData.name || '',
-              slug: companyData.slug || '',
-              logo_url: companyData.logo_url || null,
-              is_verified: companyData.is_verified || false,
-              headquarters: companyData.headquarters || null,
-            } : null,
-          } : null,
-        };
-      });
-
-      setSavedJobs(transformedData);
-
-      // 🚀 OPTIMIZED: Fetch stats using RPC
-      const { data: statsData, error: statsError } = await supabase
-        .rpc('get_saved_jobs_stats', { p_user_id: user.id });
-
-      if (statsError) {
-        console.warn('RPC stats error:', statsError);
-        // Fallback to manual calculation
-        const total = transformedData.length;
-        const featured = transformedData.filter(j => j.jobs?.is_featured).length;
-        const remote = transformedData.filter(j => j.jobs?.is_remote).length;
-        const urgent = transformedData.filter(j => j.jobs?.is_urgent).length;
-        const sevenDaysAgo = new Date();
-        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-        const recentlySaved = transformedData.filter(j => new Date(j.created_at) >= sevenDaysAgo).length;
-
-        setStats({ total, featured, remote, urgent, recentlySaved });
-      } else if (statsData && statsData.length > 0) {
-        setStats({
-          total: statsData[0].total || 0,
-          featured: statsData[0].featured || 0,
-          remote: statsData[0].remote || 0,
-          urgent: statsData[0].urgent || 0,
-          recentlySaved: statsData[0].recently_saved || 0,
-        });
+      if (normalizedProfile) {
+        setFormData(profileToFormData(normalizedProfile, defaultCountryName));
+      } else {
+        setFormData(createEmptyFormData(defaultCountryName));
       }
-
-    } catch (error: any) {
-      console.error('Error fetching saved jobs:', error);
-      addError('Failed to load saved jobs');
+    } catch (error) {
+      console.error('Error fetching profile:', error);
+      addErrorRef.current('Failed to load profile. Please try again.');
     } finally {
       setIsLoading(false);
-      setIsRefreshing(false);
     }
-  }, [user, addError]);
-
-  // ============================================
-  // FETCH EFFECT - Only runs once when user is available
-  // ============================================
+  }, [user?.id, defaultCountryName]);
 
   useEffect(() => {
-    if (user && !initialLoadDone.current) {
+    if (authLoading) return;
+    if (!user?.id) return;
+    if (!initialLoadDone.current) {
       initialLoadDone.current = true;
-      fetchSavedJobs();
+      void fetchProfileData();
     }
-  }, [user, fetchSavedJobs]);
+  }, [authLoading, user?.id, fetchProfileData]);
 
-  // ============================================
-  // FILTER & SORT
-  // ============================================
-
-  const filteredJobs = useMemo(() => {
-    let filtered = [...savedJobs];
-
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter((item) => {
-        const jobTitle = item.jobs?.title?.toLowerCase() || '';
-        const companyName = item.jobs?.companies?.name?.toLowerCase() || '';
-        return jobTitle.includes(query) || companyName.includes(query);
-      });
-    }
-
-    switch (sortBy) {
-      case 'newest':
-        filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-        break;
-      case 'oldest':
-        filtered.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-        break;
-      case 'salary-high':
-        filtered.sort((a, b) => (b.jobs?.salary_max || 0) - (a.jobs?.salary_max || 0));
-        break;
-      case 'salary-low':
-        filtered.sort((a, b) => (a.jobs?.salary_min || 0) - (b.jobs?.salary_min || 0));
-        break;
-      case 'company':
-        filtered.sort((a, b) => (a.jobs?.companies?.name || '').localeCompare(b.jobs?.companies?.name || ''));
-        break;
-      case 'deadline':
-        filtered.sort((a, b) => {
-          const deadlineA = a.jobs?.application_deadline ? new Date(a.jobs.application_deadline).getTime() : Infinity;
-          const deadlineB = b.jobs?.application_deadline ? new Date(b.jobs.application_deadline).getTime() : Infinity;
-          return deadlineA - deadlineB;
-        });
-        break;
-      default:
-        break;
-    }
-
-    return filtered;
-  }, [savedJobs, searchQuery, sortBy]);
-
-  // ============================================
-  // ACTIONS
-  // ============================================
-
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    fetchSavedJobs();
-    addSuccess('Saved jobs refreshed');
+  /* FORM HANDLERS */
+  const handleInputChange = <K extends keyof FormData>(field: K, value: FormData[K]) => {
+    setFormData((previous) => ({ ...previous, [field]: value }));
   };
 
-  const handleRemove = async () => {
-    if (!jobToRemove) return;
+  const handleAddTag = (field: 'skills' | 'languages' | 'interests', inputValue: string, clearInput: (value: string) => void) => {
+    const trimmed = inputValue.trim();
+    if (!trimmed) return;
 
+    setFormData((previous) => {
+      const current = previous[field];
+      if (current.some((item) => item.toLowerCase() === trimmed.toLowerCase())) return previous;
+      return { ...previous, [field]: [...current, trimmed] };
+    });
+
+    clearInput('');
+  };
+
+  const handleRemoveTag = (field: 'skills' | 'languages' | 'interests', tagToRemove: string) => {
+    setFormData((previous) => ({
+      ...previous,
+      [field]: previous[field].filter((tag) => tag !== tagToRemove),
+    }));
+  };
+
+  /* SAVE PROFILE */
+  const handleSaveProfile = async () => {
+    if (!user?.id) {
+      addErrorRef.current('You must be signed in to update your profile.');
+      return;
+    }
+    if (isSaving) return;
+
+    setIsSaving(true);
     try {
-      const { error } = await supabase
-        .from('saved_jobs')
-        .delete()
-        .eq('id', jobToRemove);
+      const payload = {
+        id: user.id,
+        full_name: formData.full_name.trim() || null,
+        username: formData.username.trim() || null,
+        bio: formData.bio.trim() || null,
+        country: formData.country.trim() || null,
+        city: formData.city.trim() || null,
+        experience_level: formData.experience_level || null,
+        current_occupation: formData.current_occupation.trim() || null,
+        employer: formData.employer.trim() || null,
+        highest_education: formData.highest_education || null,
+        field_of_study: formData.field_of_study.trim() || null,
+        school: formData.school.trim() || null,
+        linkedin_url: formData.linkedin_url.trim() || null,
+        github_url: formData.github_url.trim() || null,
+        website_url: formData.website_url.trim() || null,
+        languages: formData.languages,
+        skills: formData.skills,
+        interests: formData.interests,
+        email_notifications: formData.email_notifications,
+        job_alerts: formData.job_alerts,
+        is_public: formData.is_public,
+        opt_in_talent_pool: formData.opt_in_talent_pool,
+        updated_at: new Date().toISOString(),
+      };
 
+      const { error } = await supabase.from('profiles').upsert(payload, { onConflict: 'id' });
       if (error) throw error;
 
-      setSavedJobs(prev => prev.filter((item) => item.id !== jobToRemove));
-      addSuccess('Job removed from saved list');
-      setIsRemoveDialogOpen(false);
-      setJobToRemove(null);
+      addSuccessRef.current('Profile updated successfully! 🎉');
+      
+      // Redirect back to the profile page after saving
+      router.push('/dashboard/profile');
+      router.refresh();
 
-    } catch (error: any) {
-      console.error('Error removing saved job:', error);
-      addError('Failed to remove job');
-    }
-  };
-
-  const handleRemoveAll = async () => {
-    if (savedJobs.length === 0) return;
-
-    try {
-      const { error } = await supabase
-        .from('saved_jobs')
-        .delete()
-        .eq('user_id', user?.id);
-
-      if (error) throw error;
-
-      setSavedJobs([]);
-      addSuccess('All saved jobs removed');
-      setIsRemoveAllDialogOpen(false);
-
-    } catch (error: any) {
-      console.error('Error removing all saved jobs:', error);
-      addError('Failed to remove saved jobs');
-    }
-  };
-
-  const handleViewJob = (job: SavedJob) => {
-    setSelectedJob(job);
-    setIsViewDialogOpen(true);
-  };
-
-  const handleExport = async () => {
-    try {
-      const headers = ['Job Title', 'Company', 'Location', 'Salary', 'Type', 'Remote', 'Saved Date'];
-      const rows = savedJobs.map((item) => [
-        item.jobs?.title || 'Unknown',
-        item.jobs?.companies?.name || 'Unknown',
-        item.jobs?.location || 'N/A',
-        item.jobs?.salary_min && item.jobs?.salary_max 
-          ? `${item.jobs.salary_currency || '$'}${item.jobs.salary_min} - ${item.jobs.salary_currency || '$'}${item.jobs.salary_max}`
-          : 'Competitive',
-        item.jobs?.project_type || 'N/A',
-        item.jobs?.is_remote ? 'Yes' : 'No',
-        new Date(item.created_at).toLocaleDateString(),
-      ]);
-
-      const csv = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `saved-jobs-${new Date().toISOString().split('T')[0]}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      addSuccess('Saved jobs exported successfully');
     } catch (error) {
-      addError('Failed to export saved jobs');
+      console.error('Error saving profile:', error);
+      addErrorRef.current('Failed to save profile. Please check your profile fields and try again.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  // ============================================
-  // HELPERS
-  // ============================================
+  /* AVATAR UPLOAD */
+  const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !user?.id) return;
 
-  const getEmploymentTypeLabel = (type?: string | null) => {
-    if (!type) return 'N/A';
-    return EMPLOYMENT_TYPES[type] || type;
-  };
-
-  const getExperienceLevelLabel = (level?: string | null) => {
-    if (!level) return 'N/A';
-    return EXPERIENCE_LEVELS[level] || level;
-  };
-
-  const getSalaryTypeLabel = (type?: string | null) => {
-    if (!type) return '';
-    return SALARY_TYPE_LABELS[type] || '';
-  };
-
-  const formatSalaryDisplay = (job: any): string => {
-    if (!job) return 'N/A';
-    
-    if (job.salary_min && job.salary_max) {
-      const currency = job.salary_currency || '$';
-      let display = `${currency}${job.salary_min.toLocaleString()} - ${currency}${job.salary_max.toLocaleString()}`;
-      const suffix = getSalaryTypeLabel(job.salary_type);
-      return suffix ? `${display}${suffix}` : display;
-    } else if (job.salary_min) {
-      const currency = job.salary_currency || '$';
-      let display = `${currency}${job.salary_min.toLocaleString()}+`;
-      const suffix = getSalaryTypeLabel(job.salary_type);
-      return suffix ? `${display}${suffix}` : display;
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!validTypes.includes(file.type)) {
+      addErrorRef.current('Please upload a valid image (JPEG, PNG, WebP, or GIF).');
+      event.target.value = '';
+      return;
     }
-    return 'Competitive';
-  };
 
-  const getTimeAgo = (date: string) => {
+    if (file.size > 5 * 1024 * 1024) {
+      addErrorRef.current('Image must be less than 5MB.');
+      event.target.value = '';
+      return;
+    }
+
+    setIsSaving(true);
     try {
-      return formatTimeAgo(date, { addSuffix: true });
-    } catch {
-      return 'Unknown';
+      const bucketName = 'avatars';
+      const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const filePath = `${user.id}/${Date.now()}.${extension}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(bucketName)
+        .upload(filePath, file, { cacheControl: '3600', upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrlData } = supabase.storage.from(bucketName).getPublicUrl(filePath);
+      const avatarUrl = publicUrlData.publicUrl + `?t=${Date.now()}`;
+
+      const { data: updatedProfile, error: updateError } = await supabase
+        .from('profiles')
+        .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
+        .eq('id', user.id)
+        .select('*')
+        .single();
+
+      if (updateError) throw updateError;
+
+      const normalizedProfile = updatedProfile as Profile;
+      setProfile(normalizedProfile);
+      setFormData(profileToFormData(normalizedProfile, defaultCountryName));
+      
+      addSuccessRef.current('Profile photo updated successfully! 🎉');
+      await fetchProfileData();
+    } catch (error) {
+      console.error('Error uploading avatar:', error);
+      addErrorRef.current(error instanceof Error ? error.message : 'Failed to upload avatar.');
+    } finally {
+      setIsSaving(false);
+      event.target.value = '';
     }
   };
 
-  // ============================================
-  // LOADING STATE
-  // ============================================
+  /* TABS */
+  const tabs = [
+    { key: 'overview' as TabKey, label: 'Overview', icon: User },
+    { key: 'professional' as TabKey, label: 'Experience', icon: Briefcase },
+    { key: 'skills' as TabKey, label: 'Skills', icon: Code2 },
+    { key: 'settings' as TabKey, label: 'Settings', icon: Sliders },
+  ];
 
-  if (isLoading || authLoading) {
+  /* LOADING */
+  if (authLoading || isLoading) {
     return (
-      <div className="relative min-h-screen container mx-auto px-4 py-10 max-w-7xl space-y-8">
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-64 rounded-xl bg-card/40" />
-          <Skeleton className="h-5 w-48 rounded-lg bg-card/30" />
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-2xl bg-card/40" />
-          ))}
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-4">
-          <Skeleton className="h-12 flex-1 rounded-2xl bg-card/40" />
-          <Skeleton className="h-12 w-40 rounded-2xl bg-card/40" />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-64 rounded-3xl bg-card/40" />
-          ))}
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+          <Skeleton className="h-72 w-full rounded-3xl" />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <Skeleton className="h-105 rounded-2xl lg:col-span-4" />
+            <Skeleton className="h-155 rounded-2xl lg:col-span-8" />
+          </div>
         </div>
       </div>
     );
   }
 
-  // ============================================
-  // MAIN RENDER
-  // ============================================
+  if (!user) return null;
 
+  /* MAIN RENDER */
   return (
-    <div className="relative min-h-screen py-8 md:py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      {/* Background Effects */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-10 left-1/4 w-96 h-96 bg-primary/15 rounded-full blur-[120px] dark:bg-primary/20" />
-        <div className="absolute top-1/3 right-10 w-80 h-80 bg-purple-500/10 rounded-full blur-[100px] dark:bg-purple-500/15" />
-        <div className="absolute bottom-10 left-1/3 w-125 h-125 bg-blue-500/10 rounded-full blur-[140px] dark:bg-blue-500/15" />
-      </div>
+    <main className="min-h-screen bg-background">
+      <div className="container mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
 
-      {/* Header */}
-      <div className="relative mb-8 p-6 md:p-8 rounded-3xl border border-border/40 bg-card/40 backdrop-blur-2xl shadow-xl shadow-black/5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 backdrop-blur-md">
-              <Bookmark className="h-3.5 w-3.5 fill-primary/30" />
-              <span>Saved Opportunities</span>
-            </div>
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight bg-linear-to-r from-foreground via-foreground/90 to-foreground/70 bg-clip-text text-transparent">
-              Saved Jobs
-            </h1>
-            <p className="text-muted-foreground text-sm md:text-base max-w-md">
-              Manage and track jobs you&apos;ve bookmarked for your next career move.
-            </p>
+        {/* PROFILE HERO */}
+        <Card className="relative overflow-hidden rounded-3xl border-border/50 bg-card/80 shadow-xl backdrop-blur-xl">
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+            <div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleRefresh}
-                    disabled={isRefreshing}
-                    className="gap-2 rounded-xl bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
-                  >
-                    {isRefreshing ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-4 w-4" />
-                    )}
-                    Refresh
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Refresh saved jobs</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            {savedJobs.length > 0 && (
-              <>
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleExport}
-                        className="gap-2 rounded-xl bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
-                      >
-                        <DownloadIcon className="h-4 w-4" />
-                        Export
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Export as CSV</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setIsRemoveAllDialogOpen(true)}
-                        className="gap-2 rounded-xl text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 border-border/40"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        Clear All
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Remove all saved jobs</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              </>
-            )}
-
-            <Link href="/jobs">
-              <Button className="gap-2 rounded-xl bg-linear-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
-                <Briefcase className="h-4 w-4" />
-                Explore Jobs
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Stats Cards */}
-      {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-8">
-          <StatsCard
-            label="Total Saved"
-            value={stats.total}
-            icon={<Bookmark className="h-5 w-5 text-blue-500" />}
-            color="bg-blue-500/10"
-          />
-          <StatsCard
-            label="Featured"
-            value={stats.featured}
-            icon={<Star className="h-5 w-5 text-amber-500" />}
-            color="bg-amber-500/10"
-          />
-          <StatsCard
-            label="Remote"
-            value={stats.remote}
-            icon={<Globe className="h-5 w-5 text-emerald-500" />}
-            color="bg-emerald-500/10"
-          />
-          <StatsCard
-            label="Urgent"
-            value={stats.urgent}
-            icon={<Zap className="h-5 w-5 text-rose-500" />}
-            color="bg-rose-500/10"
-          />
-          <StatsCard
-            label="Recent (7d)"
-            value={stats.recentlySaved}
-            icon={<Clock className="h-5 w-5 text-purple-500" />}
-            color="bg-purple-500/10"
-          />
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="p-4 mb-8 rounded-2xl border border-border/40 bg-card/30 backdrop-blur-xl shadow-md">
-        <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full sm:flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/80" />
-            <Input
-              placeholder="Filter by title, skills, or company..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-11 rounded-xl bg-background/50 border-border/40 focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-            <div className="w-40">
-              <ChoicesSelect
-                value={sortBy}
-                onChange={(value) => setSortBy(value)}
-                options={SORT_OPTIONS}
-                placeholder="Sort by"
-                className="h-11 bg-background/50"
-              />
-            </div>
-
-            <div className="flex items-center p-1 rounded-xl bg-background/50 border border-border/40">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={cn(
-                  'p-2 rounded-lg transition-all',
-                  viewMode === 'grid'
-                    ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'hover:bg-muted/30 text-muted-foreground'
-                )}
-              >
-                <Grid3x3 className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={cn(
-                  'p-2 rounded-lg transition-all',
-                  viewMode === 'list'
-                    ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'hover:bg-muted/30 text-muted-foreground'
-                )}
-              >
-                <List className="h-4 w-4" />
-              </button>
+          <div className="relative h-32 overflow-hidden sm:h-44 md:h-52">
+            <div className="absolute inset-0 bg-linear-to-br from-primary/25 via-primary/10 to-amber-500/10" />
+            <div className="absolute inset-0 opacity-40">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.15),transparent_25%),radial-gradient(circle_at_80%_30%,rgba(255,255,255,0.1),transparent_20%)]" />
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Results Counter */}
-      <div className="flex items-center justify-between mb-6 px-2">
-        <span className="text-sm font-medium text-muted-foreground">
-          Showing <span className="font-semibold text-foreground">{filteredJobs.length}</span> saved {filteredJobs.length === 1 ? 'job' : 'jobs'}
-        </span>
-        {filteredJobs.length > 0 && (
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="gap-1.5 py-1 px-3 bg-card/40 backdrop-blur-md border-border/40">
-              <Sparkles className="h-3 w-3 text-amber-500 fill-amber-500/20" />
-              <span>{filteredJobs.filter((j) => j.jobs?.is_featured).length} Featured</span>
-            </Badge>
-          </div>
-        )}
-      </div>
+          <div className="relative px-5 pb-7 sm:px-7 lg:px-8">
+            <div className="-mt-16 sm:-mt-20">
+              <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
 
-      {/* Saved Jobs Grid */}
-      {filteredJobs.length > 0 ? (
-        <div className={cn(
-          'grid gap-6',
-          viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-        )}>
-          {filteredJobs.map((item) => {
-            const job = item.jobs;
-            const company = job?.companies;
-            
-            // ✅ FIX 3: Calculate isExpiring outside of JSX using a computed value
-            // This avoids calling Date.now() during render
-            const isExpiring = job?.application_deadline 
-              ? (() => {
-                  const now = new Date();
-                  const deadline = new Date(job.application_deadline);
-                  const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-                  return deadline < sevenDaysFromNow;
-                })()
-              : false;
-
-            return (
-              <Card
-                key={item.id}
-                className={cn(
-                  "group relative rounded-3xl transition-all duration-300",
-                  "border border-border/40",
-                  "bg-card/50 backdrop-blur-xl",
-                  "hover:bg-card/70 hover:shadow-2xl hover:shadow-primary/5 hover:-translate-y-1",
-                  "flex flex-col justify-between overflow-hidden p-6"
-                )}
-              >
-                {/* Top Gradient Line */}
-                <div className="absolute top-0 left-0 right-0 h-1 bg-linear-to-r from-transparent via-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="absolute -right-20 -top-20 w-48 h-48 bg-linear-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
-
-                <div className="relative z-10">
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-4 mb-4">
-                    <div className="flex gap-3.5 items-start">
-                      <div className="w-12 h-12 rounded-2xl border border-border/40 bg-background/50 backdrop-blur-md flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
-                        {company?.logo_url ? (
-                          <Image
-                            src={company.logo_url}
-                            alt={company.name}
-                            width={48}
-                            height={48}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Building2 className="h-6 w-6 text-muted-foreground/70" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0">
-                        <Link href={`/jobs/${job?.slug}`} className="hover:text-primary transition-colors">
-                          <h3 className="font-bold text-lg text-foreground group-hover:text-primary transition-colors line-clamp-1">
-                            {job?.title || 'Untitled Role'}
-                          </h3>
-                        </Link>
-                        <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground">
-                          <span className="font-medium text-foreground/80 truncate">
-                            {company?.name || 'Private Company'}
-                          </span>
-                          {company?.is_verified && (
-                            <CheckCircle className="h-3.5 w-3.5 text-emerald-500 fill-emerald-500/20 shrink-0" />
-                          )}
-                        </div>
-                      </div>
+                {/* IDENTITY */}
+                <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
+                  <div className="group relative shrink-0">
+                    <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border-4 border-background bg-linear-to-br from-primary to-primary/70 text-3xl font-bold text-primary-foreground shadow-2xl sm:h-32 sm:w-32 sm:text-4xl">
+                      {profile?.avatar_url ? (
+                        <img
+                          src={profile.avatar_url}
+                          alt={profile.full_name || 'Profile avatar'}
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            const target = e.currentTarget;
+                            target.style.display = 'none';
+                            const parent = target.parentElement;
+                            if (parent) {
+                              const fallback = document.createElement('span');
+                              fallback.className = 'text-3xl font-bold';
+                              fallback.textContent = getInitials(profile?.full_name || user.email || 'U');
+                              parent.appendChild(fallback);
+                            }
+                          }}
+                        />
+                      ) : (
+                        getInitials(profile?.full_name || user.email || 'U')
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1">
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <button
-                              onClick={() => {
-                                setJobToRemove(item.id);
-                                setIsRemoveDialogOpen(true);
-                              }}
-                              className="p-2 rounded-2xl bg-primary/10 hover:bg-rose-500/10 text-primary hover:text-rose-500 border border-primary/20 hover:border-rose-500/20 backdrop-blur-md transition-all"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent>Remove from saved</TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </div>
+                    <label
+                      htmlFor="avatar-upload"
+                      className="absolute -bottom-1 -right-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105"
+                    >
+                      {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                    </label>
+
+                    <input
+                      id="avatar-upload"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      onChange={handleAvatarUpload}
+                      disabled={isSaving}
+                    />
                   </div>
 
-                  {/* Badges */}
-                  <div className="flex flex-wrap gap-2 mb-4">
-                    {job?.is_featured && (
-                      <Badge className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 backdrop-blur-md gap-1 py-0.5">
-                        <Sparkles className="h-3 w-3 fill-amber-500/30" />
-                        Featured
-                      </Badge>
-                    )}
-                    {job?.is_urgent && (
-                      <Badge className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 backdrop-blur-md gap-1 py-0.5 animate-pulse">
-                        <Zap className="h-3 w-3 fill-rose-500/30" />
-                        Urgent
-                      </Badge>
-                    )}
-                    {job?.project_type && (
-                      <Badge variant="outline" className={cn('capitalize py-0.5', PROJECT_TYPE_STYLES[job.project_type] || 'bg-muted/40')}>
-                        {job.project_type.replace('-', ' ')}
-                      </Badge>
-                    )}
-                    {job?.is_remote && (
-                      <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 backdrop-blur-md gap-1 py-0.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-                        Remote
-                      </Badge>
-                    )}
-                    {job?.experience_level && (
-                      <Badge variant="outline" className="bg-card/40 border-border/40 backdrop-blur-md text-xs py-0.5">
-                        {getExperienceLevelLabel(job.experience_level)}
-                      </Badge>
-                    )}
-                    {isExpiring && (
-                      <Badge className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 backdrop-blur-md gap-1 py-0.5 animate-pulse">
-                        <Clock className="h-3 w-3" />
-                        Expiring Soon
-                      </Badge>
-                    )}
-                  </div>
-
-                  {/* Meta */}
-                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mb-4">
-                    <div className="flex items-center gap-1.5 p-2 rounded-xl bg-background/40 border border-border/30 backdrop-blur-sm">
-                      <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
-                      <span className="truncate">{job?.is_remote ? 'Remote Work' : (job?.location || 'Location Unspecified')}</span>
+                  <div className="min-w-0 pb-1">
+                    <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                        Editing Profile
+                      </h1>
                     </div>
-                    <div className="flex items-center gap-1.5 p-2 rounded-xl bg-background/40 border border-border/30 backdrop-blur-sm">
-                      <DollarSign className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                      <span className="font-semibold text-foreground truncate">
-                        {formatSalaryDisplay(job)}
-                      </span>
-                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Update your professional details and preferences.
+                    </p>
                   </div>
                 </div>
 
-                {/* Footer */}
-                <div className="relative z-10">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-3 border-t border-border/30 mb-4">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      Saved {getTimeAgo(item.created_at)}
-                    </span>
-                    {job?.posted_at && (
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-3 w-3" />
-                        Posted {getTimeAgo(job.posted_at)}
-                      </span>
-                    )}
+                {/* ACTIONS */}
+                <div className="flex w-full items-center justify-center gap-2.5 lg:w-auto lg:justify-end">
+                  <Link href="/dashboard/profile">
+                    <Button variant="outline" disabled={isSaving} className="gap-2">
+                      <X className="h-4 w-4" /> Cancel
+                    </Button>
+                  </Link>
+
+                  <Button onClick={handleSaveProfile} disabled={isSaving} className="gap-2">
+                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    <span>{isSaving ? 'Saving...' : 'Save Changes'}</span>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        {/* MAIN CONTENT */}
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+          {/* SIDEBAR (Account status) */}
+          <aside className="space-y-6 lg:col-span-4">
+            <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+              <div className="mb-4">
+                <h3 className="font-semibold">Account Details</h3>
+                <p className="mt-1 text-xs text-muted-foreground">Your current account status</p>
+              </div>
+              <div className="flex items-center justify-between gap-4 border-b border-border/30 py-3 last:border-0">
+                <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                  <Shield className="h-4 w-4" /> Visibility
+                </span>
+                <span className="max-w-[55%] truncate text-right text-sm font-medium text-foreground">
+                  {profile?.is_public !== false ? 'Public' : 'Private'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4 border-b border-border/30 py-3 last:border-0">
+                <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                  <Sparkles className="h-4 w-4" /> Talent Pool
+                </span>
+                <span className="max-w-[55%] truncate text-right text-sm font-medium text-foreground">
+                  {profile?.opt_in_talent_pool ? 'Opted In' : 'Opted Out'}
+                </span>
+              </div>
+            </Card>
+          </aside>
+
+          {/* RIGHT CONTENT */}
+          <section className="space-y-6 lg:col-span-8">
+
+            {/* TABS */}
+            <div className="sticky top-2 z-20">
+              <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border/50 bg-muted/80 p-1.5 shadow-sm backdrop-blur-xl">
+                {tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setActiveTab(tab.key)}
+                      className={cn(
+                        'flex min-w-[100px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-all sm:px-4',
+                        activeTab === tab.key
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:bg-background/50 hover:text-foreground'
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* OVERVIEW TAB */}
+            {activeTab === 'overview' && (
+              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
+                <SectionHeader icon={<User className="h-5 w-5" />} title="About Me" description="Your personal introduction and location" />
+                <Separator className="my-6" />
+
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">Full Name</label>
+                      <Input value={formData.full_name} onChange={(e) => handleInputChange('full_name', e.target.value)} className="mt-1.5" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">Username</label>
+                      <Input value={formData.username} onChange={(e) => handleInputChange('username', e.target.value)} className="mt-1.5" />
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <Link href={`/jobs/${job?.slug}`}>
-                      <Button size="sm" variant="outline" className="w-full rounded-xl border-border/40 bg-background/30 hover:bg-background/60 backdrop-blur-md text-xs">
-                        <Eye className="h-3.5 w-3.5 mr-1" />
-                        View
-                      </Button>
-                    </Link>
-                    <Link href={`/jobs/${job?.slug}/apply`}>
-                      <Button size="sm" className="w-full rounded-xl bg-linear-to-r from-primary to-primary/80 text-xs shadow-md shadow-primary/20 hover:shadow-primary/40 transition-all">
-                        <Briefcase className="h-3.5 w-3.5 mr-1" />
-                        Apply
-                      </Button>
-                    </Link>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground">Bio</label>
+                    <textarea
+                      value={formData.bio}
+                      onChange={(e) => handleInputChange('bio', e.target.value)}
+                      className="mt-1.5 min-h-[150px] w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                      placeholder="Tell recruiters about yourself..."
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">Country</label>
+                      <select
+                        value={formData.country}
+                        onChange={(e) => handleInputChange('country', e.target.value)}
+                        className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                      >
+                        <option value="">Select country...</option>
+                        {COUNTRY_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">City</label>
+                      <Input value={formData.city} onChange={(e) => handleInputChange('city', e.target.value)} placeholder="e.g. Lagos" className="mt-1.5" />
+                    </div>
                   </div>
                 </div>
               </Card>
-            );
-          })}
-        </div>
-      ) : (
-        /* Empty State */
-        <div className="relative p-12 text-center rounded-3xl border border-border/40 bg-card/30 backdrop-blur-2xl shadow-xl max-w-2xl mx-auto my-12">
-          <div className="w-20 h-20 mx-auto mb-6 rounded-3xl bg-primary/10 border border-primary/20 backdrop-blur-md flex items-center justify-center text-primary shadow-inner">
-            <Bookmark className="h-10 w-10 text-primary stroke-[1.5]" />
-          </div>
-          <h3 className="text-2xl font-bold text-foreground mb-2">No saved jobs found</h3>
-          <p className="text-muted-foreground text-sm max-w-sm mx-auto mb-8">
-            {searchQuery
-              ? "No saved opportunities match your current filter criteria."
-              : "You haven't bookmarked any jobs yet. Save jobs while browsing to keep track of top opportunities."
-            }
-          </p>
-          {searchQuery ? (
-            <Button
-              variant="outline"
-              onClick={() => setSearchQuery('')}
-              className="rounded-xl border-border/40"
-            >
-              Clear Search
-            </Button>
-          ) : (
-            <Link href="/jobs">
-              <Button className="rounded-xl px-6 bg-linear-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
-                <Search className="h-4 w-4 mr-2" />
-                Browse Job Openings
-              </Button>
-            </Link>
-          )}
-        </div>
-      )}
+            )}
 
-      {/* Bottom Summary */}
-      {savedJobs.length > 0 && (
-        <div className="mt-12 p-6 rounded-3xl border border-border/40 bg-card/30 backdrop-blur-2xl shadow-lg">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 divide-y md:divide-y-0 md:divide-x divide-border/30">
-            <div className="text-center p-2">
-              <div className="text-2xl font-black text-foreground">{savedJobs.length}</div>
-              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1">Total Saved</div>
-            </div>
-            <div className="text-center p-2 pt-4 md:pt-2">
-              <div className="text-2xl font-black text-amber-500">{savedJobs.filter((j) => j.jobs?.is_featured).length}</div>
-              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1">Featured</div>
-            </div>
-            <div className="text-center p-2 pt-4 md:pt-2">
-              <div className="text-2xl font-black text-emerald-500">{savedJobs.filter((j) => j.jobs?.is_remote).length}</div>
-              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1">Remote</div>
-            </div>
-            <div className="text-center p-2 pt-4 md:pt-2">
-              <div className="text-2xl font-black text-rose-500">{savedJobs.filter((j) => j.jobs?.is_urgent).length}</div>
-              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1">Urgent</div>
-            </div>
-          </div>
+            {/* PROFESSIONAL TAB */}
+            {activeTab === 'professional' && (
+              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
+                <SectionHeader icon={<Briefcase className="h-5 w-5" />} title="Professional Details" description="Your career, education and professional links" />
+                <Separator className="my-6" />
+
+                <div className="space-y-7">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">Experience Level</label>
+                      <select
+                        value={formData.experience_level}
+                        onChange={(e) => handleInputChange('experience_level', e.target.value)}
+                        className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                      >
+                        <option value="">Select level...</option>
+                        {EXPERIENCE_LEVEL_OPTIONS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">Current Occupation</label>
+                      <Input value={formData.current_occupation} onChange={(e) => handleInputChange('current_occupation', e.target.value)} placeholder="e.g. AI Data Trainer" className="mt-1.5" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">Employer</label>
+                      <Input value={formData.employer} onChange={(e) => handleInputChange('employer', e.target.value)} placeholder="Company name" className="mt-1.5" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">Highest Education</label>
+                      <select
+                        value={formData.highest_education}
+                        onChange={(e) => handleInputChange('highest_education', e.target.value)}
+                        className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                      >
+                        <option value="">Select degree...</option>
+                        {EDUCATION_OPTIONS.map((ed) => <option key={ed.value} value={ed.value}>{ed.label}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">Field of Study</label>
+                      <Input value={formData.field_of_study} onChange={(e) => handleInputChange('field_of_study', e.target.value)} placeholder="e.g. Computer Science" className="mt-1.5" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">School / Institution</label>
+                      <Input value={formData.school} onChange={(e) => handleInputChange('school', e.target.value)} placeholder="University name" className="mt-1.5" />
+                    </div>
+                  </div>
+
+                  <div className="border-t border-border/50 pt-6">
+                    <div className="mb-4">
+                      <h3 className="text-sm font-semibold">Social & Professional Links</h3>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4">
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-2"><FaLinkedin /> LinkedIn URL</label>
+                        <Input value={formData.linkedin_url} onChange={(e) => handleInputChange('linkedin_url', e.target.value)} placeholder="https://linkedin.com/in/username" className="mt-1.5" />
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-2"><FaGithub /> GitHub URL</label>
+                        <Input value={formData.github_url} onChange={(e) => handleInputChange('github_url', e.target.value)} placeholder="https://github.com/username" className="mt-1.5" />
+                      </div>
+                      <div>
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-2"><Globe className="h-4 w-4" /> Portfolio Website</label>
+                        <Input value={formData.website_url} onChange={(e) => handleInputChange('website_url', e.target.value)} placeholder="https://yourwebsite.com" className="mt-1.5" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {/* SKILLS TAB */}
+            {activeTab === 'skills' && (
+              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
+                <SectionHeader icon={<Code2 className="h-5 w-5" />} title="Skills & Expertise" description="Highlight your skills, languages and professional interests" />
+                <Separator className="my-6" />
+
+                <div className="space-y-7">
+                  {/* SKILLS */}
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground">Skills</label>
+                    <div className="mt-1.5 flex gap-2">
+                      <Input value={skillInput} onChange={(e) => setSkillInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddTag('skills', skillInput, setSkillInput); } }} placeholder="Add a skill..." />
+                      <Button type="button" onClick={() => handleAddTag('skills', skillInput, setSkillInput)} size="icon" className="shrink-0"><Plus className="h-4 w-4" /></Button>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {formData.skills.map((skill) => (
+                        <Badge key={skill} variant="secondary" className="gap-1.5 border-primary/20 bg-primary/10 px-3 py-1.5 text-primary">
+                          {skill}
+                          <button type="button" onClick={() => handleRemoveTag('skills', skill)} className="hover:text-destructive"><X className="h-3 w-3" /></button>
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* LANGUAGES */}
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground">Languages</label>
+                    <div className="mt-1.5 flex gap-2">
+                      <Input value={languageInput} onChange={(e) => setLanguageInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddTag('languages', languageInput, setLanguageInput); } }} placeholder="Add a language..." />
+                      <Button type="button" onClick={() => handleAddTag('languages', languageInput, setLanguageInput)} size="icon" className="shrink-0"><Plus className="h-4 w-4" /></Button>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {formData.languages.map((language) => (
+                        <Badge key={language} variant="outline" className="gap-1.5 px-3 py-1.5">
+                          {language}
+                          <button type="button" onClick={() => handleRemoveTag('languages', language)}><X className="h-3 w-3" /></button>
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* INTERESTS */}
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground">Interests</label>
+                    <div className="mt-1.5 flex gap-2">
+                      <Input value={interestInput} onChange={(e) => setInterestInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddTag('interests', interestInput, setInterestInput); } }} placeholder="Add an interest..." />
+                      <Button type="button" onClick={() => handleAddTag('interests', interestInput, setInterestInput)} size="icon" className="shrink-0"><Plus className="h-4 w-4" /></Button>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {formData.interests.map((interest) => (
+                        <Badge key={interest} variant="secondary" className="gap-1.5 bg-muted/60 px-3 py-1.5">
+                          {interest}
+                          <button type="button" onClick={() => handleRemoveTag('interests', interest)}><X className="h-3 w-3" /></button>
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {/* SETTINGS TAB */}
+            {activeTab === 'settings' && (
+              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
+                <SectionHeader icon={<Sliders className="h-5 w-5" />} title="Preferences & Privacy" description="Control how your profile and notifications work" />
+                <Separator className="my-6" />
+
+                <div className="space-y-3">
+                  {[
+                    { key: 'opt_in_talent_pool' as const, label: 'Talent Pool Opt-In', description: 'Allow recruiters to discover your profile for exclusive AI roles.', value: formData.opt_in_talent_pool },
+                    { key: 'email_notifications' as const, label: 'Email Notifications', description: 'Receive important updates regarding application statuses.', value: formData.email_notifications },
+                    { key: 'job_alerts' as const, label: 'Job Alerts', description: 'Get notified when new positions matching your skills are posted.', value: formData.job_alerts },
+                    { key: 'is_public' as const, label: 'Public Profile', description: 'Make your professional profile visible across the platform.', value: formData.is_public },
+                  ].map((item) => (
+                    <div key={item.key} className="flex items-center justify-between gap-4 rounded-2xl border border-border/50 bg-background/40 p-4 sm:p-5">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{item.label}</p>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleInputChange(item.key, !item.value)}
+                        className={cn('relative h-6 w-11 shrink-0 rounded-full transition-colors', item.value ? 'bg-primary' : 'bg-muted')}
+                        aria-label={`Toggle ${item.label}`}
+                      >
+                        <span className={cn('absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform', item.value && 'translate-x-5')} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+          </section>
         </div>
-      )}
-
-      {/* Remove Confirmation Dialog */}
-      <AlertDialog open={isRemoveDialogOpen} onOpenChange={setIsRemoveDialogOpen}>
-        <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-rose-500" />
-              Remove Saved Job
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to remove this job from your saved list?
-              <br />
-              <span className="text-muted-foreground text-sm">
-                This action cannot be undone.
-              </span>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleRemove}
-              className="bg-rose-500 text-white hover:bg-rose-600 rounded-xl"
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Remove All Confirmation Dialog */}
-      <AlertDialog open={isRemoveAllDialogOpen} onOpenChange={setIsRemoveAllDialogOpen}>
-        <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-rose-500" />
-              Remove All Saved Jobs
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to remove all {savedJobs.length} jobs from your saved list?
-              <br />
-              <span className="text-muted-foreground text-sm">
-                This action cannot be undone.
-              </span>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleRemoveAll}
-              className="bg-rose-500 text-white hover:bg-rose-600 rounded-xl"
-            >
-              Remove All
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+      </div>
+    </main>
   );
 }
 
-// =============================================
-// ✅ MAIN EXPORT WITH ERROR BOUNDARY
-// =============================================
-
-export default function SavedJobsPage() {
+export default function EditProfilePage() {
   return (
-    <ErrorBoundary 
+    <ErrorBoundary
       variant="hero"
       showReport={true}
-      onError={(error, errorInfo) => {
-        console.error('Saved Jobs page error:', error);
-        if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
-          // Send to error tracking
-        }
-      }}
-      onReset={() => {
-        window.location.reload();
-      }}
+      onError={(error, errorInfo) => console.error('Edit profile error:', error, errorInfo)}
+      onReset={() => window.location.reload()}
     >
-      <SavedJobsContent />
+      <EditProfileContent />
     </ErrorBoundary>
   );
 }
