@@ -310,15 +310,12 @@ function DashboardContent() {
   const displayCountryFlag = userIsWorldwide ? '🌍' : getCountryFlag(selectedCountry) || '🌍';
 
   return (
-    // 🟢 FIXED: Removed min-h-screen and extra wrappers so it snaps to the top
     <div className="space-y-6 pb-12">
       
       {/* HEADER */}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">
-            <Sparkles className="h-3.5 w-3.5" /> AI Engineering Hub
-          </div>
+          {/* 🟢 AI ENGINEERING HUB BADGE REMOVED */}
           <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
             Welcome back, <span className="bg-linear-to-r from-primary to-purple-500 bg-clip-text text-transparent">{profile?.full_name?.split(' ')[0] || 'User'}</span>
           </h1>
