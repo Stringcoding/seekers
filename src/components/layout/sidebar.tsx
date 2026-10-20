@@ -14,7 +14,6 @@ import {
   HelpCircle,
   LogOut,
   ChevronLeft,
-  ChevronRight,
   ChevronDown,
   Sparkles,
   FileText,
@@ -29,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
+import { createClient } from '@/lib/supabase/client';
 
 interface SidebarProps {
   isMobile?: boolean;
@@ -36,12 +36,18 @@ interface SidebarProps {
   onClose?: () => void;
 }
 
+const supabase = createClient();
+
 export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarProps) => {
   const pathname = usePathname();
   const { user, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
   const [academyExpanded, setAcademyExpanded] = useState(false);
+  
+  // Real database counts
+  const [savedJobsCount, setSavedJobsCount] = useState<number>(0);
+  const [applicationsCount, setApplicationsCount] = useState<number>(0);
 
   // Load collapsed state
   useEffect(() => {
@@ -70,6 +76,23 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
     return () => { document.body.style.overflow = 'unset'; };
   }, [isMobile, isOpen]);
 
+  // 🟢 FETCH REAL COUNTS FROM SUPABASE
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const fetchCounts = async () => {
+      const [savedRes, appsRes] = await Promise.all([
+        supabase.from('saved_jobs').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
+        supabase.from('applications').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
+      ]);
+
+      if (savedRes.count !== null) setSavedJobsCount(savedRes.count);
+      if (appsRes.count !== null) setApplicationsCount(appsRes.count);
+    };
+
+    fetchCounts();
+  }, [user?.id]);
+
   const toggleCollapse = () => {
     const newState = !collapsed;
     setCollapsed(newState);
@@ -79,12 +102,23 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
   const mainNavItems = [
     { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, active: pathname === '/dashboard' },
     { href: '/dashboard/profile', label: 'Profile', icon: <User className="h-4 w-4" />, active: pathname?.startsWith('/dashboard/profile') },
-    { href: '/dashboard/saved-jobs', label: 'Saved Jobs', icon: <Bookmark className="h-4 w-4" />, active: pathname === '/dashboard/saved-jobs', badge: '12' },
-    { href: '/dashboard/applications', label: 'Applications', icon: <FileText className="h-4 w-4" />, active: pathname === '/dashboard/applications', badge: '3' },
-    { href: '/dashboard/talent-pool', label: 'Talent Pool', icon: <Users className="h-4 w-4" />, active: pathname === '/dashboard/talent-pool', badge: 'Opt-in', badgeVariant: 'amber' },
+    { 
+      href: '/dashboard/saved-jobs', 
+      label: 'Saved Jobs', 
+      icon: <Bookmark className="h-4 w-4" />, 
+      active: pathname === '/dashboard/saved-jobs', 
+      badge: savedJobsCount > 0 ? savedJobsCount.toString() : undefined 
+    },
+    { 
+      href: '/dashboard/applications', 
+      label: 'Applications', 
+      icon: <FileText className="h-4 w-4" />, 
+      active: pathname === '/dashboard/applications', 
+      badge: applicationsCount > 0 ? applicationsCount.toString() : undefined 
+    },
+    { href: '/dashboard/talent-pool', label: 'Talent Pool', icon: <Users className="h-4 w-4" />, active: pathname === '/dashboard/talent-pool' },
   ];
 
-  // 🟢 ACADEMY SUB-MENU ITEMS
   const academySubItems = [
     { href: '/dashboard/academy', label: 'Overview', icon: <Target className="h-3.5 w-3.5" />, exact: true },
     { href: '/dashboard/academy/assessments', label: 'Assessments', icon: <FileText className="h-3.5 w-3.5" /> },
@@ -209,12 +243,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
                   <>
                     <span className="flex-1 truncate">{item.label}</span>
                     {item.badge && (
-                      <Badge className={cn(
-                        'text-[10px] px-2 py-0.5 h-5 border-none font-semibold transition-transform group-hover:scale-105',
-                        item.badgeVariant === 'amber'
-                          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                          : 'bg-primary/15 text-primary border border-primary/20'
-                      )}>
+                      <Badge className="text-[10px] px-2 py-0.5 h-5 border-none font-semibold transition-transform group-hover:scale-105 bg-primary/15 text-primary border border-primary/20">
                         {item.badge}
                       </Badge>
                     )}
@@ -223,7 +252,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
               </Link>
             ))}
 
-            {/* 🟢 ACADEMY ACCORDION */}
+            {/* ACADEMY ACCORDION */}
             <div>
               <button
                 onClick={() => setAcademyExpanded(!academyExpanded)}
