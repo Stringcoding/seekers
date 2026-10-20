@@ -1,0 +1,1265 @@
+'use client';
+
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import {
+  Target,
+  ChevronLeft,
+  Save,
+  X,
+  Plus,
+  Trash2,
+  Loader2,
+  Check,
+  AlertCircle,
+  Info,
+  ArrowRight,
+  Eye,
+  Lock,
+  Users,
+  Clock,
+  BookOpen,
+  List,
+  FileText,
+  Calendar,
+  Tag,
+  Settings,
+  GripVertical,
+  ChevronDown,
+  ChevronUp,
+  RefreshCw,
+  DollarSign,
+  Crown,
+  Award,
+  GraduationCap,
+  Brain,
+  Trophy,
+  Medal,
+  Gem,
+  Diamond,
+  ArrowUpRight,
+  ArrowDownRight,
+  Activity,
+  Timer,
+  MessageCircle,
+  Heart,
+  Plus as PlusIcon,
+  Minus,
+  Maximize2,
+  Minimize2,
+  ZoomIn,
+  ZoomOut,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  List as ListIcon,
+  ListOrdered,
+  Quote,
+  Code as CodeIcon,
+  Link as LinkIcon,
+  Image as ImageIcon,
+  Video,
+  Music,
+  File,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  FilePlus,
+  FileMinus,
+  FileCheck,
+  FileX,
+  FileSearch,
+  FileText as FileTextIcon,
+  FileSpreadsheet,
+  Image as ImageIcon2,
+  Video as VideoIcon,
+  Music as MusicIcon,
+  FileArchive,
+  FileKey,
+  FileLock,
+  Undo2,
+  Redo2,
+  GripVertical as GripVerticalIcon,
+  GripHorizontal,
+  HelpCircle,
+  CheckCircle,
+  XCircle,
+  Circle,
+  FilterX,
+  Sparkles,
+  Wand2,
+  Shield,
+  Zap,
+  Flame,
+  Rocket
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Separator } from '@/components/ui/separator';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils/cn';
+import { createClient } from '@/lib/supabase/client';
+import { useToast } from '@/providers/toast-provider';
+import { useAuth } from '@/providers/auth-provider';
+import { ErrorBoundary } from '@/components/shared/error-boundary';
+
+// =============================================
+// SUPABASE CLIENT - Stable reference outside component
+// =============================================
+
+const supabase = createClient();
+
+// =============================================
+// TYPES - Aligned with V2 Schema
+// =============================================
+
+interface AssessmentFormData {
+  course_id: string;
+  title: string;
+  slug: string;
+  description: string;
+  assessment_type: 'practice' | 'course' | 'professional' | 'certification';
+  question_count: number;
+  duration_minutes: number;
+  passing_percentage: number;
+  max_attempts: number;
+  randomize_questions: boolean;
+  randomize_options: boolean;
+  show_results: boolean;
+  show_correct_answers: boolean;
+  allow_review: boolean;
+  allow_resume: boolean;
+  retake_delay_hours: number;
+  attempt_policy: 'single' | 'multiple' | 'limited';
+  is_paid: boolean;
+  price: number;
+  currency: string;
+  status: 'draft' | 'published' | 'archived';
+}
+
+interface Course {
+  id: string;
+  title: string;
+  slug: string;
+}
+
+// =============================================
+// CONSTANTS
+// =============================================
+
+const ASSESSMENT_TYPES = [
+  { value: 'practice', label: '📝 Practice', description: 'Free, unlimited attempts' },
+  { value: 'course', label: '📚 Course Assessment', description: 'Course completion required' },
+  { value: 'professional', label: '🏆 Professional', description: 'Paid, timed, limited attempts' },
+  { value: 'certification', label: '🎓 Certification', description: 'Official certification exam' },
+];
+
+const STATUS_OPTIONS = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'published', label: 'Published' },
+  { value: 'archived', label: 'Archived' },
+];
+
+const CURRENCY_OPTIONS = [
+  { value: 'USD', label: 'USD ($)' },
+  { value: 'NGN', label: 'NGN (₦)' },
+  { value: 'EUR', label: 'EUR (€)' },
+  { value: 'GBP', label: 'GBP (£)' },
+];
+
+const ATTEMPT_POLICIES = [
+  { value: 'single', label: 'Single Attempt' },
+  { value: 'multiple', label: 'Multiple Attempts' },
+  { value: 'limited', label: 'Limited Attempts' },
+];
+
+// =============================================
+// UTILITY FUNCTIONS
+// =============================================
+
+const generateSlug = (title: string): string => {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+};
+
+const formatCurrency = (amount: number, currency: string = 'USD') => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+// =============================================
+// MAIN COMPONENT
+// =============================================
+
+function AdminCreateAssessmentContent() {
+  const router = useRouter();
+  const { addError, addSuccess } = useToast();
+  const { user, isAdmin } = useAuth();
+
+  // Form state
+  const [formData, setFormData] = useState<AssessmentFormData>({
+    course_id: '',
+    title: '',
+    slug: '',
+    description: '',
+    assessment_type: 'professional',
+    question_count: 10,
+    duration_minutes: 30,
+    passing_percentage: 80,
+    max_attempts: 1,
+    randomize_questions: true,
+    randomize_options: true,
+    show_results: true,
+    show_correct_answers: false,
+    allow_review: false,
+    allow_resume: true,
+    retake_delay_hours: 24,
+    attempt_policy: 'single',
+    is_paid: false,
+    price: 0,
+    currency: 'USD',
+    status: 'draft',
+  });
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSlugAutoGenerated, setIsSlugAutoGenerated] = useState(true);
+  const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [activeTab, setActiveTab] = useState<'basic' | 'settings' | 'payment'>('basic');
+
+  // ============================================
+  // FETCH DATA - Single effect with proper loading
+  // ============================================
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const fetchCourses = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('academy_courses')
+          .select('id, title, slug')
+          .eq('status', 'published')
+          .order('title', { ascending: true });
+
+        if (cancelled) return;
+
+        if (error) throw error;
+        setCourses(data || []);
+
+      } catch (error: any) {
+        if (!cancelled) {
+          console.error('Error fetching courses:', error);
+          addError('Failed to load courses');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchCourses();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, addError]);
+
+  // ============================================
+  // HANDLERS
+  // ============================================
+
+  const handleChange = (
+    field: keyof AssessmentFormData,
+    value: string | number | boolean
+  ) => {
+    setFormData((prev) => {
+      const newData = { ...prev, [field]: value };
+
+      // Auto-generate slug when title changes
+      if (field === 'title' && isSlugAutoGenerated) {
+        newData.slug = generateSlug(value as string);
+      }
+
+      return newData;
+    });
+
+    // Clear validation error for this field
+    if (validationErrors[field]) {
+      setValidationErrors(prev => {
+        const newErrors = { ...prev };
+        delete newErrors[field];
+        return newErrors;
+      });
+    }
+  };
+
+  const handleSlugChange = (value: string) => {
+    setFormData((prev) => ({ ...prev, slug: value }));
+    setIsSlugAutoGenerated(false);
+  };
+
+  const validate = (): boolean => {
+    const errors: Record<string, string> = {};
+
+    if (!formData.title.trim()) {
+      errors.title = 'Assessment title is required';
+    }
+
+    if (!formData.slug.trim()) {
+      errors.slug = 'Assessment slug is required';
+    }
+
+    if (formData.question_count < 1) {
+      errors.question_count = 'Must have at least 1 question';
+    }
+
+    if (formData.duration_minutes < 1) {
+      errors.duration_minutes = 'Duration must be at least 1 minute';
+    }
+
+    if (formData.passing_percentage < 0 || formData.passing_percentage > 100) {
+      errors.passing_percentage = 'Passing percentage must be between 0 and 100';
+    }
+
+    if (formData.max_attempts < 1) {
+      errors.max_attempts = 'Must have at least 1 attempt';
+    }
+
+    if (formData.is_paid && formData.price <= 0) {
+      errors.price = 'Price must be greater than 0 for paid assessments';
+    }
+
+    if (formData.retake_delay_hours < 0) {
+      errors.retake_delay_hours = 'Retake delay cannot be negative';
+    }
+
+    setValidationErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!isAdmin) {
+      addError('Access denied. Admin privileges required.');
+      return;
+    }
+
+    if (!validate()) {
+      addError('Please fix the validation errors');
+      return;
+    }
+
+    // Check if slug is unique
+    const { data: existing } = await supabase
+      .from('academy_exams')
+      .select('slug')
+      .eq('slug', formData.slug)
+      .single();
+
+    if (existing) {
+      addError('Slug already exists. Please use a different slug.');
+      return;
+    }
+
+    setIsSaving(true);
+
+    try {
+      const assessmentData = {
+        course_id: formData.course_id || null,
+        title: formData.title.trim(),
+        slug: formData.slug.trim(),
+        description: formData.description.trim() || null,
+        assessment_type: formData.assessment_type,
+        question_count: formData.question_count,
+        duration_minutes: formData.duration_minutes,
+        passing_percentage: formData.passing_percentage,
+        max_attempts: formData.max_attempts,
+        randomize_questions: formData.randomize_questions,
+        randomize_options: formData.randomize_options,
+        show_results: formData.show_results,
+        show_correct_answers: formData.show_correct_answers,
+        allow_review: formData.allow_review,
+        allow_resume: formData.allow_resume,
+        retake_delay_hours: formData.retake_delay_hours,
+        attempt_policy: formData.attempt_policy,
+        is_paid: formData.is_paid,
+        price: formData.is_paid ? formData.price : 0,
+        currency: formData.currency,
+        status: formData.status,
+        created_by: user?.id,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const { data, error } = await supabase
+        .from('academy_exams')
+        .insert(assessmentData)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      addSuccess(`Assessment "${formData.title}" created successfully!`);
+      router.push(`/stringpasscode/academy/assessments/${data.id}`);
+
+    } catch (error: any) {
+      console.error('Error creating assessment:', error);
+      addError(error.message || 'Failed to create assessment');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // ============================================
+  // CHECK ADMIN ACCESS
+  // ============================================
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="h-20 w-20 rounded-full bg-muted/20 flex items-center justify-center border border-border/30 mx-auto">
+            <Lock className="h-10 w-10 text-muted-foreground/40" />
+          </div>
+          <h2 className="text-2xl font-bold">Access Denied</h2>
+          <p className="text-muted-foreground">You don&apos;t have permission to create assessments.</p>
+          <Button onClick={() => router.push('/stringpasscode/academy')} className="rounded-xl">
+            Back to Dashboard
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
+  if (isLoading) {
+    return <AdminCreateAssessmentSkeleton />;
+  }
+
+  // ============================================
+  // MAIN RENDER
+  // ============================================
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Ambient Background */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-75 bg-primary/5 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/3 right-10 w-100 h-100 bg-sky-500/5 blur-[100px] rounded-full" />
+        <div className="absolute top-1/2 left-10 w-75 h-75 bg-purple-500/5 blur-[80px] rounded-full" />
+      </div>
+
+      {/* Header */}
+      <div className="border-b border-border/40 bg-background/60 backdrop-blur-xl">
+        <div className="container mx-auto px-4 py-4 max-w-5xl">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Link href="/stringpasscode/academy/assessments">
+                <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-foreground rounded-xl -ml-3">
+                  <ChevronLeft className="h-4 w-4" />
+                  Back
+                </Button>
+              </Link>
+              <Separator orientation="vertical" className="h-6" />
+              <div>
+                <h1 className="text-xl font-semibold">Create New Assessment</h1>
+                <p className="text-xs text-muted-foreground">Design a new exam or assessment</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setPreviewDialogOpen(true)}
+                className="gap-2 rounded-xl"
+                disabled={!formData.title}
+              >
+                <Eye className="h-4 w-4" />
+                Preview
+              </Button>
+              <Button
+                onClick={handleSubmit}
+                disabled={isSaving}
+                className="gap-2 rounded-xl shadow-lg shadow-primary/20"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Create Assessment
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="container mx-auto px-4 py-8 max-w-5xl">
+        <form onSubmit={handleSubmit} className="space-y-8">
+          {/* Basic Information */}
+          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Target className="h-5 w-5 text-primary" />
+              Basic Information
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <Label htmlFor="title" className="text-sm font-medium">
+                  Assessment Title <span className="text-rose-500">*</span>
+                </Label>
+                <Input
+                  id="title"
+                  placeholder="e.g., AI Data Annotation Professional Assessment"
+                  value={formData.title}
+                  onChange={(e) => handleChange('title', e.target.value)}
+                  className={cn(
+                    "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                    validationErrors.title && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                  )}
+                  required
+                />
+                {validationErrors.title && (
+                  <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {validationErrors.title}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="slug" className="text-sm font-medium">
+                  Slug <span className="text-rose-500">*</span>
+                </Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="slug"
+                    placeholder="e.g., ai-data-annotation-professional"
+                    value={formData.slug}
+                    onChange={(e) => handleSlugChange(e.target.value)}
+                    className={cn(
+                      "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                      validationErrors.slug && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                    )}
+                    required
+                  />
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="h-10 w-10 rounded-xl border-border/40"
+                          onClick={() => {
+                            const slug = generateSlug(formData.title);
+                            setFormData(prev => ({ ...prev, slug }));
+                            setIsSlugAutoGenerated(true);
+                          }}
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Auto-generate from title</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
+                {validationErrors.slug && (
+                  <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {validationErrors.slug}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  URL-friendly identifier. Only lowercase letters, numbers, and hyphens.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              <Label htmlFor="description" className="text-sm font-medium">
+                Description
+              </Label>
+              <Textarea
+                id="description"
+                placeholder="Describe the assessment, what it covers, and who should take it..."
+                value={formData.description}
+                onChange={(e) => handleChange('description', e.target.value)}
+                className="bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30 min-h-25"
+              />
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* ✅ FIXED: Native select for Course */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Course
+                </label>
+                <select
+                  value={formData.course_id}
+                  onChange={(e) => handleChange('course_id', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                >
+                  <option value="">Select a course (optional)...</option>
+                  {courses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* ✅ FIXED: Native select for Assessment Type */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Assessment Type <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={formData.assessment_type}
+                  onChange={(e) => handleChange('assessment_type', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                >
+                  {ASSESSMENT_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label} - {type.description}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </Card>
+
+          {/* Assessment Settings */}
+          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Settings className="h-5 w-5 text-primary" />
+              Assessment Settings
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <Label htmlFor="question_count" className="text-sm font-medium">
+                  Number of Questions <span className="text-rose-500">*</span>
+                </Label>
+                <Input
+                  id="question_count"
+                  type="number"
+                  min="1"
+                  max="200"
+                  value={formData.question_count}
+                  onChange={(e) => handleChange('question_count', parseInt(e.target.value) || 0)}
+                  className={cn(
+                    "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                    validationErrors.question_count && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                  )}
+                />
+                {validationErrors.question_count && (
+                  <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {validationErrors.question_count}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="duration_minutes" className="text-sm font-medium">
+                  Duration (minutes) <span className="text-rose-500">*</span>
+                </Label>
+                <Input
+                  id="duration_minutes"
+                  type="number"
+                  min="1"
+                  value={formData.duration_minutes}
+                  onChange={(e) => handleChange('duration_minutes', parseInt(e.target.value) || 0)}
+                  className={cn(
+                    "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                    validationErrors.duration_minutes && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                  )}
+                />
+                {validationErrors.duration_minutes && (
+                  <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {validationErrors.duration_minutes}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="passing_percentage" className="text-sm font-medium">
+                  Passing Percentage <span className="text-rose-500">*</span>
+                </Label>
+                <Input
+                  id="passing_percentage"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={formData.passing_percentage}
+                  onChange={(e) => handleChange('passing_percentage', parseInt(e.target.value) || 0)}
+                  className={cn(
+                    "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                    validationErrors.passing_percentage && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                  )}
+                />
+                {validationErrors.passing_percentage && (
+                  <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {validationErrors.passing_percentage}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="max_attempts" className="text-sm font-medium">
+                  Maximum Attempts <span className="text-rose-500">*</span>
+                </Label>
+                <Input
+                  id="max_attempts"
+                  type="number"
+                  min="1"
+                  value={formData.max_attempts}
+                  onChange={(e) => handleChange('max_attempts', parseInt(e.target.value) || 1)}
+                  className={cn(
+                    "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                    validationErrors.max_attempts && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                  )}
+                />
+                {validationErrors.max_attempts && (
+                  <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {validationErrors.max_attempts}
+                  </p>
+                )}
+              </div>
+
+              {/* ✅ FIXED: Native select for Attempt Policy */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Attempt Policy
+                </label>
+                <select
+                  value={formData.attempt_policy}
+                  onChange={(e) => handleChange('attempt_policy', e.target.value)}
+                  className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                >
+                  {ATTEMPT_POLICIES.map((policy) => (
+                    <option key={policy.value} value={policy.value}>
+                      {policy.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="retake_delay_hours" className="text-sm font-medium">
+                  Retake Delay (hours)
+                </Label>
+                <Input
+                  id="retake_delay_hours"
+                  type="number"
+                  min="0"
+                  value={formData.retake_delay_hours}
+                  onChange={(e) => handleChange('retake_delay_hours', parseInt(e.target.value) || 0)}
+                  className={cn(
+                    "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                    validationErrors.retake_delay_hours && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                  )}
+                />
+                {validationErrors.retake_delay_hours && (
+                  <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {validationErrors.retake_delay_hours}
+                  </p>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          {/* Features */}
+          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" />
+              Features & Options
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="randomize_questions"
+                  checked={formData.randomize_questions}
+                  onCheckedChange={(checked) => handleChange('randomize_questions', checked)}
+                />
+                <Label htmlFor="randomize_questions" className="text-sm font-medium cursor-pointer">
+                  Randomize Questions
+                </Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>Questions will appear in random order for each student</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="randomize_options"
+                  checked={formData.randomize_options}
+                  onCheckedChange={(checked) => handleChange('randomize_options', checked)}
+                />
+                <Label htmlFor="randomize_options" className="text-sm font-medium cursor-pointer">
+                  Randomize Options
+                </Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>Answer options will appear in random order</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="show_results"
+                  checked={formData.show_results}
+                  onCheckedChange={(checked) => handleChange('show_results', checked)}
+                />
+                <Label htmlFor="show_results" className="text-sm font-medium cursor-pointer">
+                  Show Results
+                </Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>Students will see their results after completion</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="show_correct_answers"
+                  checked={formData.show_correct_answers}
+                  onCheckedChange={(checked) => handleChange('show_correct_answers', checked)}
+                />
+                <Label htmlFor="show_correct_answers" className="text-sm font-medium cursor-pointer">
+                  Show Correct Answers
+                </Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>Students will see which answers were correct</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="allow_review"
+                  checked={formData.allow_review}
+                  onCheckedChange={(checked) => handleChange('allow_review', checked)}
+                />
+                <Label htmlFor="allow_review" className="text-sm font-medium cursor-pointer">
+                  Allow Review
+                </Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>Students can review their answers after submission</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="allow_resume"
+                  checked={formData.allow_resume}
+                  onCheckedChange={(checked) => handleChange('allow_resume', checked)}
+                />
+                <Label htmlFor="allow_resume" className="text-sm font-medium cursor-pointer">
+                  Allow Resume
+                </Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>Students can resume incomplete assessments</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+            </div>
+          </Card>
+
+          {/* Payment */}
+          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <DollarSign className="h-5 w-5 text-primary" />
+              Monetization
+            </h2>
+
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="is_paid"
+                  checked={formData.is_paid}
+                  onCheckedChange={(checked) => handleChange('is_paid', checked)}
+                />
+                <Label htmlFor="is_paid" className="text-sm font-medium cursor-pointer">
+                  Paid Assessment
+                </Label>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>Students must pay to take this assessment</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+
+              {formData.is_paid && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="price" className="text-sm font-medium">
+                      Price <span className="text-rose-500">*</span>
+                    </Label>
+                    <Input
+                      id="price"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={formData.price}
+                      onChange={(e) => handleChange('price', parseFloat(e.target.value) || 0)}
+                      className={cn(
+                        "bg-background/50 border-border/40 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/30",
+                        validationErrors.price && "border-rose-500/50 focus-visible:ring-rose-500/20"
+                      )}
+                      placeholder="29.99"
+                    />
+                    {validationErrors.price && (
+                      <p className="text-xs text-rose-500 flex items-center gap-1 mt-1">
+                        <AlertCircle className="h-3 w-3" />
+                        {validationErrors.price}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* ✅ FIXED: Native select for Currency */}
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">
+                      Currency
+                    </label>
+                    <select
+                      value={formData.currency}
+                      onChange={(e) => handleChange('currency', e.target.value)}
+                      className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                    >
+                      {CURRENCY_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {/* Status */}
+          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Settings className="h-5 w-5 text-primary" />
+              Publication
+            </h2>
+
+            <div className="space-y-2">
+              <Label htmlFor="status" className="text-sm font-medium">
+                Status
+              </Label>
+              {/* ✅ FIXED: Native select for Status */}
+              <select
+                value={formData.status}
+                onChange={(e) => handleChange('status', e.target.value)}
+                className="w-full h-12 rounded-2xl bg-background/60 border-white/10 px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+              >
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">
+                Published assessments are visible to students. Draft assessments are hidden.
+              </p>
+            </div>
+          </Card>
+
+          {/* Summary */}
+          <Card className="p-6 bg-card/60 backdrop-blur-xl border-border/40 rounded-2xl">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Info className="h-5 w-5 text-primary" />
+              Summary
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="text-muted-foreground">Title</p>
+                <p className="font-medium">{formData.title || 'Not set'}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Type</p>
+                <p className="font-medium">{ASSESSMENT_TYPES.find(t => t.value === formData.assessment_type)?.label}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Questions</p>
+                <p className="font-medium">{formData.question_count}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Duration</p>
+                <p className="font-medium">{formData.duration_minutes} minutes</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Passing Score</p>
+                <p className="font-medium">{formData.passing_percentage}%</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Attempts</p>
+                <p className="font-medium">{formData.max_attempts}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Price</p>
+                <p className="font-medium">{formData.is_paid ? formatCurrency(formData.price, formData.currency) : 'Free'}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Status</p>
+                <Badge className={formData.status === 'published' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-amber-500/10 text-amber-500 border-amber-500/20'}>
+                  {formData.status.charAt(0).toUpperCase() + formData.status.slice(1)}
+                </Badge>
+              </div>
+            </div>
+          </Card>
+
+          {/* Submit */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border/40">
+            <Link href="/stringpasscode/academy/assessments">
+              <Button variant="outline" className="rounded-xl gap-2">
+                Cancel
+              </Button>
+            </Link>
+            <Button
+              onClick={handleSubmit}
+              disabled={isSaving}
+              className="rounded-xl gap-2 shadow-lg shadow-primary/20"
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  Create Assessment
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </div>
+
+      {/* Preview Dialog */}
+      <Dialog open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold">Assessment Preview</DialogTitle>
+            <DialogDescription>
+              This is how your assessment will appear to students
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-6 py-4">
+            <div className="flex items-center gap-3">
+              <Badge className={cn(
+                'text-xs font-medium border-0',
+                formData.assessment_type === 'practice' ? 'bg-blue-500/10 text-blue-500 border-blue-500/20' :
+                formData.assessment_type === 'course' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                formData.assessment_type === 'professional' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                'bg-purple-500/10 text-purple-500 border-purple-500/20'
+              )}>
+                {ASSESSMENT_TYPES.find(t => t.value === formData.assessment_type)?.label}
+              </Badge>
+              <Badge className={formData.status === 'published' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-amber-500/10 text-amber-500 border-amber-500/20'}>
+                {formData.status.charAt(0).toUpperCase() + formData.status.slice(1)}
+              </Badge>
+              {formData.is_paid && (
+                <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20">
+                  <DollarSign className="h-3 w-3 mr-1" />
+                  {formatCurrency(formData.price, formData.currency)}
+                </Badge>
+              )}
+            </div>
+
+            <h3 className="text-2xl font-bold">{formData.title || 'Untitled Assessment'}</h3>
+
+            {formData.description && (
+              <p className="text-muted-foreground">{formData.description}</p>
+            )}
+
+            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <FileText className="h-4 w-4" />
+                {formData.question_count} questions
+              </span>
+              <span className="flex items-center gap-1">
+                <Clock className="h-4 w-4" />
+                {formData.duration_minutes} minutes
+              </span>
+              <span className="flex items-center gap-1">
+                <Target className="h-4 w-4" />
+                {formData.passing_percentage}% to pass
+              </span>
+              <span className="flex items-center gap-1">
+                <Users className="h-4 w-4" />
+                {formData.max_attempts} attempt{formData.max_attempts > 1 ? 's' : ''}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {formData.randomize_questions && (
+                <Badge variant="outline" className="text-xs">🔄 Random Questions</Badge>
+              )}
+              {formData.randomize_options && (
+                <Badge variant="outline" className="text-xs">🔀 Random Options</Badge>
+              )}
+              {formData.show_results && (
+                <Badge variant="outline" className="text-xs">📊 Show Results</Badge>
+              )}
+              {formData.allow_resume && (
+                <Badge variant="outline" className="text-xs">⏸️ Resume Allowed</Badge>
+              )}
+            </div>
+
+            <div className="p-4 bg-muted/20 rounded-xl border border-border/30 text-center text-sm text-muted-foreground">
+              {formData.question_count > 0 ? 'Assessment is ready to be taken' : 'Add questions to this assessment'}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button onClick={() => setPreviewDialogOpen(false)} className="rounded-xl">
+              Close Preview
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// =============================================
+// SKELETON
+// =============================================
+
+function AdminCreateAssessmentSkeleton() {
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-6 max-w-5xl">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-10 w-24 rounded-xl" />
+            <Separator orientation="vertical" className="h-6" />
+            <div>
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-4 w-24 mt-1" />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-10 w-24 rounded-xl" />
+            <Skeleton className="h-10 w-32 rounded-xl" />
+          </div>
+        </div>
+        <div className="space-y-6 mt-6">
+          <Skeleton className="h-64 rounded-2xl" />
+          <Skeleton className="h-48 rounded-2xl" />
+          <Skeleton className="h-48 rounded-2xl" />
+          <Skeleton className="h-48 rounded-2xl" />
+          <Skeleton className="h-48 rounded-2xl" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// =============================================
+// EXPORT WITH ERROR BOUNDARY
+// =============================================
+
+export default function AdminCreateAssessmentPage() {
+  return (
+    <ErrorBoundary 
+      variant="hero"
+      showReport={true}
+      onError={(error) => {
+        console.error('Admin create assessment page error:', error);
+      }}
+      onReset={() => {
+        window.location.reload();
+      }}
+    >
+      <AdminCreateAssessmentContent />
+    </ErrorBoundary>
+  );
+}

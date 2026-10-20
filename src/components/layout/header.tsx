@@ -168,7 +168,7 @@ export const Header = () => {
             </Link>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center gap-1 bg-muted/40 border border-white/10 dark:border-white/5 p-1.5 rounded-full backdrop-blur-xl shadow-inner" aria-label="Main navigation">
+            <nav className="hidden lg:flex items-center gap-1 bg-muted/40 border border-white/10 dark:border-white/5 p-1.5 rounded-full backdrop-blur-xl shadow-inner" aria-label="Menu navigation">
               {navItems.map((item) => {
                 const active = isActive(item.href);
                 const isSubscriptions = item.href === '/academy/subscriptions';
