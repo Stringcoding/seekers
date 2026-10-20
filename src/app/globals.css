@@ -189,17 +189,33 @@ div[class*="rounded-2xl"][class*="border"]:hover {
   margin: 0.125rem !important;
 }
 
-/* 🟢 FORCE HIDE NEXT.JS DEV TOOLS GRID ICON */
+.choices__placeholder {
+  color: var(--color-muted-foreground) !important;
+  opacity: 1 !important;
+}
+
+/* =============================================
+   4. 🟢 KILL-SWITCH: NEXT.JS DEV TOOLS GRID ICON
+   ============================================= */
+
+/* 1. Hide Next.js dev portals completely */
 nextjs-portal, 
 #__next-build-watcher,
-[data-nextjs-dev-tools-button] {
+[data-nextjs-dev-tools-button],
+[data-nextjs-toast-wrapper],
+[data-nextjs-build-activity-button] {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
+  z-index: -9999 !important;
 }
 
-.choices__placeholder {
-  color: var(--color-muted-foreground) !important;
-  opacity: 1 !important;
+/* 2. Hide ANY fixed/absolute SVG or Button in the top right of the main dashboard area */
+@media (min-width: 768px) {
+  main > div > div > div.absolute.top-4.right-4,
+  main > div > div > div.fixed.top-20.right-4,
+  main > div > .absolute.right-4.top-4 {
+    display: none !important;
+  }
 }
