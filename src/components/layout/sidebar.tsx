@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
@@ -15,7 +16,6 @@ import {
   LogOut,
   ChevronLeft,
   ChevronDown,
-  Sparkles,
   FileText,
   X,
   Zap,
@@ -44,7 +44,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
   const [collapsed, setCollapsed] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
   const [academyExpanded, setAcademyExpanded] = useState(false);
-  
+
   // Real database counts
   const [savedJobsCount, setSavedJobsCount] = useState<number>(0);
   const [applicationsCount, setApplicationsCount] = useState<number>(0);
@@ -102,19 +102,19 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
   const mainNavItems = [
     { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, active: pathname === '/dashboard' },
     { href: '/dashboard/profile', label: 'Profile', icon: <User className="h-4 w-4" />, active: pathname?.startsWith('/dashboard/profile') },
-    { 
-      href: '/dashboard/saved-jobs', 
-      label: 'Saved Jobs', 
-      icon: <Bookmark className="h-4 w-4" />, 
-      active: pathname === '/dashboard/saved-jobs', 
-      badge: savedJobsCount > 0 ? savedJobsCount.toString() : undefined 
+    {
+      href: '/dashboard/saved-jobs',
+      label: 'Saved Jobs',
+      icon: <Bookmark className="h-4 w-4" />,
+      active: pathname === '/dashboard/saved-jobs',
+      badge: savedJobsCount > 0 ? savedJobsCount.toString() : undefined
     },
-    { 
-      href: '/dashboard/applications', 
-      label: 'Applications', 
-      icon: <FileText className="h-4 w-4" />, 
-      active: pathname === '/dashboard/applications', 
-      badge: applicationsCount > 0 ? applicationsCount.toString() : undefined 
+    {
+      href: '/dashboard/applications',
+      label: 'Applications',
+      icon: <FileText className="h-4 w-4" />,
+      active: pathname === '/dashboard/applications',
+      badge: applicationsCount > 0 ? applicationsCount.toString() : undefined
     },
     { href: '/dashboard/talent-pool', label: 'Talent Pool', icon: <Users className="h-4 w-4" />, active: pathname === '/dashboard/talent-pool' },
   ];
@@ -146,26 +146,28 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
       {/* Sidebar Header */}
       <div className={cn(
         'flex items-center h-16 px-4 border-b border-white/10 dark:border-white/5 flex-shrink-0 transition-all duration-200 relative z-10',
-        showCollapsed ? 'justify-center' : 'justify-between'
+        showCollapsed ? 'justify-center px-2' : 'justify-between'
       )}>
         {!showCollapsed ? (
           <>
-            <Link href="/dashboard" onClick={isMobile ? onClose : undefined} className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary via-primary/90 to-blue-600 flex items-center justify-center shadow-lg shadow-primary/25 group-hover:scale-105 transition-transform">
-                <Sparkles className="h-4 w-4 text-primary-foreground" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-extrabold font-heading tracking-tight text-foreground leading-none">
-                  AI<span className="text-primary">Seeker</span>
-                </span>
-                <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider mt-1">
-                  Workspace
-                </span>
-              </div>
+            <Link
+              href="/dashboard"
+              onClick={isMobile ? onClose : undefined}
+              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group shrink-0"
+              aria-label="AI Seeker — Dashboard"
+            >
+              <Image
+                src="/logoseeker.svg"
+                alt="AI Seeker"
+                width={120}
+                height={40}
+                priority
+                className="h-8 w-auto object-contain transition-transform duration-200 group-hover:scale-105"
+              />
             </Link>
 
             {isMobile ? (
-              <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors">
+              <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shrink-0">
                 <X className="h-4 w-4" />
               </Button>
             ) : (
@@ -175,9 +177,20 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
             )}
           </>
         ) : (
-          <button onClick={toggleCollapse} className="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary to-blue-600 flex items-center justify-center shadow-lg shadow-primary/25 hover:scale-105 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-            <Sparkles className="h-4 w-4 text-primary-foreground" />
-          </button>
+          <Link
+            href="/dashboard"
+            className="flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group"
+            aria-label="AI Seeker — Dashboard"
+          >
+            <Image
+              src="/logoseeker.svg"
+              alt="AI Seeker"
+              width={40}
+              height={40}
+              priority
+              className="h-8 w-8 object-contain transition-transform duration-200 group-hover:scale-105"
+            />
+          </Link>
         )}
       </div>
 
@@ -206,7 +219,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
 
       {/* Navigation */}
       <div className="flex-1 overflow-y-auto py-3 px-3 space-y-6 scrollbar-thin scrollbar-thumb-muted">
-        
+
         {/* Main Section */}
         <div>
           {!showCollapsed && (
@@ -233,8 +246,8 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
                 )}
                 <span className={cn(
                   'p-1.5 rounded-xl transition-all duration-200 flex-shrink-0',
-                  item.active 
-                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105' 
+                  item.active
+                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105'
                     : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted group-hover:scale-105'
                 )}>
                   {item.icon}
@@ -290,10 +303,10 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
               {!showCollapsed && academyExpanded && (
                 <div className="ml-5 pl-3 mt-1 space-y-1 border-l border-border/50">
                   {academySubItems.map((sub) => {
-                    const isSubActive = sub.exact 
-                      ? pathname === sub.href 
+                    const isSubActive = sub.exact
+                      ? pathname === sub.href
                       : pathname === sub.href || pathname?.startsWith(`${sub.href}/`);
-                    
+
                     return (
                       <Link
                         key={sub.href}
@@ -341,8 +354,8 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
               >
                 <span className={cn(
                   'p-1.5 rounded-xl transition-all duration-200 flex-shrink-0',
-                  item.active 
-                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105' 
+                  item.active
+                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105'
                     : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted group-hover:scale-105'
                 )}>
                   {item.icon}
