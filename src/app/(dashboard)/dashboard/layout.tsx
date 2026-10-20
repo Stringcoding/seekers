@@ -13,7 +13,6 @@ import {
   BarChart3,
   ChevronRight,
   ChevronDown,
-  LayoutDashboard,
   Clock,
   CheckCircle2,
   X
@@ -42,7 +41,7 @@ const ACADEMY_NAV_ITEMS: NavItem[] = [
   {
     label: 'Overview',
     href: '/dashboard/academy',
-    icon: <LayoutDashboard className="h-4 w-4" />,
+    icon: <Target className="h-4 w-4" />,
   },
   {
     label: 'My Assessments',
@@ -367,46 +366,7 @@ export default function DashboardAcademyLayout({
         isCollapsed ? "lg:ml-16" : "lg:ml-64"
       )}>
         
-        {/* Clean Neat Sub-Header */}
-        <header className="sticky top-16 z-30 border-b border-border/40 bg-background/95 backdrop-blur-xl">
-          <div className="flex h-14 items-center justify-between px-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              {/* Breadcrumbs */}
-              <div className="hidden sm:flex items-center gap-2 text-sm font-medium">
-                <Link href="/dashboard/academy" className="text-muted-foreground hover:text-primary transition-colors">
-                  Academy
-                </Link>
-                {breadcrumbs.slice(2).map((crumb, index) => (
-                  <div key={crumb.href} className="flex items-center gap-2">
-                    <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
-                    {index === breadcrumbs.slice(2).length - 1 ? (
-                      <span className="text-foreground font-semibold">
-                        {crumb.label}
-                      </span>
-                    ) : (
-                      <Link
-                        href={crumb.href}
-                        className="text-muted-foreground hover:text-primary transition-colors"
-                      >
-                        {crumb.label}
-                      </Link>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Right Side Actions */}
-            <div className="flex items-center gap-3">
-              <Link href="/dashboard">
-                <Button variant="ghost" size="sm" className="gap-1.5 rounded-xl text-xs text-foreground hover:text-primary hover:bg-primary/10">
-                  <LayoutDashboard className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">remove</span>
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </header>
+        {/* 🟢 COMPLETELY REMOVED THE SUB-HEADER WITH THE GRID ICON */}
 
         {/* Page Content */}
         <main className="flex-1 bg-background/60">
