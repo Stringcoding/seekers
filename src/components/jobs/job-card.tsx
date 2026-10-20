@@ -38,73 +38,36 @@ import {
   getJobEligibilityBadges,
 } from '@/lib/utils/country';
 
-// ============================================================
-// SUPABASE CLIENT
-// ============================================================
-
 const supabase = createClient();
-
-// ============================================================
-// TYPES
-// ============================================================
 
 export interface Job {
   id: string;
   title: string;
   slug: string;
-
   company: string;
   companyLogo?: string;
   companyId?: string;
-
   location: string;
   salary: string;
-
   salaryMin?: number;
   salaryMax?: number;
   salaryCurrency?: string;
-
-  salaryType?:
-    | 'hourly'
-    | 'yearly'
-    | 'monthly'
-    | 'per-project'
-    | 'per-task';
-
+  salaryType?: 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task';
   postedAt: string;
   postedTime: string;
-
-  type:
-    | 'contract'
-    | 'full-time'
-    | 'one-time-gig'
-    | 'part-time'
-    | 'freelance';
-
+  type: 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance';
   category: string[];
-
   isFeatured?: boolean;
   isRemote?: boolean;
   isUrgent?: boolean;
-
-  experienceLevel?:
-    | 'entry'
-    | 'mid'
-    | 'senior'
-    | 'lead'
-    | 'director';
-
+  experienceLevel?: 'entry' | 'mid' | 'senior' | 'lead' | 'director';
   description?: string;
   requirements?: string[];
-
   applicationCount?: number;
   views?: number;
-
   saved?: boolean;
   applied?: boolean;
-
   companyVerified?: boolean;
-
   countries?: string[];
   isWorldwide?: boolean;
   eligibilityUnknown?: boolean;
@@ -123,10 +86,6 @@ interface JobCardProps {
   showEligibility?: boolean;
 }
 
-// ============================================================
-// CONSTANTS
-// ============================================================
-
 const SALARY_TYPE_LABELS: Record<string, string> = {
   hourly: '/hr',
   yearly: '/yr',
@@ -134,10 +93,6 @@ const SALARY_TYPE_LABELS: Record<string, string> = {
   'per-project': '/project',
   'per-task': '/task',
 };
-
-// ============================================================
-// HELPERS
-// ============================================================
 
 const getSalaryTypeLabel = (type?: Job['salaryType']): string => {
   if (!type) return '';
@@ -161,7 +116,6 @@ const formatSalaryDisplay = (job: Job): string => {
     `${currencySymbol}${amount.toLocaleString('en-US')}`;
 
   if (job.salaryMin != null && job.salaryMax != null) {
-    // Flat-rate: show a single number instead of a range
     if (job.salaryMin === job.salaryMax) {
       return formatAmount(job.salaryMin);
     }
@@ -216,10 +170,6 @@ const getExperienceLabel = (level?: Job['experienceLevel']) => {
   return labels[level] || level;
 };
 
-// ============================================================
-// COMPANY LOGO
-// ============================================================
-
 function CompanyLogo({
   job,
   size = 'md',
@@ -257,10 +207,6 @@ function CompanyLogo({
   );
 }
 
-// ============================================================
-// STATUS BADGES
-// ============================================================
-
 function JobStatusBadges({ job }: { job: Job }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -279,10 +225,6 @@ function JobStatusBadges({ job }: { job: Job }) {
     </div>
   );
 }
-
-// ============================================================
-// ELIGIBILITY
-// ============================================================
 
 const EligibilityBadges: React.FC<{
   job: Job;
@@ -385,10 +327,6 @@ function EligibilityStatus({
   );
 }
 
-// ============================================================
-// META PILL
-// ============================================================
-
 function MetaPill({
   children,
   variant = 'default',
@@ -409,10 +347,6 @@ function MetaPill({
     </span>
   );
 }
-
-// ============================================================
-// MAIN COMPONENT
-// ============================================================
 
 export const JobCard = ({
   job,
@@ -510,6 +444,7 @@ export const JobCard = ({
     }
   }, [user, job.id, isSaved, isSaving, addSuccess, addError, router, onSave]);
 
+  // 🟢 FIXED: Working Share Button
   const handleShare = async (event: React.MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -523,7 +458,7 @@ export const JobCard = ({
     const url = `${window.location.origin}/jobs/${job.slug}`;
 
     try {
-      if (navigator.share) {
+      if (typeof navigator !== 'undefined' && navigator.share) {
         await navigator.share({
           title: job.title,
           text: `Check out this ${job.title} role at ${job.company}`,
@@ -536,7 +471,13 @@ export const JobCard = ({
     } catch (error: any) {
       if (error.name !== 'AbortError') {
         console.error('Share error:', error);
-        addError('Failed to share job');
+        // Fallback to copy if native share fails
+        try {
+          await navigator.clipboard.writeText(url);
+          addSuccess('Job link copied to clipboard');
+        } catch {
+          addError('Failed to share job');
+        }
       }
     } finally {
       setIsSharing(false);
@@ -556,6 +497,7 @@ export const JobCard = ({
   };
 
   const ApplyButton = ({ compact = false }: { compact?: boolean }) => {
+    // 🟢 FIXED: Redirects to the job page, no toast
     return (
       <Link
         href={`/jobs/${job.slug}`}
@@ -589,10 +531,7 @@ export const JobCard = ({
     );
   };
 
-  // ============================================================
   // GRID VIEW
-  // ============================================================
-
   if (viewMode === 'grid') {
     return (
       <article
@@ -731,10 +670,7 @@ export const JobCard = ({
     );
   }
 
-  // ============================================================
   // LIST VIEW
-  // ============================================================
-
   return (
     <article
       className={cn(
@@ -886,18 +822,16 @@ export const JobCard = ({
               </button>
             )}
 
-            {onShare && (
-              <button
-                type="button"
-                onClick={handleShare}
-                disabled={isSharing}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50"
-                aria-label="Share job"
-                title="Share job"
-              >
-                <Share2 className="h-4 w-4" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleShare}
+              disabled={isSharing}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50"
+              aria-label="Share job"
+              title="Share job"
+            >
+              <Share2 className="h-4 w-4" />
+            </button>
 
             {showSave && (
               <button
