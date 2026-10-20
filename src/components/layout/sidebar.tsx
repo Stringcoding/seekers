@@ -12,10 +12,9 @@ import {
   Users,
   Settings,
   HelpCircle,
-  LogOut,
+ Active LogOut,
   ChevronLeft,
   ChevronDown,
-  Sparkles,
   FileText,
   X,
   Zap,
@@ -76,7 +75,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
     return () => { document.body.style.overflow = 'unset'; };
   }, [isMobile, isOpen]);
 
-  // 🟢 FETCH REAL COUNTS FROM SUPABASE
+  // FETCH REAL COUNTS FROM SUPABASE
   useEffect(() => {
     if (!user?.id) return;
 
@@ -137,7 +136,7 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
   ];
 
   const showCollapsed = collapsed && !isHovering && !isMobile;
-  const isAcademyActive = pathname?.startsWith('/dashboard/academy');
+  const isAcademy = pathname?.startsWith('/dashboard/academy');
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full relative select-none bg-background/80 backdrop-blur-2xl">
@@ -150,18 +149,17 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
       )}>
         {!showCollapsed ? (
           <>
-            <Link href="/dashboard" onClick={isMobile ? onClose : undefined} className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary via-primary/90 to-blue-600 flex items-center justify-center shadow-lg shadow-primary/25 group-hover:scale-105 transition-transform">
-                <Sparkles className="h-4 w-4 text-primary-foreground" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-extrabold font-heading tracking-tight text-foreground leading-none">
-                  AI<span className="text-primary">Seeker</span>
-                </span>
-                <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wider mt-1">
-                  Workspace
-                </span>
-              </div>
+            {/* 🟢 FIXED: Using the real company logo */}
+            <Link 
+              href="/dashboard" 
+              onClick={isMobile ? onClose : undefined} 
+              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group"
+            >
+              <img
+                src="/logoseeker.svg"
+                alt="AI Seeker Logo"
+                className="h-8 w-auto object-contain transition-transform group-hover:scale-105"
+              />
             </Link>
 
             {isMobile ? (
@@ -175,8 +173,12 @@ export const Sidebar = ({ isMobile = false, isOpen = true, onClose }: SidebarPro
             )}
           </>
         ) : (
-          <button onClick={toggleCollapse} className="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary to-blue-600 flex items-center justify-center shadow-lg shadow-primary/25 hover:scale-105 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-            <Sparkles className="h-4 w-4 text-primary-foreground" />
+          <button onClick={toggleCollapse} className="w-9 h-9 rounded-xl flex items-center justify-center shadow-lg hover:scale-105 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary bg-primary">
+            <img
+              src="/logoseeker.svg"
+              alt="AI Seeker"
+              className="h-6 w-6 object-contain brightness-0 invert"
+            />
           </button>
         )}
       </div>
