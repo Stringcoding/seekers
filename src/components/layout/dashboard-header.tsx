@@ -1,9 +1,9 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
-  Sparkles, 
   Menu, 
   ExternalLink, 
   LogOut, 
@@ -50,18 +50,19 @@ export function DashboardHeader({ onMenuClick }: DashboardHeaderProps) {
             <Menu className="h-5 w-5" />
           </Button>
 
-          <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5 group">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-primary to-primary/80 shadow-lg shadow-primary/30 group-hover:scale-105 transition-transform">
-              <Sparkles className="h-4 w-4 text-white" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xl font-bold font-heading text-foreground tracking-tight">
-                AI<span className="text-primary">Seeker</span>
-              </span>
-              <span className="text-[10px] text-muted-foreground uppercase tracking-wider leading-none">
-                Dashboard
-              </span>
-            </div>
+          <Link
+            href="/dashboard"
+            className="flex shrink-0 items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
+            aria-label="AI Seeker — Dashboard"
+          >
+            <Image
+              src="/logoseeker.svg"
+              alt="AI Seeker"
+              width={120}
+              height={40}
+              priority
+              className="h-8 w-auto object-contain transition-transform duration-200 group-hover:scale-105"
+            />
           </Link>
         </div>
 
