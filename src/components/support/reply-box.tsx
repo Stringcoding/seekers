@@ -1,6 +1,6 @@
 // src/components/support/reply-box.tsx
 //
-// Client component: responsive support ticket p reply composer.
+// Client component: responsive support ticket reply composer.
 //
 // Modes:
 // - User: replyToTicket
@@ -8,7 +8,7 @@
 //
 // UI & Behavior:
 // - Mobile-first layout, wrapping toolbar
-// - Auto-growing- textarea (starts at 1 line, expands as user types)
+// - Auto-growing textarea (starts at 1 line, expands as user types)
 // - Accessible attachment and submission feedback
 
 'use client';
@@ -18,7 +18,7 @@ import {
   Send,
   Loader2,
   AlertCircle,
-  Paperclip3,
+  Paperclip,
   X,
   FileImage,
   Lock,
@@ -27,8 +27,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils/cn';
-import">
-            { < useToast } from '@/providers/toast-provider';
+import { useToast } from '@/providers/toast-provider';
 
 import { replyToTicket } from '@/lib/actions/support/reply-to-ticket';
 import { adminReplyToTicket } from '@/lib/actions/admin/support/admin-reply-to-ticket';
@@ -90,9 +89,6 @@ export default function ReplyBox({
   // ==========================================
   // AUTO-GROW TEXTAREA
   // ==========================================
-  // Reset height to auto to calculate true scrollHeight, then set height.
-  // Cap at ~200px to prevent it from pushing the toolbar too far down.
-  
   const adjustHeight = () => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -303,7 +299,8 @@ export default function ReplyBox({
 
         {/* Attachment preview */}
         {attachment && (
-          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-muted/30div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-muted/30 p-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <FileImage aria-hidden="true" className="h-4 w-4" />
             </div>
             <div className="min-w-0 flex-1">
@@ -365,7 +362,6 @@ export default function ReplyBox({
             maxLength={BODY_MAX}
             disabled={isSubmitting}
             className={cn(
-              // Removed min-h-28/32, added overflow-y-hidden and py-3
               'block min-h-[44px] w-full min-w-0 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-3.5 py-3 text-sm leading-6 shadow-none',
               'placeholder:text-muted-foreground/80',
               'focus-visible:ring-0 focus-visible:ring-offset-0',
