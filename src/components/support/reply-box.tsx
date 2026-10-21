@@ -1,33 +1,24 @@
 // src/components/support/reply-box.tsx
 //
-// Client component: responsive support ticket reply composer.
+// Client component: responsive support ticket p reply composer.
 //
 // Modes:
 // - User: replyToTicket
 // - Admin: adminReplyToTicket, with optional internal notes
 //
-// Preserves:
-// - Existing server actions and payloads
-// - Existing attachment limits and MIME validation
-// - Existing toast notifications
-// - Existing SupportMessage callback contract
-// - Existing character limits and keyboard shortcut
-//
-// Responsive design:
-// - Mobile-first layout
-// - Wrapping toolbar
-// - Responsive textarea and buttons
-// - Safe long-filename and error-message wrapping
+// UI & Behavior:
+// - Mobile-first layout, wrapping toolbar
+// - Auto-growing- textarea (starts at 1 line, expands as user types)
 // - Accessible attachment and submission feedback
 
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import {
   Send,
   Loader2,
   AlertCircle,
-  Paperclip,
+  Paperclip3,
   X,
   FileImage,
   Lock,
@@ -36,7 +27,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils/cn';
-import { useToast } from '@/providers/toast-provider';
+import">
+            { < useToast } from '@/providers/toast-provider';
 
 import { replyToTicket } from '@/lib/actions/support/reply-to-ticket';
 import { adminReplyToTicket } from '@/lib/actions/admin/support/admin-reply-to-ticket';
@@ -65,9 +57,7 @@ interface ReplyBoxProps {
 
 const BODY_MIN = 15;
 const BODY_MAX = 10000;
-
 const MAX_FILE_MB = MAX_ATTACHMENT_SIZE_BYTES / 1024 / 1024;
-
 const ACCEPT_STRING = ALLOWED_ATTACHMENT_MIMES.join(',');
 
 // =============================================
@@ -84,6 +74,7 @@ export default function ReplyBox({
   const { addError, addSuccess } = useToast();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dragCounterRef = useRef(0);
 
   const [body, setBody] = useState('');
@@ -94,16 +85,38 @@ export default function ReplyBox({
   const [isDragOver, setIsDragOver] = useState(false);
 
   const remainingCharacters = BODY_MAX - body.length;
-
   const isMessageTooShort = body.trim().length < BODY_MIN;
+
+  // ==========================================
+  // AUTO-GROW TEXTAREA
+  // ==========================================
+  // Reset height to auto to calculate true scrollHeight, then set height.
+  // Cap at ~200px to prevent it from pushing the toolbar too far down.
+  
+  const adjustHeight = () => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    
+    textarea.style.height = 'auto';
+    const newHeight = Math.min(textarea.scrollHeight, 200);
+    textarea.style.height = `${newHeight}px`;
+  };
+
+  useEffect(() => {
+    adjustHeight();
+  }, []);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setBody(e.target.value);
+    if (error) setError(null);
+    adjustHeight();
+  };
 
   // ==========================================
   // ERROR HANDLING
   // ==========================================
 
-  const clearError = () => {
-    setError(null);
-  };
+  const clearError = () => setError(null);
 
   const reportError = (message: string) => {
     setError(message);
@@ -118,52 +131,35 @@ export default function ReplyBox({
     if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
       return `Image must be ${MAX_FILE_MB} MB or smaller.`;
     }
-
-    if (
-      !(ALLOWED_ATTACHMENT_MIMES as readonly string[]).includes(file.type)
-    ) {
+    if (!(ALLOWED_ATTACHMENT_MIMES as readonly string[]).includes(file.type)) {
       return 'Please upload a JPEG, PNG, WebP, or GIF image.';
     }
-
     return null;
   };
 
   const attachFile = (file: File) => {
     const fileError = validateFile(file);
-
     if (fileError) {
       reportError(fileError);
       return;
     }
-
     setAttachment(file);
     clearError();
   };
 
-  const handleFileChange = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-
-    if (file) {
-      attachFile(file);
-    }
-
-    // Allow selecting the same file again after removing it.
+    if (file) attachFile(file);
     event.target.value = '';
   };
 
   const removeAttachment = () => {
     setAttachment(null);
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
-
     dragCounterRef.current += 1;
     setIsDragOver(true);
   };
@@ -175,9 +171,7 @@ export default function ReplyBox({
 
   const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
-
     dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
-
     if (dragCounterRef.current === 0) {
       setIsDragOver(false);
     }
@@ -185,15 +179,10 @@ export default function ReplyBox({
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
-
     dragCounterRef.current = 0;
     setIsDragOver(false);
-
     const file = event.dataTransfer.files?.[0];
-
-    if (file) {
-      attachFile(file);
-    }
+    if (file) attachFile(file);
   };
 
   // ==========================================
@@ -201,9 +190,7 @@ export default function ReplyBox({
   // ==========================================
 
   const handleSubmit = async () => {
-    if (isSubmitting || disabled) {
-      return;
-    }
+    if (isSubmitting || disabled) return;
 
     const trimmed = body.trim();
 
@@ -241,23 +228,20 @@ export default function ReplyBox({
         return;
       }
 
-      addSuccess(
-        isInternalNote ? 'Internal note added' : 'Reply sent',
-      );
-
+      addSuccess(isInternalNote ? 'Internal note added' : 'Reply sent');
       onSent?.(result.message);
 
       setBody('');
       setAttachment(null);
       setIsInternalNote(false);
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      
+      // Reset textarea height back to 1 line
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
       }
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Failed to send reply.';
-
+      const message = err instanceof Error ? err.message : 'Failed to send reply.';
       setError(message);
       addError(message);
       onError?.(message);
@@ -266,17 +250,8 @@ export default function ReplyBox({
     }
   };
 
-  // ==========================================
-  // KEYBOARD
-  // ==========================================
-
-  const handleKeyDown = (
-    event: React.KeyboardEvent<HTMLTextAreaElement>,
-  ) => {
-    if (
-      (event.metaKey || event.ctrlKey) &&
-      event.key === 'Enter'
-    ) {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
       void handleSubmit();
     }
@@ -290,20 +265,11 @@ export default function ReplyBox({
     return (
       <div className="flex min-w-0 items-start gap-3 border-t border-border bg-muted/20 px-4 py-4 sm:items-center sm:px-5">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-background">
-          <Lock
-            aria-hidden="true"
-            className="h-4 w-4 text-muted-foreground"
-          />
+          <Lock aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
         </div>
-
         <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">
-            This conversation is closed
-          </p>
-
-          <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">
-            Replies are disabled for this ticket.
-          </p>
+          <p className="text-sm font-medium text-foreground">This conversation is closed</p>
+          <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">Replies are disabled for this ticket.</p>
         </div>
       </div>
     );
@@ -324,23 +290,12 @@ export default function ReplyBox({
       <div className="min-w-0 space-y-3 p-3 sm:space-y-4 sm:p-5">
         {/* Internal note banner */}
         {isAdmin && isInternalNote && (
-          <div
-            className="flex min-w-0 items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-3 text-amber-700 dark:text-amber-400 sm:items-center"
-            role="status"
-          >
-            <Lock
-              aria-hidden="true"
-              className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0"
-            />
-
+          <div className="flex min-w-0 items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-3 text-amber-700 dark:text-amber-400 sm:items-center" role="status">
+            <Lock aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold sm:text-sm">
-                Internal note enabled
-              </p>
-
+              <p className="text-xs font-semibold sm:text-sm">Internal note enabled</p>
               <p className="mt-1 break-words text-[11px] leading-5 opacity-90 sm:text-xs">
-                This message is intended for administrators and will not
-                notify the user.
+                This message is intended for administrators and will not notify the user.
               </p>
             </div>
           </div>
@@ -348,27 +303,17 @@ export default function ReplyBox({
 
         {/* Attachment preview */}
         {attachment && (
-          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-muted/30 p-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <FileImage
-                aria-hidden="true"
-                className="h-4 w-4"
-              />
+          <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-muted/30div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <FileImage aria-hidden="true" className="h-4 w-4" />
             </div>
-
             <div className="min-w-0 flex-1">
-              <p
-                className="break-all text-xs font-medium text-foreground sm:text-sm"
-                title={attachment.name}
-              >
+              <p className="break-all text-xs font-medium text-foreground sm:text-sm" title={attachment.name}>
                 {attachment.name}
               </p>
-
               <p className="mt-1 text-[11px] text-muted-foreground">
                 {(attachment.size / 1024).toFixed(1)} KB
               </p>
             </div>
-
             <Button
               type="button"
               variant="ghost"
@@ -377,12 +322,8 @@ export default function ReplyBox({
               disabled={isSubmitting}
               className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive"
               aria-label={`Remove attachment ${attachment.name}`}
-              title="Remove attachment"
             >
-              <X
-                aria-hidden="true"
-                className="h-4 w-4"
-              />
+              <X aria-hidden="true" className="h-4 w-4" />
             </Button>
           </div>
         )}
@@ -395,9 +336,7 @@ export default function ReplyBox({
             isDragOver
               ? 'border-primary bg-primary/[0.03] ring-2 ring-primary/20'
               : 'border-input',
-            isInternalNote &&
-              isAdmin &&
-              'border-amber-500/40 focus-within:border-amber-500/60 focus-within:ring-amber-500/10',
+            isInternalNote && isAdmin && 'border-amber-500/40 focus-within:border-amber-500/60 focus-within:ring-amber-500/10',
             isSubmitting && 'opacity-80',
           )}
           onDragEnter={handleDragEnter}
@@ -405,17 +344,12 @@ export default function ReplyBox({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          {/* Text input */}
+          {/* Text input - Auto-growing */}
           <Textarea
+            ref={textareaRef}
             id={`reply-body-${ticketId}`}
             value={body}
-            onChange={(event) => {
-              setBody(event.target.value);
-
-              if (error) {
-                clearError();
-              }
-            }}
+            onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             placeholder={
               isAdmin && isInternalNote
@@ -424,29 +358,20 @@ export default function ReplyBox({
                   ? 'Write a reply to the user...'
                   : 'Write your reply...'
             }
-            aria-label={
-              isAdmin && isInternalNote
-                ? 'Internal note'
-                : 'Reply message'
-            }
+            aria-label={isAdmin && isInternalNote ? 'Internal note' : 'Reply message'}
             aria-invalid={Boolean(error)}
-            aria-describedby={
-              error
-                ? `reply-error-${ticketId}`
-                : `reply-hint-${ticketId}`
-            }
-            rows={4}
+            aria-describedby={error ? `reply-error-${ticketId}` : `reply-hint-${ticketId}`}
+            rows={1}
             maxLength={BODY_MAX}
             disabled={isSubmitting}
             className={cn(
-              'block min-h-28 w-full min-w-0 resize-y rounded-none border-0 bg-transparent px-3.5 py-3.5 text-sm leading-6 shadow-none',
+              // Removed min-h-28/32, added overflow-y-hidden and py-3
+              'block min-h-[44px] w-full min-w-0 resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-3.5 py-3 text-sm leading-6 shadow-none',
               'placeholder:text-muted-foreground/80',
               'focus-visible:ring-0 focus-visible:ring-offset-0',
               'disabled:cursor-not-allowed disabled:opacity-70',
-              'sm:min-h-32 sm:px-4 sm:py-4 sm:text-sm',
-              isInternalNote &&
-                isAdmin &&
-                'placeholder:text-amber-700/70 dark:placeholder:text-amber-400/70',
+              'sm:px-4 sm:py-3 sm:text-sm',
+              isInternalNote && isAdmin && 'placeholder:text-amber-700/70 dark:placeholder:text-amber-400/70',
             )}
           />
 
@@ -464,7 +389,6 @@ export default function ReplyBox({
                 tabIndex={-1}
               />
 
-              {/* Attach image */}
               <Button
                 type="button"
                 variant="ghost"
@@ -473,19 +397,11 @@ export default function ReplyBox({
                 disabled={isSubmitting}
                 className="h-9 w-9 shrink-0 rounded-lg p-0 text-muted-foreground hover:text-foreground sm:h-9 sm:w-auto sm:gap-2 sm:px-3"
                 aria-label="Attach image"
-                title="Attach an image"
               >
-                <Paperclip
-                  aria-hidden="true"
-                  className="h-4 w-4"
-                />
-
-                <span className="hidden text-xs sm:inline">
-                  Attach image
-                </span>
+                <Paperclip aria-hidden="true" className="h-4 w-4" />
+                <span className="hidden text-xs sm:inline">Attach image</span>
               </Button>
 
-              {/* Admin internal note toggle */}
               {isAdmin && (
                 <Button
                   type="button"
@@ -501,16 +417,11 @@ export default function ReplyBox({
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  <Lock
-                    aria-hidden="true"
-                    className="h-3.5 w-3.5"
-                  />
-
+                  <Lock aria-hidden="true" className="h-3.5 w-3.5" />
                   <span>Internal note</span>
                 </Button>
               )}
 
-              {/* Character count */}
               <span
                 className={cn(
                   'ml-1 shrink-0 text-[10px] tabular-nums sm:text-xs',
@@ -520,8 +431,7 @@ export default function ReplyBox({
                 )}
                 aria-label={`${body.length} of ${BODY_MAX} characters`}
               >
-                {body.length.toLocaleString()}/
-                {BODY_MAX.toLocaleString()}
+                {body.length.toLocaleString()}/{BODY_MAX.toLocaleString()}
               </span>
             </div>
 
@@ -535,20 +445,12 @@ export default function ReplyBox({
             >
               {isSubmitting ? (
                 <>
-                  <Loader2
-                    aria-hidden="true"
-                    className="h-4 w-4 animate-spin"
-                  />
-
+                  <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
                   <span>Sending...</span>
                 </>
               ) : (
                 <>
-                  <Send
-                    aria-hidden="true"
-                    className="h-3.5 w-3.5"
-                  />
-
+                  <Send aria-hidden="true" className="h-3.5 w-3.5" />
                   <span>Send reply</span>
                 </>
               )}
@@ -556,7 +458,7 @@ export default function ReplyBox({
           </div>
         </div>
 
-        {/* Validation / submission error */}
+        {/* Validation error */}
         {error && (
           <div
             id={`reply-error-${ticketId}`}
@@ -564,18 +466,12 @@ export default function ReplyBox({
             aria-live="assertive"
             className="flex min-w-0 items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-destructive"
           >
-            <AlertCircle
-              aria-hidden="true"
-              className="mt-0.5 h-4 w-4 shrink-0"
-            />
-
-            <p className="min-w-0 break-words text-xs leading-5 sm:text-sm">
-              {error}
-            </p>
+            <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+            <p className="min-w-0 break-words text-xs leading-5 sm:text-sm">{error}</p>
           </div>
         )}
 
-        {/* Keyboard and attachment guidance */}
+        {/* Guidance */}
         <div
           id={`reply-hint-${ticketId}`}
           className="flex min-w-0 flex-col gap-1.5 text-[10px] leading-5 text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:text-xs"
@@ -583,20 +479,13 @@ export default function ReplyBox({
           <p className="min-w-0 break-words">
             Images only · Maximum {MAX_FILE_MB} MB
           </p>
-
           <p className="min-w-0 break-words sm:text-right">
             Press{' '}
-            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium text-foreground">
-              Ctrl
-            </kbd>
+            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium text-foreground">Ctrl</kbd>
             {' / '}
-            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium text-foreground">
-              ⌘
-            </kbd>
+            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium text-foreground">⌘</kbd>
             {' + '}
-            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium text-foreground">
-              Enter
-            </kbd>
+            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium text-foreground">Enter</kbd>
             {' '}to send
           </p>
         </div>
