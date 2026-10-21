@@ -1,26 +1,44 @@
 // src/app/api/email/send/route.ts
+//
+// Email delivery endpoint.
+//
+// Production provider: Resend.
+// Requires env: RESEND_API_KEY
+// Optional env: EMAIL_FROM (falls back to noreply@aiseeker.com)
+//
+// Returns { success, delivered, id?, error? }
+//   - `delivered: true` means Resend confirmed the send
+//   - `delivered: false` means either provider error or dev-mode log
+//   - Callers (sendEmailDetailed, outbox dispatcher) must honor `delivered`,
+//     not just HTTP 200
+//
+// In development (NODE_ENV=development), the email is logged but not sent,
+// unless RESEND_API_KEY is set and FORCE_EMAIL_SEND=true.
+//
+// Alternative providers (Nodemailer, Brevo) remain below as reference.
 
 import { NextRequest, NextResponse } from 'next/server';
+import { Resend } from 'resend';
 
 // =============================================
-// EMAIL PROVIDER CONFIGURATION
+// PROVIDER CONFIG
 // =============================================
 
-// Option 1: Using Resend
-// import { Resend } from 'resend';
-// const resend = new Resend(process.env.RESEND_API_KEY);
+function getResendClient(): Resend | null {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return null;
+  return new Resend(key);
+}
 
-// Option 2: Using Nodemailer
-// import nodemailer from 'nodemailer';
-// const transporter = nodemailer.createTransport({
-//   host: process.env.SMTP_HOST,
-//   port: parseInt(process.env.SMTP_PORT || '587'),
-//   secure: process.env.SMTP_SECURE === 'true',
-//   auth: {
-//     user: process.env.SMTP_USER,
-//     pass: process.env.SMTP_PASS,
-//   },
-// });
+function getFromAddress(overrideFrom?: string): string {
+  if (overrideFrom) return overrideFrom;
+  if (process.env.EMAIL_FROM) return process.env.EMAIL_FROM;
+  return 'AI Seeker <noreply@aiseeker.com>';
+}
+
+// =============================================
+// HANDLER
+// =============================================
 
 export async function POST(request: NextRequest) {
   try {
@@ -29,119 +47,85 @@ export async function POST(request: NextRequest) {
 
     if (!to || !subject || !html) {
       return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
+        { success: false, delivered: false, error: 'Missing required fields' },
+        { status: 400 },
       );
     }
 
-    // For development: log email instead of sending
-    if (process.env.NODE_ENV === 'development') {
-      console.log('📧 Email would be sent:');
+    // ------------------------------------------------------------
+    // Development mode: log only (unless explicitly forced to send)
+    // ------------------------------------------------------------
+    const isDev = process.env.NODE_ENV === 'development';
+    const forceSend = process.env.FORCE_EMAIL_SEND === 'true';
+    const resend = getResendClient();
+
+    if (isDev && !(forceSend && resend)) {
+      console.log('📧 Email would be sent (development mode):');
       console.log(`To: ${to}`);
       console.log(`Subject: ${subject}`);
-      console.log(`From: ${from || 'noreply@aiseeker.com'}`);
+      console.log(`From: ${getFromAddress(from)}`);
       console.log(`HTML: ${html.substring(0, 200)}...`);
 
       return NextResponse.json({
         success: true,
-        message: 'Email logged (development mode)',
         delivered: false,
+        message: 'Email logged (development mode)',
       });
     }
 
-    // =============================================
-    // Option 1: Resend
-    // =============================================
-    // const { data, error } = await resend.emails.send({
-    //   from: from || 'AI Seeker <noreply@aiseeker.com>',
-    //   to: [to],
-    //   subject,
-    //   html,
-    // });
-    // 
-    // if (error) {
-    //   console.error('Resend error:', error);
-    //   return NextResponse.json(
-    //     { error: error.message },
-    //     { status: 500 }
-    //   );
-    // }
-    // 
-    // return NextResponse.json({
-    //   success: true,
-    //   message: 'Email sent successfully',
-    //   delivered: true,
-    //   id: data?.id,
-    // });
+    // ------------------------------------------------------------
+    // No provider configured: log and return delivered: false
+    // ------------------------------------------------------------
+    if (!resend) {
+      console.warn(
+        '📧 RESEND_API_KEY not set — email logged but not delivered:',
+      );
+      console.warn(`To: ${to}`);
+      console.warn(`Subject: ${subject}`);
 
-    // =============================================
-    // Option 2: Nodemailer
-    // =============================================
-    // const info = await transporter.sendMail({
-    //   from: from || 'AI Seeker <noreply@aiseeker.com>',
-    //   to: to,
-    //   subject: subject,
-    //   html: html,
-    // });
-    // 
-    // return NextResponse.json({
-    //   success: true,
-    //   message: 'Email sent successfully',
-    //   delivered: true,
-    //   id: info.messageId,
-    // });
+      return NextResponse.json({
+        success: true,
+        delivered: false,
+        message: 'Email logged (no provider configured)',
+      });
+    }
 
-    // =============================================
-    // Option 3: Custom SMTP with Brevo (Sendinblue)
-    // =============================================
-    // const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-    //   method: 'POST',
-    //   headers: {
-    //     'Content-Type': 'application/json',
-    //     'api-key': process.env.BREVO_API_KEY!,
-    //   },
-    //   body: JSON.stringify({
-    //     sender: {
-    //       name: 'AI Seeker',
-    //       email: 'noreply@aiseeker.com',
-    //     },
-    //     to: [{ email: to }],
-    //     subject: subject,
-    //     htmlContent: html,
-    //   }),
-    // });
-    // 
-    // if (!response.ok) {
-    //   const error = await response.text();
-    //   console.error('Brevo error:', error);
-    //   return NextResponse.json(
-    //     { error: error },
-    //     { status: 500 }
-    //   );
-    // }
-    // 
-    // return NextResponse.json({
-    //   success: true,
-    //   message: 'Email sent successfully',
-    //   delivered: true,
-    // });
+    // ------------------------------------------------------------
+    // Real send via Resend
+    // ------------------------------------------------------------
+    const { data, error } = await resend.emails.send({
+      from: getFromAddress(from),
+      to: [to],
+      subject,
+      html,
+    });
 
-    // Fallback: log email
-    console.log('📧 Email would be sent (no provider configured):');
-    console.log(`To: ${to}`);
-    console.log(`Subject: ${subject}`);
+    if (error) {
+      console.error('[email/send] Resend error:', error);
+      return NextResponse.json(
+        {
+          success: false,
+          delivered: false,
+          error: error.message || 'Resend delivery failed',
+        },
+        { status: 500 },
+      );
+    }
 
     return NextResponse.json({
       success: true,
-      message: 'Email logged (no provider configured)',
-      delivered: false,
+      delivered: true,
+      id: data?.id,
+      message: 'Email sent successfully',
     });
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : 'Failed to send email';
+    console.error('[email/send] unexpected error:', message);
 
-  } catch (error: any) {
-    console.error('Email send error:', error);
     return NextResponse.json(
-      { error: error.message || 'Failed to send email' },
-      { status: 500 }
+      { success: false, delivered: false, error: message },
+      { status: 500 },
     );
   }
 }
