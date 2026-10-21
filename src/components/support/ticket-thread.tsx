@@ -1,41 +1,49 @@
 // src/components/support/ticket-thread.tsx
 //
-// Client component: render a ticket's full conversation thread,
-// with Realtime updates and a reply box.
+// Client component: render a ticket conversation with Realtime updates.
 //
-// Used by: /dashboard/support/[ticketId] (File #25)
+// Preserves:
+// - Existing TicketThreadProps and SupportMessage types
+// - Existing ReplyBox integration
+// - Existing private support-attachments bucket
+// - Existing contact_message_replies Realtime subscription
+// - Existing ticket status and priority labels
+// - Existing signed attachment URL expiry
 //
-// Layout:
-//   - User messages: LEFT, black/white bubble
-//   - Admin messages: RIGHT, blue/white bubble
-//   - Both avatars use the user icon
-//   - System messages: centered chip
-//
-// Realtime updates via contact_message_replies INSERT subscription.
-// Attachments viewed via signed URLs from private bucket.
+// Improvements:
+// - Responsive layout and overflow protection
+// - Safer message rendering and timestamp formatting
+// - More reliable auto-scrolling
+// - Realtime connection state handling
+// - Attachment signing without unnecessary effect reruns
+// - Accessible connection indicators and message list
 
 'use client';
 
 import {
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
-  useCallback,
-  useMemo,
 } from 'react';
+
 import {
   AlertCircle,
-  Loader2,
-  WifiOff,
-  MessageSquare,
-  User as UserIcon,
-  Paperclip,
+  CheckCircle2,
+  Clock,
   Image as ImageIcon,
+  Loader2,
+  MessageSquare,
+  Paperclip,
+  User as UserIcon,
+  WifiOff,
 } from 'lucide-react';
+
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
+
 import {
   INQUIRY_TYPE_LABELS,
   TICKET_STATUS_LABELS,
@@ -44,6 +52,7 @@ import {
   type SupportTicket,
   type InquiryType,
 } from '@/types/support';
+
 import ReplyBox from './reply-box';
 
 // =============================================
@@ -62,13 +71,18 @@ interface SignedAttachment {
   error: boolean;
 }
 
+type ConnectionState =
+  | 'connecting'
+  | 'connected'
+  | 'disconnected';
+
 // =============================================
 // CONSTANTS
 // =============================================
 
 const SUPPORT_ATTACHMENTS_BUCKET = 'support-attachments';
-const SIGNED_URL_EXPIRY_SECONDS = 3600; // 1 hour
-const REALTIME_RECONNECT_DELAY_MS = 3000;
+const SIGNED_URL_EXPIRY_SECONDS = 3600;
+const SCROLL_BOTTOM_THRESHOLD = 200;
 
 // =============================================
 // HELPERS
@@ -76,8 +90,14 @@ const REALTIME_RECONNECT_DELAY_MS = 3000;
 
 function formatTime(iso: string): string {
   const date = new Date(iso);
+
+  if (!Number.isFinite(date.getTime())) {
+    return 'Time unavailable';
+  }
+
   const now = new Date();
   const isToday = date.toDateString() === now.toDateString();
+  const isThisYear = date.getFullYear() === now.getFullYear();
 
   if (isToday) {
     return date.toLocaleTimeString([], {
@@ -86,7 +106,6 @@ function formatTime(iso: string): string {
     });
   }
 
-  const isThisYear = date.getFullYear() === now.getFullYear();
   return date.toLocaleDateString([], {
     month: 'short',
     day: 'numeric',
@@ -94,6 +113,66 @@ function formatTime(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function getInquiryLabel(inquiryType: InquiryType | string): string {
+  return (
+    INQUIRY_TYPE_LABELS[inquiryType as InquiryType] ?? inquiryType
+  );
+}
+
+// =============================================
+// CONNECTION STATUS
+// =============================================
+
+function ConnectionIndicator({
+  state,
+}: {
+  state: ConnectionState;
+}) {
+  if (state === 'connected') {
+    return (
+      <span
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-400"
+        role="status"
+        aria-label="Live connection active"
+      >
+        <CheckCircle2
+          className="h-3 w-3"
+          aria-hidden="true"
+        />
+        <span>Live</span>
+      </span>
+    );
+  }
+
+  if (state === 'disconnected') {
+    return (
+      <span
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-[10px] font-medium text-amber-700 dark:text-amber-400"
+        role="status"
+      >
+        <WifiOff
+          className="h-3 w-3"
+          aria-hidden="true"
+        />
+        <span>Reconnecting</span>
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-muted/60 px-2 py-1 text-[10px] font-medium text-muted-foreground"
+      role="status"
+    >
+      <Loader2
+        className="h-3 w-3 animate-spin"
+        aria-hidden="true"
+      />
+      <span>Connecting</span>
+    </span>
+  );
 }
 
 // =============================================
@@ -112,11 +191,11 @@ function MessageBubble({
   const isAdmin = message.sender_role === 'admin';
   const isSystem = message.sender_role === 'system';
 
-  // System messages (rare — e.g. status auto-changes) render as centered chips
+  // System messages are centered status/event notifications.
   if (isSystem) {
     return (
-      <div className="flex justify-center my-3">
-        <div className="px-3 py-1 rounded-full bg-muted/50 text-[10px] text-muted-foreground font-medium">
+      <div className="flex min-w-0 justify-center py-1">
+        <div className="max-w-full break-words rounded-full border bg-muted/60 px-3 py-1.5 text-center text-[10px] font-medium leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
           {message.body}
         </div>
       </div>
@@ -126,41 +205,48 @@ function MessageBubble({
   return (
     <div
       className={cn(
-        'flex items-end gap-2',
+        'flex min-w-0 items-end gap-2 sm:gap-2.5',
         isAdmin ? 'flex-row-reverse' : 'flex-row',
       )}
     >
-      {/* Avatar — user icon for both, colored by role */}
+      {/* Avatar */}
       <div
         className={cn(
-          'w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0',
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border sm:h-8 sm:w-8',
           isAdmin
-            ? 'bg-primary/15 text-primary'
-            : 'bg-muted/60 text-muted-foreground',
+            ? 'border-primary/20 bg-primary/10 text-primary'
+            : 'border-border/60 bg-muted text-muted-foreground',
         )}
+        aria-hidden="true"
       >
-        <UserIcon className="h-3.5 w-3.5" />
+        <UserIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
       </div>
 
-      {/* Bubble */}
+      {/* Message bubble */}
       <div
         className={cn(
-          'max-w-[80%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 space-y-1.5',
+          'min-w-0 max-w-[calc(100%-2.5rem)] space-y-2 rounded-2xl px-3.5 py-3 sm:max-w-[78%] sm:px-4',
           isAdmin
-            ? 'bg-primary text-primary-foreground rounded-br-sm'
-            : 'bg-foreground text-background rounded-bl-sm',
+            ? 'rounded-br-sm bg-primary text-primary-foreground'
+            : 'rounded-bl-sm border border-border/50 bg-muted/70 text-foreground',
         )}
       >
         {isAdmin && (
-          <div className="text-[10px] font-semibold opacity-70">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold opacity-80">
+            <MessageSquare
+              className="h-3 w-3"
+              aria-hidden="true"
+            />
             AI Seeker Support
           </div>
         )}
 
         <p
           className={cn(
-            'text-xs leading-relaxed whitespace-pre-wrap break-words',
-            isAdmin ? 'text-primary-foreground' : 'text-background',
+            'whitespace-pre-wrap break-words text-[13px] leading-relaxed [overflow-wrap:anywhere] sm:text-sm',
+            isAdmin
+              ? 'text-primary-foreground'
+              : 'text-foreground',
           )}
         >
           {message.body}
@@ -168,19 +254,28 @@ function MessageBubble({
 
         {/* Attachment */}
         {message.attachment_url && (
-          <div className="pt-1">
+          <div className="min-w-0 pt-0.5">
             {signedAttachment?.error ? (
               <div
                 className={cn(
-                  'flex items-center gap-1.5 text-[10px] px-2 py-1 rounded',
+                  'flex min-w-0 items-start gap-2 rounded-lg px-2.5 py-2 text-[11px]',
                   isAdmin
-                    ? 'bg-primary-foreground/10 text-primary-foreground/70'
-                    : 'bg-background/20 text-background/70',
+                    ? 'bg-primary-foreground/10 text-primary-foreground/80'
+                    : 'bg-background text-muted-foreground',
                 )}
+                role="status"
               >
-                <Paperclip className="h-3 w-3" />
-                <span>{signedAttachment.name || 'attachment'}</span>
-                <span className="text-[9px] opacity-70">(unavailable)</span>
+                <Paperclip
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                  {signedAttachment.name || 'Attachment'}{' '}
+                  <span className="opacity-75">
+                    (unavailable)
+                  </span>
+                </span>
               </div>
             ) : signedAttachment?.url ? (
               <a
@@ -188,28 +283,38 @@ function MessageBubble({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  'flex items-center gap-1.5 text-[10px] px-2 py-1 rounded max-w-full hover:underline transition',
+                  'flex min-w-0 max-w-full items-start gap-2 rounded-lg px-2.5 py-2 text-[11px] transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
                   isAdmin
-                    ? 'bg-primary-foreground/10 text-primary-foreground'
-                    : 'bg-background/20 text-background',
+                    ? 'bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20 focus-visible:ring-primary-foreground'
+                    : 'border border-border/60 bg-background text-foreground hover:bg-muted focus-visible:ring-primary',
                 )}
+                aria-label={`Open attachment: ${signedAttachment.name || 'attachment'} (opens in a new tab)`}
               >
-                <ImageIcon className="h-3 w-3 shrink-0" />
-                <span className="truncate">
-                  {signedAttachment.name || 'attachment'}
+                <ImageIcon
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                  {signedAttachment.name || 'View attachment'}
                 </span>
               </a>
             ) : (
               <div
                 className={cn(
-                  'flex items-center gap-1.5 text-[10px] px-2 py-1 rounded',
+                  'flex items-center gap-2 rounded-lg px-2.5 py-2 text-[11px]',
                   isAdmin
-                    ? 'bg-primary-foreground/10 text-primary-foreground/70'
-                    : 'bg-background/20 text-background/70',
+                    ? 'bg-primary-foreground/10 text-primary-foreground/80'
+                    : 'bg-background text-muted-foreground',
                 )}
+                role="status"
               >
-                <Loader2 className="h-3 w-3 animate-spin" />
-                <span>Loading…</span>
+                <Loader2
+                  className="h-3.5 w-3.5 shrink-0 animate-spin"
+                  aria-hidden="true"
+                />
+                Loading attachment…
               </div>
             )}
           </div>
@@ -218,13 +323,20 @@ function MessageBubble({
         {/* Timestamp */}
         <div
           className={cn(
-            'text-[9px] pt-0.5',
+            'flex items-center gap-1.5 pt-0.5 text-[10px]',
             isAdmin
-              ? 'text-primary-foreground/60'
-              : 'text-background/60',
+              ? 'text-primary-foreground/70'
+              : 'text-muted-foreground',
           )}
+          title={message.created_at}
         >
-          {formatTime(message.created_at)}
+          <Clock
+            className="h-3 w-3 shrink-0"
+            aria-hidden="true"
+          />
+          <time dateTime={message.created_at}>
+            {formatTime(message.created_at)}
+          </time>
         </div>
       </div>
     </div>
@@ -239,88 +351,168 @@ export default function TicketThread({
   ticket,
   initialMessages,
 }: TicketThreadProps) {
-  const { user } = useAuth();
   const { addError } = useToast();
+
   const supabase = useMemo(() => createClient(), []);
 
-  const [messages, setMessages] = useState<SupportMessage[]>(initialMessages);
+  const [messages, setMessages] =
+    useState<SupportMessage[]>(initialMessages);
+
   const [signedAttachments, setSignedAttachments] = useState<
     Record<string, SignedAttachment>
   >({});
-  const [connectionState, setConnectionState] = useState<
-    'connecting' | 'connected' | 'disconnected'
-  >('connecting');
+
+  const [connectionState, setConnectionState] =
+    useState<ConnectionState>('connecting');
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const scrollAnchorRef = useRef<HTMLDivElement>(null);
+  const shouldAutoScrollRef = useRef(true);
+  const initialScrollDoneRef = useRef(false);
 
   // ==========================================
-  // SCROLL TO BOTTOM
+  // AUTO-SCROLL
   // ==========================================
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    requestAnimationFrame(() => {
-      scrollAnchorRef.current?.scrollIntoView({ behavior, block: 'end' });
-    });
+  const scrollToBottom = useCallback(
+    (behavior: ScrollBehavior = 'smooth') => {
+      requestAnimationFrame(() => {
+        scrollAnchorRef.current?.scrollIntoView({
+          behavior,
+          block: 'end',
+        });
+      });
+    },
+    [],
+  );
+
+  const handleScroll = useCallback(() => {
+    const container = scrollContainerRef.current;
+
+    if (!container) return;
+
+    const distanceFromBottom =
+      container.scrollHeight -
+      container.scrollTop -
+      container.clientHeight;
+
+    shouldAutoScrollRef.current =
+      distanceFromBottom < SCROLL_BOTTOM_THRESHOLD;
   }, []);
 
+  // Scroll initially to the latest message.
   useEffect(() => {
-    scrollToBottom('auto');
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (initialScrollDoneRef.current) return;
+
+    initialScrollDoneRef.current = true;
+
+    const frame = requestAnimationFrame(() => {
+      scrollToBottom('auto');
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [scrollToBottom]);
+
+  // Follow incoming messages only when the user is already near
+  // the bottom. Do not interrupt someone reading older messages.
+  useEffect(() => {
+    if (shouldAutoScrollRef.current) {
+      scrollToBottom('smooth');
+    }
+  }, [messages, scrollToBottom]);
 
   // ==========================================
   // ATTACHMENT SIGNED URLS
   // ==========================================
 
   useEffect(() => {
-    const attachmentMessages = messages.filter((m) => m.attachment_url);
-    if (attachmentMessages.length === 0) return;
-
     let cancelled = false;
 
-    const signAll = async () => {
-      for (const m of attachmentMessages) {
-        if (!m.attachment_url) continue;
-        if (signedAttachments[m.id]) continue;
+    const signAttachments = async () => {
+      const attachments = messages.filter(
+        (message) =>
+          Boolean(message.attachment_url) &&
+          !signedAttachments[message.id],
+      );
 
-        const { data, error } = await supabase.storage
-          .from(SUPPORT_ATTACHMENTS_BUCKET)
-          .createSignedUrl(m.attachment_url, SIGNED_URL_EXPIRY_SECONDS);
+      for (const message of attachments) {
+        if (!message.attachment_url) continue;
 
-        if (cancelled) return;
+        try {
+          const { data, error } = await supabase.storage
+            .from(SUPPORT_ATTACHMENTS_BUCKET)
+            .createSignedUrl(
+              message.attachment_url,
+              SIGNED_URL_EXPIRY_SECONDS,
+            );
 
-        setSignedAttachments((prev) => ({
-          ...prev,
-          [m.id]: {
-            messageId: m.id,
+          if (cancelled) return;
+
+          const attachment: SignedAttachment = {
+            messageId: message.id,
             url: data?.signedUrl ?? '',
-            name: m.attachment_name,
-            error: !!error,
-          },
-        }));
+            name: message.attachment_name,
+            error: Boolean(error) || !Boolean(data?.signedUrl),
+          };
 
-        if (error) {
+          setSignedAttachments((previous) => {
+            // Avoid overwriting an attachment URL if it has
+            // already been resolved by another effect execution.
+            if (previous[message.id]) return previous;
+
+            return {
+              ...previous,
+              [message.id]: attachment,
+            };
+          });
+
+          if (error) {
+            console.warn(
+              '[ticket-thread] failed to sign attachment:',
+              error.message,
+              { messageId: message.id },
+            );
+          }
+        } catch (error) {
+          if (cancelled) return;
+
           console.warn(
-            '[ticket-thread] failed to sign attachment:',
-            error.message,
-            { messageId: m.id },
+            '[ticket-thread] attachment signing failed:',
+            error,
+            { messageId: message.id },
           );
+
+          setSignedAttachments((previous) => {
+            if (previous[message.id]) return previous;
+
+            return {
+              ...previous,
+              [message.id]: {
+                messageId: message.id,
+                url: '',
+                name: message.attachment_name,
+                error: true,
+              },
+            };
+          });
         }
       }
     };
 
-    signAll();
+    void signAttachments();
 
     return () => {
       cancelled = true;
     };
-  }, [messages, supabase, signedAttachments]);
+  }, [messages, signedAttachments, supabase]);
 
   // ==========================================
   // REALTIME SUBSCRIPTION
   // ==========================================
 
   useEffect(() => {
+    let active = true;
+
     const channel = supabase
       .channel(`ticket-thread:${ticket.id}`)
       .on(
@@ -332,30 +524,30 @@ export default function TicketThread({
           filter: `ticket_id=eq.${ticket.id}`,
         },
         (payload) => {
-          const newMessage = payload.new as SupportMessage;
+          if (!active) return;
 
-          // Skip internal notes (user shouldn't see them)
+          const newMessage =
+            payload.new as SupportMessage;
+
+          // Internal notes must never be displayed in the user thread.
           if (newMessage.is_internal_note) return;
 
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === newMessage.id)) return prev;
-            return [...prev, newMessage];
-          });
-
-          const container = scrollContainerRef.current;
-          if (container) {
-            const isNearBottom =
-              container.scrollHeight -
-                container.scrollTop -
-                container.clientHeight <
-              200;
-            if (isNearBottom) {
-              setTimeout(() => scrollToBottom('smooth'), 50);
+          setMessages((previous) => {
+            if (
+              previous.some(
+                (message) => message.id === newMessage.id,
+              )
+            ) {
+              return previous;
             }
-          }
+
+            return [...previous, newMessage];
+          });
         },
       )
       .subscribe((status) => {
+        if (!active) return;
+
         if (status === 'SUBSCRIBED') {
           setConnectionState('connected');
         } else if (
@@ -364,28 +556,35 @@ export default function TicketThread({
           status === 'CLOSED'
         ) {
           setConnectionState('disconnected');
-          setTimeout(() => {
-            setConnectionState('connecting');
-          }, REALTIME_RECONNECT_DELAY_MS);
         }
       });
 
     return () => {
-      supabase.removeChannel(channel);
+      active = false;
+      void supabase.removeChannel(channel);
     };
-  }, [ticket.id, supabase, scrollToBottom]);
+  }, [ticket.id, supabase]);
 
   // ==========================================
-  // HANDLERS
+  // REPLY HANDLERS
   // ==========================================
 
   const handleReplySent = useCallback(
     (newMessage: SupportMessage) => {
-      setMessages((prev) => {
-        if (prev.some((m) => m.id === newMessage.id)) return prev;
-        return [...prev, newMessage];
+      setMessages((previous) => {
+        if (
+          previous.some(
+            (message) => message.id === newMessage.id,
+          )
+        ) {
+          return previous;
+        }
+
+        return [...previous, newMessage];
       });
-      setTimeout(() => scrollToBottom('smooth'), 50);
+
+      shouldAutoScrollRef.current = true;
+      scrollToBottom('smooth');
     },
     [scrollToBottom],
   );
@@ -404,83 +603,119 @@ export default function TicketThread({
   const isClosed = ticket.status === 'closed';
 
   return (
-    <div className="flex flex-col h-[calc(100vh-12rem)] min-h-[500px] max-h-[900px] rounded-xl border bg-background overflow-hidden">
-      {/* Header: ticket metadata */}
-      <div className="px-4 py-3 border-b bg-muted/20 shrink-0">
-        <div className="flex items-start justify-between gap-3">
+    <section
+      aria-label={`Conversation for ticket ${ticket.ticket_number}`}
+      className={cn(
+        'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-background',
+        // A bounded desktop thread that still fits smaller screens.
+        'h-[min(760px,calc(100dvh-13rem))] min-h-[360px]',
+        'max-sm:h-[calc(100dvh-10rem)] max-sm:min-h-[320px]',
+      )}
+    >
+      {/* Ticket header */}
+      <header className="shrink-0 border-b bg-muted/20 px-3 py-3 sm:px-4">
+        <div className="flex min-w-0 items-start justify-between gap-2 sm:gap-3">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className="text-[10px] font-mono font-semibold text-muted-foreground">
+            <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="max-w-full break-all font-mono text-[10px] font-semibold text-muted-foreground sm:text-[11px]">
                 {ticket.ticket_number}
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-background border text-muted-foreground font-medium">
+
+              <span className="inline-flex items-center rounded-full border bg-background px-2 py-1 text-[10px] font-medium text-muted-foreground">
                 {TICKET_STATUS_LABELS[ticket.status]}
               </span>
+
               {ticket.priority === 'urgent' && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/10 text-destructive border border-destructive/20 font-semibold">
+                <span className="inline-flex items-center gap-1 rounded-full border border-destructive/20 bg-destructive/10 px-2 py-1 text-[10px] font-semibold text-destructive">
+                  <AlertCircle
+                    className="h-3 w-3"
+                    aria-hidden="true"
+                  />
                   {TICKET_PRIORITY_LABELS.urgent}
                 </span>
               )}
             </div>
-            <h2 className="font-semibold text-sm text-foreground truncate">
+
+            <h2 className="break-words text-sm font-semibold leading-5 text-foreground [overflow-wrap:anywhere] sm:text-base">
               {ticket.subject}
             </h2>
-            <p className="text-[10px] text-muted-foreground truncate">
-              {INQUIRY_TYPE_LABELS[ticket.inquiry_type as InquiryType] ??
-                ticket.inquiry_type}
+
+            <p className="mt-1 break-words text-[11px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+              {getInquiryLabel(ticket.inquiry_type)}
             </p>
           </div>
 
-          {/* Connection indicator */}
-          {connectionState === 'disconnected' && (
-            <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-medium shrink-0">
-              <WifiOff className="h-3 w-3" />
-              <span>Reconnecting…</span>
-            </div>
-          )}
-          {connectionState === 'connecting' && (
-            <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-muted text-muted-foreground text-[10px] shrink-0">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              <span>Connecting…</span>
-            </div>
-          )}
+          <ConnectionIndicator state={connectionState} />
         </div>
-      </div>
+      </header>
 
-      {/* Messages */}
+      {/* Conversation messages */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin scrollbar-thumb-muted"
+        onScroll={handleScroll}
+        className={cn(
+          'min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto',
+          'space-y-4 overscroll-y-contain px-3 py-4 sm:space-y-5 sm:px-4',
+        )}
+        role="log"
+        aria-label="Ticket conversation messages"
+        aria-relevant="additions"
+        aria-live="polite"
       >
         {messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-center px-4 py-8 text-muted-foreground">
-            <MessageSquare className="h-8 w-8 opacity-40 mb-2" />
-            <p className="text-xs font-medium">No messages yet</p>
-            <p className="text-[11px] mt-1">Send the first message to get started.</p>
+          <div className="flex h-full min-h-40 flex-col items-center justify-center px-4 py-8 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border bg-muted/60 text-muted-foreground">
+              <MessageSquare
+                className="h-5 w-5"
+                aria-hidden="true"
+              />
+            </div>
+
+            <p className="mt-3 text-sm font-semibold text-foreground">
+              No messages yet
+            </p>
+
+            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
+              Send a message below to start the conversation with our
+              support team.
+            </p>
           </div>
         ) : (
-          messages.map((m) => (
+          messages.map((message) => (
             <MessageBubble
-              key={m.id}
-              message={m}
-              signedAttachment={signedAttachments[m.id] ?? null}
+              key={message.id}
+              message={message}
+              signedAttachment={
+                signedAttachments[message.id] ?? null
+              }
             />
           ))
         )}
-        <div ref={scrollAnchorRef} />
+
+        <div
+          ref={scrollAnchorRef}
+          className="h-px w-full"
+          aria-hidden="true"
+        />
       </div>
 
-      {/* Closed banner */}
+      {/* Closed ticket notice */}
       {isClosed && (
-        <div className="px-4 py-2 border-t bg-muted/30 text-center text-[11px] text-muted-foreground flex items-center justify-center gap-1.5">
-          <AlertCircle className="h-3 w-3" />
-          This ticket is closed. You can no longer reply.
+        <div className="flex shrink-0 items-start justify-center gap-2 border-t bg-muted/30 px-3 py-3 text-center sm:items-center">
+          <AlertCircle
+            className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground sm:mt-0"
+            aria-hidden="true"
+          />
+
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            This ticket is closed. Replies are no longer available.
+          </p>
         </div>
       )}
 
-      {/* Reply box */}
+      {/* Reply composer */}
       {!isClosed && (
-        <div className="border-t bg-background shrink-0">
+        <div className="min-w-0 shrink-0 border-t bg-background">
           <ReplyBox
             ticketId={ticket.id}
             onSent={handleReplySent}
@@ -488,6 +723,6 @@ export default function TicketThread({
           />
         </div>
       )}
-    </div>
+    </section>
   );
 }
