@@ -34,6 +34,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  ChevronRight,
   Paperclip,
   Image,
   File,
@@ -878,25 +879,27 @@ function ContactContent() {
                   {showTicketHistory && (
                     <div className="space-y-2 max-h-48 overflow-y-auto">
                       {ticketHistory.map((ticket) => (
-                        <div
+                        <Link
                           key={ticket.id}
-                          className="flex items-center justify-between p-2 rounded-lg bg-muted/20 text-xs"
+                          href={`/dashboard/support/${ticket.id}`}
+                          className="flex items-center justify-between p-2 rounded-lg bg-muted/20 text-xs hover:bg-muted/40 hover:border hover:border-primary/30 transition-all group"
                         >
-                          <div>
-                            <div className="font-semibold text-foreground">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-foreground group-hover:text-primary transition-colors">
                               {ticket.ticket_number}
                             </div>
-                            <div className="text-[10px] text-muted-foreground truncate max-w-[100px]">
+                            <div className="text-[10px] text-muted-foreground truncate max-w-[120px]">
                               {ticket.subject}
                             </div>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 shrink-0">
                             {getStatusBadge(ticket.status)}
                             <span className="text-[10px] text-muted-foreground">
                               {new Date(ticket.created_at).toLocaleDateString()}
                             </span>
+                            <ChevronRight className="h-3 w-3 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                           </div>
-                        </div>
+                        </Link>
                       ))}
                     </div>
                   )}
