@@ -2,24 +2,13 @@
 //
 // Client component: admin single-ticket view.
 //
-// Used by: /control-center/support/[ticketId] (File #31)
+// Layout (mirrors user thread, File #21):
+//   - User messages: LEFT, black/white bubble
+//   - Admin messages: RIGHT, blue/white bubble
+//   - Internal notes: LEFT, amber (distinct from user, admin-only)
+//   - All avatars use the user icon (except internal = lock)
 //
-// Features:
-//   - Ticket metadata header (ticket #, subject, status, priority,
-//     assignee, requester, category)
-//   - Status/Priority/Assignee controls (inline, no modal)
-//   - Full conversation thread WITH internal notes visible
-//   - Realtime subscription to new replies (including internal notes)
-//   - Realtime subscription to ticket metadata changes (status,
-//     priority, assignee) so multiple admins see updates live
-//   - Reply box (uses <ReplyBox isAdmin> from File #22)
-//
-// Distinguishing from user thread (File #21):
-//   - Internal notes visible with amber styling
-//   - Metadata controls (status, priority, assignee)
-//   - No "closed ticket" reply lockout (admins can still reply
-//     to closed tickets to explain why it was closed, and reopen)
-//   - Realtime subscribed to BOTH tables
+// Realtime: subscribed to both replies AND ticket metadata updates.
 
 'use client';
 
@@ -33,7 +22,6 @@ import {
 import {
   Loader2,
   WifiOff,
-  ShieldCheck,
   User as UserIcon,
   Lock,
   Paperclip,
@@ -48,7 +36,6 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
 import {
   INQUIRY_TYPE_LABELS,
-  TICKET_STATUS_LABELS,
   type SupportMessage,
   type SupportTicket,
   type InquiryType,
@@ -66,9 +53,7 @@ interface TicketDetailProps {
   assigneeName: string | null;
   ownerName: string | null;
   ownerEmail: string | null;
-  /** List of admin profiles for the assignee picker */
   adminList: { id: string; full_name: string }[];
-  /** Current admin's user ID (for "assign to me" shortcut) */
   currentAdminId: string;
 }
 
@@ -119,13 +104,11 @@ function formatTime(iso: string): string {
 
 interface MessageBubbleProps {
   message: SupportMessage;
-  isOwn: boolean;
   signedAttachment: SignedAttachment | null;
 }
 
 function MessageBubble({
   message,
-  isOwn,
   signedAttachment,
 }: MessageBubbleProps) {
   const isAdmin = message.sender_role === 'admin';
@@ -142,46 +125,61 @@ function MessageBubble({
     );
   }
 
+  // Layout:
+  //   User messages:      LEFT  (flex-row)
+  //   Admin messages:     RIGHT (flex-row-reverse)
+  //   Internal notes:     LEFT  (flex-row) — always from admin, but kept
+  //                              visually distinct via amber and lock icon
+  //                              so admins can spot them instantly.
+  const isRightAligned = isAdmin && !isInternal;
+
   return (
     <div
       className={cn(
         'flex items-end gap-2',
-        isOwn ? 'flex-row-reverse' : 'flex-row',
+        isRightAligned ? 'flex-row-reverse' : 'flex-row',
       )}
     >
+      {/* Avatar */}
       <div
         className={cn(
           'w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0',
           isInternal
             ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-            : isOwn
+            : isAdmin
               ? 'bg-primary/15 text-primary'
               : 'bg-muted/60 text-muted-foreground',
         )}
       >
         {isInternal ? (
           <Lock className="h-3.5 w-3.5" />
-        ) : isOwn ? (
-          <UserIcon className="h-3.5 w-3.5" />
-        ) : isAdmin ? (
-          <ShieldCheck className="h-3.5 w-3.5" />
         ) : (
           <UserIcon className="h-3.5 w-3.5" />
         )}
       </div>
 
+      {/* Bubble */}
       <div
         className={cn(
           'max-w-[80%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 space-y-1.5',
           isInternal
-            ? 'bg-amber-500/10 border border-amber-500/30 text-foreground rounded-br-sm'
-            : isOwn
+            ? 'bg-amber-500/10 border border-amber-500/30 text-foreground rounded-bl-sm'
+            : isAdmin
               ? 'bg-primary text-primary-foreground rounded-br-sm'
-              : 'bg-muted/60 text-foreground rounded-bl-sm',
+              : 'bg-foreground text-background rounded-bl-sm',
         )}
       >
         {/* Sender label */}
-        <div className="text-[10px] font-semibold opacity-70 flex items-center gap-1.5">
+        <div
+          className={cn(
+            'text-[10px] font-semibold flex items-center gap-1.5',
+            isInternal
+              ? 'text-amber-700 dark:text-amber-400'
+              : isAdmin
+                ? 'text-primary-foreground/80'
+                : 'text-background/70',
+          )}
+        >
           {isInternal ? (
             <>
               <Lock className="h-2.5 w-2.5" />
@@ -197,7 +195,11 @@ function MessageBubble({
         <p
           className={cn(
             'text-xs leading-relaxed whitespace-pre-wrap break-words',
-            isOwn && !isInternal ? 'text-primary-foreground' : 'text-foreground',
+            isInternal
+              ? 'text-foreground'
+              : isAdmin
+                ? 'text-primary-foreground'
+                : 'text-background',
           )}
         >
           {message.body}
@@ -210,9 +212,11 @@ function MessageBubble({
               <div
                 className={cn(
                   'flex items-center gap-1.5 text-[10px] px-2 py-1 rounded',
-                  isOwn && !isInternal
-                    ? 'bg-primary-foreground/10 text-primary-foreground/70'
-                    : 'bg-background/40 text-muted-foreground',
+                  isInternal
+                    ? 'bg-background/40 text-muted-foreground'
+                    : isAdmin
+                      ? 'bg-primary-foreground/10 text-primary-foreground/70'
+                      : 'bg-background/20 text-background/70',
                 )}
               >
                 <Paperclip className="h-3 w-3" />
@@ -226,9 +230,11 @@ function MessageBubble({
                 rel="noopener noreferrer"
                 className={cn(
                   'flex items-center gap-1.5 text-[10px] px-2 py-1 rounded max-w-full hover:underline transition',
-                  isOwn && !isInternal
-                    ? 'bg-primary-foreground/10 text-primary-foreground'
-                    : 'bg-background/40 text-foreground',
+                  isInternal
+                    ? 'bg-background/40 text-foreground'
+                    : isAdmin
+                      ? 'bg-primary-foreground/10 text-primary-foreground'
+                      : 'bg-background/20 text-background',
                 )}
               >
                 <ImageIcon className="h-3 w-3 shrink-0" />
@@ -240,9 +246,11 @@ function MessageBubble({
               <div
                 className={cn(
                   'flex items-center gap-1.5 text-[10px] px-2 py-1 rounded',
-                  isOwn && !isInternal
-                    ? 'bg-primary-foreground/10 text-primary-foreground/70'
-                    : 'bg-background/40 text-muted-foreground',
+                  isInternal
+                    ? 'bg-background/40 text-muted-foreground'
+                    : isAdmin
+                      ? 'bg-primary-foreground/10 text-primary-foreground/70'
+                      : 'bg-background/20 text-background/70',
                 )}
               >
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -252,12 +260,15 @@ function MessageBubble({
           </div>
         )}
 
+        {/* Timestamp */}
         <div
           className={cn(
             'text-[9px] pt-0.5',
-            isOwn && !isInternal
-              ? 'text-primary-foreground/60'
-              : 'text-muted-foreground/70',
+            isInternal
+              ? 'text-amber-700/70 dark:text-amber-400/70'
+              : isAdmin
+                ? 'text-primary-foreground/60'
+                : 'text-background/60',
           )}
         >
           {formatTime(message.created_at)}
@@ -530,7 +541,6 @@ export default function TicketDetail({
               <MessageBubble
                 key={m.id}
                 message={m}
-                isOwn={m.sender_id === currentAdminId}
                 signedAttachment={signedAttachments[m.id] ?? null}
               />
             ))
