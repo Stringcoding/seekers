@@ -5,26 +5,14 @@
 //
 // Used by: /dashboard/support/[ticketId] (File #25)
 //
-// Features:
-//   - Message bubbles (user right, admin left)
-//   - Realtime subscription to new replies (via contact_message_replies)
-//   - Attachment display (signed URLs from private bucket)
-//   - Auto-scroll to latest
-//   - Connection status indicator if Realtime disconnects
-//   - Reply integration (via reply-to-ticket.ts server action)
+// Layout:
+//   - User messages: LEFT, black/white bubble
+//   - Admin messages: RIGHT, blue/white bubble
+//   - Both avatars use the user icon
+//   - System messages: centered chip
 //
-// No data fetching here — the parent page loads initial data via
-// get-ticket-thread.ts and passes as props. This component only:
-//   - Renders
-//   - Subscribes to Realtime for new messages
-//   - Invokes server action for replies
-//   - Generates signed URLs for attachments
-//
-// Attachment privacy:
-//   - Bucket is private; URLs must be signed
-//   - Signed URLs are generated on-demand (client-side via user session)
-//   - URLs expire after 1 hour
-//   - RLS enforces: only the ticket owner (or admin) can sign
+// Realtime updates via contact_message_replies INSERT subscription.
+// Attachments viewed via signed URLs from private bucket.
 
 'use client';
 
@@ -41,7 +29,6 @@ import {
   WifiOff,
   MessageSquare,
   User as UserIcon,
-  ShieldCheck,
   Paperclip,
   Image as ImageIcon,
 } from 'lucide-react';
@@ -90,8 +77,7 @@ const REALTIME_RECONNECT_DELAY_MS = 3000;
 function formatTime(iso: string): string {
   const date = new Date(iso);
   const now = new Date();
-  const isToday =
-    date.toDateString() === now.toDateString();
+  const isToday = date.toDateString() === now.toDateString();
 
   if (isToday) {
     return date.toLocaleTimeString([], {
@@ -116,15 +102,11 @@ function formatTime(iso: string): string {
 
 interface MessageBubbleProps {
   message: SupportMessage;
-  isOwn: boolean;
   signedAttachment: SignedAttachment | null;
-  /** For admin, we show a different icon to distinguish internal notes */
-  showSenderLabel?: string;
 }
 
 function MessageBubble({
   message,
-  isOwn,
   signedAttachment,
 }: MessageBubbleProps) {
   const isAdmin = message.sender_role === 'admin';
@@ -145,35 +127,31 @@ function MessageBubble({
     <div
       className={cn(
         'flex items-end gap-2',
-        isOwn ? 'flex-row-reverse' : 'flex-row',
+        isAdmin ? 'flex-row-reverse' : 'flex-row',
       )}
     >
-      {/* Avatar */}
+      {/* Avatar — user icon for both, colored by role */}
       <div
         className={cn(
           'w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0',
-          isOwn
+          isAdmin
             ? 'bg-primary/15 text-primary'
             : 'bg-muted/60 text-muted-foreground',
         )}
       >
-        {isOwn ? (
-          <UserIcon className="h-3.5 w-3.5" />
-        ) : (
-          <ShieldCheck className="h-3.5 w-3.5" />
-        )}
+        <UserIcon className="h-3.5 w-3.5" />
       </div>
 
       {/* Bubble */}
       <div
         className={cn(
           'max-w-[80%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 space-y-1.5',
-          isOwn
+          isAdmin
             ? 'bg-primary text-primary-foreground rounded-br-sm'
-            : 'bg-muted/60 text-foreground rounded-bl-sm',
+            : 'bg-foreground text-background rounded-bl-sm',
         )}
       >
-        {!isOwn && isAdmin && (
+        {isAdmin && (
           <div className="text-[10px] font-semibold opacity-70">
             AI Seeker Support
           </div>
@@ -182,7 +160,7 @@ function MessageBubble({
         <p
           className={cn(
             'text-xs leading-relaxed whitespace-pre-wrap break-words',
-            isOwn ? 'text-primary-foreground' : 'text-foreground',
+            isAdmin ? 'text-primary-foreground' : 'text-background',
           )}
         >
           {message.body}
@@ -195,9 +173,9 @@ function MessageBubble({
               <div
                 className={cn(
                   'flex items-center gap-1.5 text-[10px] px-2 py-1 rounded',
-                  isOwn
+                  isAdmin
                     ? 'bg-primary-foreground/10 text-primary-foreground/70'
-                    : 'bg-background/40 text-muted-foreground',
+                    : 'bg-background/20 text-background/70',
                 )}
               >
                 <Paperclip className="h-3 w-3" />
@@ -211,9 +189,9 @@ function MessageBubble({
                 rel="noopener noreferrer"
                 className={cn(
                   'flex items-center gap-1.5 text-[10px] px-2 py-1 rounded max-w-full hover:underline transition',
-                  isOwn
+                  isAdmin
                     ? 'bg-primary-foreground/10 text-primary-foreground'
-                    : 'bg-background/40 text-foreground',
+                    : 'bg-background/20 text-background',
                 )}
               >
                 <ImageIcon className="h-3 w-3 shrink-0" />
@@ -225,9 +203,9 @@ function MessageBubble({
               <div
                 className={cn(
                   'flex items-center gap-1.5 text-[10px] px-2 py-1 rounded',
-                  isOwn
+                  isAdmin
                     ? 'bg-primary-foreground/10 text-primary-foreground/70'
-                    : 'bg-background/40 text-muted-foreground',
+                    : 'bg-background/20 text-background/70',
                 )}
               >
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -241,7 +219,9 @@ function MessageBubble({
         <div
           className={cn(
             'text-[9px] pt-0.5',
-            isOwn ? 'text-primary-foreground/60' : 'text-muted-foreground/70',
+            isAdmin
+              ? 'text-primary-foreground/60'
+              : 'text-background/60',
           )}
         >
           {formatTime(message.created_at)}
@@ -284,7 +264,6 @@ export default function TicketThread({
     });
   }, []);
 
-  // Initial scroll (instant, no animation)
   useEffect(() => {
     scrollToBottom('auto');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -342,9 +321,6 @@ export default function TicketThread({
   // ==========================================
 
   useEffect(() => {
-    // Subscribe to INSERTs on contact_message_replies for THIS ticket.
-    // RLS enforces user can only receive their own ticket's rows.
-    // The filter reduces noise (fewer packets, fewer RLS checks).
     const channel = supabase
       .channel(`ticket-thread:${ticket.id}`)
       .on(
@@ -358,16 +334,14 @@ export default function TicketThread({
         (payload) => {
           const newMessage = payload.new as SupportMessage;
 
-          // Skip internal notes (user shouldn't see them) — defense in depth
+          // Skip internal notes (user shouldn't see them)
           if (newMessage.is_internal_note) return;
 
-          // Skip duplicates
           setMessages((prev) => {
             if (prev.some((m) => m.id === newMessage.id)) return prev;
             return [...prev, newMessage];
           });
 
-          // Auto-scroll if the user is near the bottom
           const container = scrollContainerRef.current;
           if (container) {
             const isNearBottom =
@@ -390,8 +364,6 @@ export default function TicketThread({
           status === 'CLOSED'
         ) {
           setConnectionState('disconnected');
-
-          // Auto-reconnect
           setTimeout(() => {
             setConnectionState('connecting');
           }, REALTIME_RECONNECT_DELAY_MS);
@@ -409,8 +381,6 @@ export default function TicketThread({
 
   const handleReplySent = useCallback(
     (newMessage: SupportMessage) => {
-      // Optimistic append — Realtime will also fire, but the dedupe
-      // check prevents duplication.
       setMessages((prev) => {
         if (prev.some((m) => m.id === newMessage.id)) return prev;
         return [...prev, newMessage];
@@ -493,7 +463,6 @@ export default function TicketThread({
             <MessageBubble
               key={m.id}
               message={m}
-              isOwn={m.sender_id === user?.id}
               signedAttachment={signedAttachments[m.id] ?? null}
             />
           ))
