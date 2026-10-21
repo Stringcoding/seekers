@@ -181,7 +181,6 @@ export default async function AdminSupportPage({ searchParams }: PageProps) {
   }
 
   const { tickets, total } = ticketsResult;
-  const adminList = adminsResult;
 
   // --------------------------------------------------------
   // Render
@@ -217,20 +216,11 @@ export default async function AdminSupportPage({ searchParams }: PageProps) {
         </span>
       </div>
 
-      {/* Table */}
+      {/* Table — filters are URL-driven inside TicketTable, no onFiltersChange prop needed */}
       <TicketTable
         tickets={tickets}
         total={total}
         filters={filters}
-        onFiltersChange={() => {
-          // Filter changes are handled client-side in TicketTable by
-          // updating the URL. This callback is a no-op here because
-          // navigation re-renders the server component with new params.
-          //
-          // Note: TicketTable currently manages its own filter state
-          // and pagination via the parent's `filters` prop. Changes
-          // flow through URL navigation for shareable/bookmarkable state.
-        }}
         isLoading={false}
       />
     </div>
