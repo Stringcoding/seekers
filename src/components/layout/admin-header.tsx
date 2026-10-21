@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  MessageCircleText,
+  MessageCircle,
   NotebookPen,
   LayoutDashboard,
   Users,
@@ -97,7 +97,7 @@ const NAV_ITEMS: NavEntry[] = [
     {
     label: 'Support-Tickets',
     href: '/admin/support',
-    icon: <MessageCircleText className="h-4 w-4" />,
+    icon: <MessageCircle className="h-4 w-4" />,
   },
   {
     label: 'Referrals',
