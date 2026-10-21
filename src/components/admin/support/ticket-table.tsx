@@ -2,26 +2,25 @@
 //
 // Client component: admin ticket queue table.
 //
-// Used by: /control-center/support (File #30)
+// Used by: /control-center/support (File #29)
 //
-// Features:
-//   - Table view with sortable columns (client-side sort on loaded page)
-//   - Row click → navigate to ticket detail
-//   - Filters: status, priority, inquiry type, assigned, search
-//   - Pagination controls (prev/next, using parent-supplied callbacks)
-//   - Priority badge + status badge + unread indicator
-//   - Assignee column
+// Filter changes navigate to the URL (via useRouter) — the parent
+// server component reads search params and re-renders with new data.
+// This makes filters bookmarkable, shareable, and back-button safe.
 //
-// Data is passed in as props (from File #28 get-all-tickets via the
-// page). This component does NOT fetch — it renders + handles local
-// UI state (sorting, hover) and delegates filter changes to the parent.
+// Sorting and search-as-you-type are also URL-driven:
+//   - Sort: URL param `sort=field&order=asc|desc` (currently unused —
+//     page always sorts by last_message_at DESC; client-side sort
+//     operates on the current page's 20 rows)
+//   - Search: debounced 300ms before navigating to URL
 //
-// Filtering / pagination are PARENT-controlled via callbacks so the
-// page (File #30) can trigger new server-action calls when they change.
+// All other features unchanged from v1 (badges, relative time,
+// responsive table/card view, pagination).
 
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowUpDown,
@@ -69,15 +68,17 @@ import {
 interface TicketTableProps {
   tickets: SupportTicketSummary[];
   total: number;
-  /** Current filters (parent-controlled) */
+  /** Current filters (parsed from URL by the parent) */
   filters: TicketFilters;
-  /** Called when the user changes any filter — parent should re-fetch */
-  onFiltersChange: (filters: TicketFilters) => void;
-  /** Is the parent currently loading? */
   isLoading?: boolean;
 }
 
-type SortKey = 'ticket_number' | 'subject' | 'status' | 'priority' | 'last_message_at';
+type SortKey =
+  | 'ticket_number'
+  | 'subject'
+  | 'status'
+  | 'priority'
+  | 'last_message_at';
 type SortDirection = 'asc' | 'desc';
 
 // =============================================
@@ -189,10 +190,13 @@ export default function TicketTable({
   tickets,
   total,
   filters,
-  onFiltersChange,
   isLoading = false,
 }: TicketTableProps) {
-  // Local-only UI state (does not trigger server refetch)
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  // Local sort state (per-page, does not touch URL)
   const [localSort, setLocalSort] = useState<{
     key: SortKey;
     direction: SortDirection;
@@ -201,12 +205,106 @@ export default function TicketTable({
     direction: filters.order ?? 'desc',
   });
 
+  // Search input is local; only navigates to URL after debounce
+  const [searchInput, setSearchInput] = useState(filters.search ?? '');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync local search when URL filters change externally
+  // (e.g. user clicks Clear button, or back button)
+  useEffect(() => {
+    setSearchInput(filters.search ?? '');
+  }, [filters.search]);
+
   const page = filters.page ?? 1;
   const limit = filters.limit ?? 20;
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   // --------------------------------------------------------
-  // Client-side sort of the current page
+  // URL navigation helper
+  // --------------------------------------------------------
+  //
+  // Builds a new URL from current filters + overrides and pushes
+  // it. Empty/default values are omitted to keep URLs clean.
+  // Page always resets to 1 on filter change (unless page itself
+  // is being changed).
+  const navigateWithFilters = (overrides: Partial<TicketFilters>) => {
+    const merged: TicketFilters = { ...filters, ...overrides };
+
+    // Reset to page 1 on filter changes (not on pagination)
+    if (!('page' in overrides)) {
+      merged.page = 1;
+    }
+
+    const params = new URLSearchParams();
+
+    if (merged.search) params.set('search', merged.search);
+    if (merged.status && merged.status !== 'all')
+      params.set('status', merged.status);
+    if (merged.priority && merged.priority !== 'all')
+      params.set('priority', merged.priority);
+    if (merged.inquiry_type && merged.inquiry_type !== 'all')
+      params.set('inquiry_type', merged.inquiry_type);
+    if (merged.assigned_to && merged.assigned_to !== 'all')
+      params.set('assigned_to', merged.assigned_to);
+    if (merged.page && merged.page > 1)
+      params.set('page', String(merged.page));
+    if (merged.limit && merged.limit !== 20)
+      params.set('limit', String(merged.limit));
+
+    const queryString = params.toString();
+    router.push(queryString ? `${pathname}?${queryString}` : pathname);
+  };
+
+  // --------------------------------------------------------
+  // Debounced search handler
+  // --------------------------------------------------------
+  const handleSearchChange = (value: string) => {
+    setSearchInput(value);
+
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      // Only navigate if the value actually changed vs current URL
+      if ((filters.search ?? '') !== value) {
+        navigateWithFilters({ search: value });
+      }
+    }, 300);
+  };
+
+  // Cancel pending debounce on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
+
+  // --------------------------------------------------------
+  // Filter change handlers (immediate URL navigation)
+  // --------------------------------------------------------
+  const handleFilterChange = (
+    key: 'status' | 'priority' | 'inquiry_type' | 'assigned_to',
+    value: string,
+  ) => {
+    navigateWithFilters({ [key]: value as any });
+  };
+
+  const handlePageChange = (newPage: number) => {
+    navigateWithFilters({ page: newPage });
+  };
+
+  const clearFilters = () => {
+    setSearchInput('');
+    router.push(pathname);
+  };
+
+  const hasActiveFilters =
+    (filters.search && filters.search.length > 0) ||
+    (filters.status && filters.status !== 'all') ||
+    (filters.priority && filters.priority !== 'all') ||
+    (filters.inquiry_type && filters.inquiry_type !== 'all') ||
+    (filters.assigned_to && filters.assigned_to !== 'all');
+
+  // --------------------------------------------------------
+  // Client-side sort (per-page only)
   // --------------------------------------------------------
   const sortedTickets = useMemo(() => {
     const arr = [...tickets];
@@ -222,7 +320,6 @@ export default function TicketTable({
         case 'status':
           return a.status.localeCompare(b.status) * dir;
         case 'priority':
-          // urgent first when desc
           return (a.priority === 'urgent' ? -1 : 1) * dir;
         case 'last_message_at':
         default: {
@@ -240,9 +337,6 @@ export default function TicketTable({
     return arr;
   }, [tickets, localSort]);
 
-  // --------------------------------------------------------
-  // Handlers
-  // --------------------------------------------------------
   const handleSort = (key: SortKey) => {
     setLocalSort((prev) => {
       if (prev.key === key) {
@@ -255,48 +349,6 @@ export default function TicketTable({
     });
   };
 
-  const handleSearchChange = (value: string) => {
-    onFiltersChange({
-      ...filters,
-      search: value,
-      page: 1, // reset to page 1 on new search
-    });
-  };
-
-  const handleFilterChange = (
-    key: 'status' | 'priority' | 'inquiry_type' | 'assigned_to',
-    value: string,
-  ) => {
-    onFiltersChange({
-      ...filters,
-      [key]: value as any,
-      page: 1,
-    });
-  };
-
-  const handlePageChange = (newPage: number) => {
-    onFiltersChange({ ...filters, page: newPage });
-  };
-
-  const clearFilters = () => {
-    onFiltersChange({
-      page: 1,
-      limit: filters.limit,
-      search: '',
-      status: 'all',
-      priority: 'all',
-      inquiry_type: 'all',
-      assigned_to: 'all',
-    });
-  };
-
-  const hasActiveFilters =
-    (filters.search && filters.search.length > 0) ||
-    (filters.status && filters.status !== 'all') ||
-    (filters.priority && filters.priority !== 'all') ||
-    (filters.inquiry_type && filters.inquiry_type !== 'all') ||
-    (filters.assigned_to && filters.assigned_to !== 'all');
-
   // --------------------------------------------------------
   // Render
   // --------------------------------------------------------
@@ -308,7 +360,7 @@ export default function TicketTable({
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
-            value={filters.search ?? ''}
+            value={searchInput}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Search by ticket #, subject, name, email…"
             className="pl-9 text-xs h-9"
@@ -475,7 +527,6 @@ export default function TicketTable({
               >
                 {/* Desktop row */}
                 <div className="hidden md:grid grid-cols-[140px_1fr_100px_80px_120px_100px] gap-3 items-center">
-                  {/* Ticket number + unread dot */}
                   <div className="flex items-center gap-1.5 min-w-0">
                     {ticket.has_unread && (
                       <div className="w-1.5 h-1.5 rounded-full bg-primary shadow-sm shadow-primary/50 shrink-0" />
@@ -485,7 +536,6 @@ export default function TicketTable({
                     </span>
                   </div>
 
-                  {/* Subject + preview */}
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-foreground truncate group-hover:text-primary transition-colors">
                       {ticket.subject}
@@ -498,13 +548,9 @@ export default function TicketTable({
                     </div>
                   </div>
 
-                  {/* Status */}
                   <StatusBadge status={ticket.status} />
-
-                  {/* Priority */}
                   <PriorityBadge priority={ticket.priority} />
 
-                  {/* Assignee */}
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground min-w-0">
                     <UserIcon className="h-3 w-3 shrink-0" />
                     <span className="truncate">
@@ -514,7 +560,6 @@ export default function TicketTable({
                     </span>
                   </div>
 
-                  {/* Updated */}
                   <div className="text-[10px] text-muted-foreground text-right flex items-center justify-end gap-1">
                     <Clock className="h-3 w-3" />
                     {relativeTime(ticket.last_message_at ?? ticket.created_at)}
