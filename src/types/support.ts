@@ -2,14 +2,12 @@
 //
 // Type definitions for the support ticket system.
 //
-// These mirror the database schema exactly:
-//   - public.contact_messages       (extended)
-//   - public.contact_message_replies (new, from our migration)
+// These mirror the database schema:
+//   - public.contact_messages
+//   - public.contact_message_replies
 //   - storage.objects in support-attachments bucket
 //
-// All field names match the DB column names 1:1 so that
-// `as SupportTicket` casts on Supabase results are correct.
-//
+// All field names match the DB column names.
 // No runtime logic here — types only.
 
 // ============================================================
@@ -23,16 +21,17 @@ export const TICKET_STATUSES = [
   'resolved',
   'closed',
 ] as const;
+
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
 /** Allowed values in contact_messages.priority (DB CHECK constraint). */
 export const TICKET_PRIORITIES = ['normal', 'urgent'] as const;
+
 export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
 
 /**
- * Inquiry categories. These MUST match the values used by
- * the public /contact form so admin filters stay consistent.
- * Source: src/app/(public)/contact/contact-content.tsx (INQUIRY_TYPES)
+ * Inquiry categories.
+ * These must match the values used by the public /contact form.
  */
 export const INQUIRY_TYPES = [
   'evaluator',
@@ -42,13 +41,15 @@ export const INQUIRY_TYPES = [
   'payout',
   'general',
 ] as const;
+
 export type InquiryType = (typeof INQUIRY_TYPES)[number];
 
 /**
  * Sender roles for contact_message_replies.
- * Matches DB CHECK constraint on sender_role.
+ * Matches the database CHECK constraint on sender_role.
  */
 export const SENDER_ROLES = ['user', 'admin', 'system'] as const;
+
 export type SenderRole = (typeof SENDER_ROLES)[number];
 
 // ============================================================
@@ -56,30 +57,33 @@ export type SenderRole = (typeof SENDER_ROLES)[number];
 // ============================================================
 
 /**
- * Attachment info as stored on a reply row.
- * The actual file lives in the private `support-attachments` bucket.
- * `attachment_url` is the storage path (not a public URL).
+ * Attachment information stored on a reply row.
+ * The actual file lives in the private support-attachments bucket.
+ * attachment_url represents the storage path, not a public URL.
  */
 export interface AttachmentMeta {
-  /** Storage path: `{user_id}/{ticket_id}/{filename}` */
+  /** Storage path: {user_id}/{ticket_id}/{filename} */
   url: string;
+
   /** Original filename shown to the user */
   name: string;
+
   /** File size in bytes */
   size: number;
-  /** MIME type: image/jpeg | image/png | image/webp | image/gif */
+
+  /** MIME type */
   mime: string;
 }
 
 // ============================================================
-// Core row types (mirror DB columns exactly)
+// Core row types (mirror database columns)
 // ============================================================
 
 /**
  * A support ticket row from public.contact_messages.
- * Only support-relevant fields are typed here; the table has
- * additional legacy columns (response, responded_by, etc.)
- * that the support UI does not touch.
+ *
+ * Only support-relevant fields are typed here.
+ * The table may contain additional legacy columns.
  */
 export interface SupportTicket {
   id: string;
@@ -93,19 +97,19 @@ export interface SupportTicket {
   priority: TicketPriority;
   status: TicketStatus;
 
-  /** Extended columns from our migration */
+  /** Extended columns */
   assigned_to: string | null;
   last_message_at: string | null;
   closed_at: string | null;
   user_last_read_at: string | null;
-  admin_last_read_at: string string | null;
+  admin_last_read_at: string | null;
 
-  /** Legacy single-reply fields (kept for compat, not used in support UI) */
+  /** Legacy single-reply fields */
   response: string | null;
   responded_by: string | null;
   responded_at: string | null;
 
-  /** Legacy attachment (unused in new flow — replies carry attachments) */
+  /** Legacy attachment field */
   attachment_url: string | null;
 
   /** Context */
@@ -118,7 +122,8 @@ export interface SupportTicket {
 }
 
 /**
- * A single message in a ticket thread, from public.contact_message_replies.
+ * A single message in a ticket thread,
+ * from public.contact_message_replies.
  */
 export interface SupportMessage {
   id: string;
@@ -127,13 +132,13 @@ export interface SupportMessage {
   sender_role: SenderRole;
   body: string;
 
-  /** Attachment metadata (all null if no attachment) */
+  /** Attachment metadata (null when no attachment exists) */
   attachment_url: string | null;
   attachment_name: string | null;
   attachment_size: number | null;
   attachment_mime: string | null;
 
-  /** Internal notes are visible to admins only, never to users. */
+  /** Internal notes are visible to admins only */
   is_internal_note: boolean;
 
   created_at: string;
@@ -144,17 +149,20 @@ export interface SupportMessage {
 // ============================================================
 
 /**
- * A ticket row enriched with the data the list UI needs.
+ * A ticket row enriched with the data required by the list UI.
  * Populated by get-my-tickets / get-all-tickets actions.
  */
 export interface SupportTicketSummary extends SupportTicket {
-  /** Total messages in the thread (including initial message). */
+  /** Total messages in the thread, including the initial message */
   message_count: number;
-  /** True if the last message is from someone OTHER than the viewer. */
+
+  /** Whether the last message is from someone other than the viewer */
   has_unread: boolean;
-  /** Preview of the latest message body (truncated). */
+
+  /** Preview of the latest message body */
   last_message_preview: string | null;
-  /** Full name of the assignee (admin), if assigned. */
+
+  /** Full name of the assigned admin, if assigned */
   assignee_name: string | null;
 }
 
@@ -164,11 +172,14 @@ export interface SupportTicketSummary extends SupportTicket {
 export interface SupportTicketThread {
   ticket: SupportTicket;
   messages: SupportMessage[];
-  /** For admin views: name of the assigned admin. */
+
+  /** For admin views: assigned admin's name */
   assignee_name: string | null;
-  /** For admin views: name of the ticket owner. */
+
+  /** For admin views: ticket owner's name */
   owner_name: string | null;
-  /** For admin views: email of the ticket owner. */
+
+  /** For admin views: ticket owner's email */
   owner_email: string | null;
 }
 
@@ -178,32 +189,36 @@ export interface SupportTicketThread {
 
 /**
  * Input to createTicket action.
- * Attachment is a File object; the action uploads it to storage.
+ * The attachment is a File object uploaded by the action.
  */
 export interface CreateTicketInput {
   subject: string;
   message: string;
   inquiry_type: InquiryType;
   priority: TicketPriority;
+
   /** Optional single image attachment */
   attachment?: File | null;
 }
 
 /**
  * Input to reply-to-ticket / admin-reply-to-ticket.
- * `is_internal_note` is admin-only; ignored for user replies.
+ *
+ * is_internal_note is admin-only and must be ignored for user replies.
  */
 export interface ReplyInput {
   ticket_id: string;
   body: string;
-  /** Admin only — internal notes are hidden from the user */
+
+  /** Admin-only internal note */
   is_internal_note?: boolean;
+
   /** Optional single image attachment */
   attachment?: File | null;
 }
 
 /**
- * Filters for admin ticket list.
+ * Filters for the admin ticket list.
  */
 export interface TicketFilters {
   status?: TicketStatus | 'all';
@@ -221,7 +236,7 @@ export interface TicketFilters {
 // Constants for UI
 // ============================================================
 
-/** Display labels for inquiry types (matches /contact page). */
+/** Display labels for inquiry types */
 export const INQUIRY_TYPE_LABELS: Record<InquiryType, string> = {
   evaluator: 'AI Evaluator & Task Support',
   partner: 'Enterprise / Partnership',
@@ -231,7 +246,7 @@ export const INQUIRY_TYPE_LABELS: Record<InquiryType, string> = {
   general: 'General Platform Inquiry',
 };
 
-/** Display labels for statuses. */
+/** Display labels for statuses */
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   pending: 'Pending',
   in_progress: 'In Progress',
@@ -239,16 +254,16 @@ export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   closed: 'Closed',
 };
 
-/** Display labels for priorities. */
+/** Display labels for priorities */
 export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
   normal: 'Normal',
   urgent: 'Urgent',
 };
 
-/** Max attachment size, mirrors bucket config (5 MB). */
+/** Maximum attachment size: 5 MB */
 export const MAX_ATTACHMENT_SIZE_BYTES = 5 * 1024 * 1024;
 
-/** Allowed MIME types, mirrors bucket config. */
+/** Allowed attachment MIME types */
 export const ALLOWED_ATTACHMENT_MIMES = [
   'image/jpeg',
   'image/png',
