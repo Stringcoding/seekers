@@ -33,7 +33,7 @@ function getResendClient(): Resend | null {
 function getFromAddress(overrideFrom?: string): string {
   if (overrideFrom) return overrideFrom;
   if (process.env.EMAIL_FROM) return process.env.EMAIL_FROM;
-  return 'AI Seeker <noreply@aiseeker.com>';
+  return 'AI Seeker <noreply@aiseeker.online>';
 }
 
 // =============================================
