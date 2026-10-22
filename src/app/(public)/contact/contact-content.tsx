@@ -1,5 +1,3 @@
-// src/app/(public)/contact/contact-content.tsx
-
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -88,8 +86,8 @@ const SUPPORT_CHANNELS = [
     icon: <Headphones className="h-5 w-5" />,
     title: 'Evaluator Helpdesk',
     description: 'Assistance with tasks, payout verification & sandboxes.',
-    contact: 'evaluators@aiseeker.com',
-    link: 'mailto:evaluators@aiseeker.com',
+    contact: 'support@aiseeker.online',
+    link: 'mailto:support@aiseeker.online',
     badge: 'Fastest for Candidates',
     color: 'from-blue-500/10 via-blue-500/5 to-transparent border-blue-500/20',
     textColor: 'text-blue-500',
@@ -99,8 +97,8 @@ const SUPPORT_CHANNELS = [
     title: 'Enterprise Partnerships',
     description:
       'Post AI training tasks, hire RLHF experts & safety red teamers.',
-    contact: 'partners@aiseeker.com',
-    link: 'mailto:partners@aiseeker.com',
+    contact: 'partners@aiseeker.online',
+    link: 'mailto:partners@aiseeker.online',
     badge: 'For AI Labs & Employers',
     color:
       'from-purple-500/10 via-purple-500/5 to-transparent border-purple-500/20',
@@ -110,8 +108,8 @@ const SUPPORT_CHANNELS = [
     icon: <GraduationCap className="h-5 w-5" />,
     title: 'Academy & Sandbox Appeals',
     description: 'Credential verification, assessment retakes & skill badges.',
-    contact: 'academy@aiseeker.com',
-    link: 'mailto:academy@aiseeker.com',
+    contact: 'academy@aiseeker.online',
+    link: 'mailto:academy@aiseeker.online',
     badge: 'Skill Certification',
     color:
       'from-emerald-500/10 via-emerald-500/5 to-transparent border-emerald-500/20',
