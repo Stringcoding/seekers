@@ -18,7 +18,6 @@ import {
   ChevronDown,
   FileText,
   X,
-  Zap,
   GraduationCap,
   Target,
   Award,
@@ -238,13 +237,13 @@ export const Sidebar = ({
               className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group shrink-0"
               aria-label="AI Seeker — Dashboard"
             >
-                             <img
-                  src="/logoseeker.svg"
-                  alt="AI Seeker Logo"
-                  width="120"
-                  height="40"
-                  className="object-contain transition-transform group-hover:scale-105"
-                />
+              <img
+                src="/logoseeker.svg"
+                alt="AI Seeker Logo"
+                width="120"
+                height="40"
+                className="object-contain transition-transform group-hover:scale-105"
+              />
             </Link>
 
             {isMobile ? (
@@ -465,30 +464,6 @@ export const Sidebar = ({
             ))}
           </nav>
         </div>
-
-        {/* Upgrade Banner */}
-        {!showCollapsed && (
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-primary/15 via-primary/5 to-transparent border border-primary/20 space-y-2.5 shadow-lg shadow-primary/5 relative overflow-hidden">
-            <div className="absolute -right-6 -bottom-6 w-24 h-24 bg-primary/10 rounded-full blur-xl pointer-events-none" />
-            <div className="flex items-center gap-2.5 relative z-10">
-              <div className="p-2 rounded-xl bg-primary/20 text-primary shadow-inner">
-                <Zap className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-foreground">
-                Pro Talent Access
-              </span>
-            </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed relative z-10 font-medium">
-              Boost profile visibility and skip queue placement for top AI labs.
-            </p>
-            <Button
-              size="sm"
-              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-8 rounded-xl font-semibold shadow-md shadow-primary/25 relative z-10"
-            >
-              Upgrade Account
-            </Button>
-          </div>
-        )}
       </div>
 
       {/* Bottom Nav */}
@@ -570,7 +545,7 @@ export const Sidebar = ({
     );
   }
 
-  // bottom Desktop
+  // Desktop
   return (
     <aside
       className={cn(
