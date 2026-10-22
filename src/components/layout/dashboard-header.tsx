@@ -55,14 +55,13 @@ export function DashboardHeader({ onMenuClick }: DashboardHeaderProps) {
             className="flex shrink-0 items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
             aria-label="AI Seeker — Dashboard"
           >
-            <Image
-              src="/logoseeker.svg"
-              alt="AI Seeker"
-              width={120}
-              height={40}
-              priority
-              className="h-8 w-auto object-contain transition-transform duration-200 group-hover:scale-105"
-            />
+                           <img
+                  src="/logoseeker.svg"
+                  alt="AI Seeker Logo"
+                  width="120"
+                  height="40"
+                  className="object-contain transition-transform group-hover:scale-105"
+                />
           </Link>
         </div>
 
