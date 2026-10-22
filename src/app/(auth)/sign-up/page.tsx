@@ -994,14 +994,14 @@ export default function SignUpPage() {
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       I agree to the{' '}
                       <Link
-                        href="/terms"
+                        href="/terms-of-service"
                         className="text-primary hover:underline font-medium"
                       >
                         Terms of Service
                       </Link>{' '}
                       and{' '}
                       <Link
-                        href="/privacy"
+                        href="/privacy-policy"
                         className="text-primary hover:underline font-medium"
                       >
                         Privacy Policy
