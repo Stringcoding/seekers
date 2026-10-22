@@ -36,7 +36,6 @@ export const Footer = () => {
         { href: '/academy', label: 'AI Academy' },
         { href: '/guides', label: 'Career Guides' },
         { href: '/blog', label: 'Industry Insights' },
-        { href: '/tools', label: 'Developer Tools' },
       ],
     },
     company: {
@@ -45,18 +44,14 @@ export const Footer = () => {
       links: [
         { href: '/about', label: 'About Us' },
         { href: '/contact', label: 'Contact Support' },
-        { href: '/careers', label: "We're Hiring" },
-        { href: '/press', label: 'Press Kit' },
       ],
     },
     legal: {
       title: 'Legal',
       icon: <Shield className="h-4 w-4 text-primary" />,
       links: [
-        { href: '/privacy', label: 'Privacy Policy' },
-        { href: '/terms', label: 'Terms of Service' },
-        { href: '/cookies', label: 'Cookie Policy' },
-        { href: '/affiliate', label: 'Affiliate Disclosure' },
+        { href: '/privacy-policy', label: 'Privacy Policy' },
+        { href: '/terms-of-service', label: 'Terms of Service' },
       ],
     },
   };
