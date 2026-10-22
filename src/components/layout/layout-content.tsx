@@ -105,7 +105,7 @@ export function LayoutContent({
     >
       <Header />
 
-           <main className="flex-1 pt-22">
+           <main className="flex-1 pt-20">
         {children}
       </main>
 
