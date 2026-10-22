@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Briefcase,
+  ContactRound,
   Clock,
   Building2,
   GraduationCap,
@@ -70,6 +71,14 @@ export const Header = () => {
   }, [mobileMenuOpen]);
 
   const navItems = [
+    
+    {
+      href: '/contact',
+      label: 'contact',
+      icon: <ContactRound className="h-4 w-4" />,
+      description: 'contact us 24/7',
+      badge: null
+    },
     {
       href: '/jobs',
       label: 'Jobs',
