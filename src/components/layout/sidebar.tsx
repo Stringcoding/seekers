@@ -238,14 +238,13 @@ export const Sidebar = ({
               className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group shrink-0"
               aria-label="AI Seeker — Dashboard"
             >
-              <Image
-                src="/logoseeker.svg"
-                alt="AI Seeker"
-                width={120}
-                height={40}
-                priority
-                className="h-8 w-auto object-contain transition-transform duration-200 group-hover:scale-105"
-              />
+                             <img
+                  src="/logoseeker.svg"
+                  alt="AI Seeker Logo"
+                  width="120"
+                  height="40"
+                  className="object-contain transition-transform group-hover:scale-105"
+                />
             </Link>
 
             {isMobile ? (
