@@ -12,23 +12,16 @@ import {
   Lock,
   Play,
   Clock,
-  Users,
   Star,
-  Award,
-  GraduationCap,
-  Calendar,
-  FileText,
   List,
   Target,
   Trophy,
-  Sparkles,
   ArrowRight,
   RotateCw,
   ChevronDown,
   ChevronUp,
   Loader2,
-  AlertCircle,
-  User as UserIcon,
+  FileText,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -176,17 +169,6 @@ const getInitials = (name: string | null): string => {
     .slice(0, 2);
 };
 
-const getTimeAgo = (dateString: string): string => {
-  const diff = Date.now() - new Date(dateString).getTime();
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days} days ago`;
-  if (days < 30) return `${Math.floor(days / 7)} weeks ago`;
-  if (days < 365) return `${Math.floor(days / 30)} months ago`;
-  return `${Math.floor(days / 365)} years ago`;
-};
-
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -194,8 +176,11 @@ const getTimeAgo = (dateString: string): string => {
 function LearnPageContent() {
   const params = useParams();
   const router = useRouter();
-  const { addError, addSuccess } = useToast();
-  const { user, isAdmin } = useAuth();
+  const { addError } = useToast();
+  
+  // FIX 1: Added authLoading
+  const { user, isAdmin, loading: authLoading } = useAuth();
+  
   const supabase = createClient();
 
   const courseSlug = params?.courseId as string;
@@ -295,20 +280,11 @@ function LearnPageContent() {
           const progress = lesson.academy_lesson_progress?.[0];
           const isCompleted = completedLessonIds.has(lesson.id);
 
-          const isFirstLesson = lesson.order_number === 1;
-          const isFreePreview = lesson.is_free_preview === true;
-          const isEnrolled = !!userEnrollment;
-
-          const isUnlocked =
-            isFreePreview ||
-            (isEnrolled && isFirstLesson) ||
-            (isEnrolled && !isFirstLesson);
-
           return {
             ...lesson,
             progress_percentage: progress?.progress_percentage || 0,
             is_completed: isCompleted,
-            is_locked: !isUnlocked,
+            is_locked: false, // Will handle locking below
           };
         });
 
@@ -316,29 +292,27 @@ function LearnPageContent() {
           (a: Lesson, b: Lesson) => a.order_number - b.order_number
         );
 
-        let previousCompleted = true;
-        const lessonsWithLocks = sortedLessons.map((lesson: Lesson) => {
-          const isFirstLesson = lesson.order_number === 1;
+        // FIX 2: Safer locking logic. 
+        // If enrolled, all lessons are technically accessible, but we'll still mark them locked if the previous isn't done (for UX).
+        // We check the immediate previous lesson, not a running boolean.
+        const lessonsWithLocks = sortedLessons.map((lesson: Lesson, index: number) => {
+          const isFirst = index === 0;
           const isFreePreview = lesson.is_free_preview === true;
           const isEnrolled = !!userEnrollment;
-
-          if (isFirstLesson || isFreePreview) {
-            previousCompleted = lesson.is_completed;
-            return { ...lesson, is_locked: false };
-          }
-
+          
+          // If they are not enrolled, only free previews or the first lesson are unlocked
           if (!isEnrolled) {
-            return { ...lesson, is_locked: true };
+            return { ...lesson, is_locked: !isFreePreview && !isFirst };
           }
 
-          const isLocked = !previousCompleted;
-          if (lesson.is_completed) {
-            previousCompleted = true;
-          } else {
-            previousCompleted = false;
-          }
+          // If enrolled, the first lesson is always unlocked.
+          if (isFirst) return { ...lesson, is_locked: false };
 
-          return { ...lesson, is_locked: isLocked };
+          // For subsequent lessons, lock if the PREVIOUS lesson is not completed.
+          const previousLesson = sortedLessons[index - 1];
+          const previousCompleted = previousLesson ? completedLessonIds.has(previousLesson.id) : true;
+
+          return { ...lesson, is_locked: !previousCompleted };
         });
 
         const totalLessons = lessonsWithLocks.length;
@@ -422,12 +396,14 @@ function LearnPageContent() {
   // ==========================================
   // INITIAL FETCH
   // ==========================================
-
+  // FIX: Do not fetch until auth has loaded. If we fetch while user is null, progress breaks.
   useEffect(() => {
+    if (authLoading) return;
     if (fetchedRef.current) return;
+    
     fetchedRef.current = true;
     fetchData();
-  }, [fetchData]);
+  }, [fetchData, authLoading]);
 
   // ==========================================
   // REFRESH
@@ -501,7 +477,7 @@ function LearnPageContent() {
   // LOADING
   // ==========================================
 
-  if (isLoading) {
+  if (isLoading || authLoading) {
     return <LearnPageSkeleton />;
   }
 
@@ -732,7 +708,7 @@ function LearnPageContent() {
           </Card>
         )}
 
-        {/* ✅ FIXED: Instructor Info with Image Properly Displaying */}
+        {/* Instructor Info */}
         {course.instructor && (
           <div className="mt-6 p-4 rounded-2xl border border-border/40 bg-card/40">
             <div className="flex items-center gap-3">
@@ -890,7 +866,6 @@ function LessonItem({ lesson, onNavigate, isEnrolled }: LessonItemProps) {
       )}
       disabled={!canAccess}
     >
-      {/* Icon */}
       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted/50">
         {lesson.is_completed ? (
           <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -903,7 +878,6 @@ function LessonItem({ lesson, onNavigate, isEnrolled }: LessonItemProps) {
         )}
       </div>
 
-      {/* Content */}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="truncate text-sm font-medium group-hover:text-primary">
@@ -948,7 +922,6 @@ function LessonItem({ lesson, onNavigate, isEnrolled }: LessonItemProps) {
         </div>
       </div>
 
-      {/* Action */}
       {canAccess && (
         <ChevronRight
           className={cn(
@@ -1059,7 +1032,6 @@ function AssessmentCard({ assessment, onNavigate, isEnrolled }: AssessmentCardPr
 function LearnPageSkeleton() {
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <div className="border-b border-border/40 bg-background/90">
         <div className="mx-auto max-w-7xl px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -1074,7 +1046,6 @@ function LearnPageSkeleton() {
         </div>
       </div>
 
-      {/* Main */}
       <div className="mx-auto max-w-6xl px-4 py-6">
         <Skeleton className="h-32 rounded-2xl" />
         <Skeleton className="h-16 rounded-2xl mt-4" />
