@@ -175,7 +175,7 @@ export default function CourseDetail({
 }: CourseDetailProps) {
   const router = useRouter();
   const { addError, addSuccess } = useToast();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   const supabase = useMemo(() => createClient(), []);
 
@@ -222,9 +222,10 @@ export default function CourseDetail({
   }, [course.id, supabase]);
 
   // ----------------------------------------------------------
-  // RE-CHECK ENROLLMENT (in case user signed in after page load)
+  // RE-CHECK ENROLLMENT (WAITS FOR AUTH TO LOAD)
   // ----------------------------------------------------------
   useEffect(() => {
+    if (authLoading) return; // <--- CRITICAL FIX: Wait for auth to resolve
     if (!user || enrollment) return;
 
     let cancelled = false;
@@ -244,7 +245,7 @@ export default function CourseDetail({
     })();
 
     return () => { cancelled = true; };
-  }, [user, enrollment, course.id, modules, supabase]);
+  }, [user, enrollment, course.id, modules, supabase, authLoading]);
 
   // ----------------------------------------------------------
   // COMPUTED
@@ -351,7 +352,6 @@ export default function CourseDetail({
 
       if (error) throw error;
 
-      // 🟢 ADD THIS GA4 TRACKING EVENT
       trackEvent('enrollment_success', {
         course_id: course.id,
         course_title: course.title,
@@ -753,7 +753,7 @@ export default function CourseDetail({
 }
 
 // ============================================================
-// SMALL UI COMPONENTS (unchanged from your original)
+// SMALL UI COMPONENTS (unchanged)
 // ============================================================
 
 function CourseStat({ icon: Icon, value, label }: { icon: any; value: string | number; label: string }) {
