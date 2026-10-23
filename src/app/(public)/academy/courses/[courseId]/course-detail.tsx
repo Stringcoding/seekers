@@ -1,10 +1,6 @@
 // src/app/(public)/academy/courses/[courseId]/course-detail.tsx
 //
 // CLIENT COMPONENT.
-//
-// Receives course, modules, initialEnrollment as props.
-// Only fetches user-specific data: reviews (public but nice to lazy-load),
-// and re-verifies enrollment on user change.
 
 'use client';
 
@@ -177,6 +173,11 @@ export default function CourseDetail({
   const { addError, addSuccess } = useToast();
   const { user, loading: authLoading } = useAuth();
 
+  // CRITICAL FIX: Force server component to refetch fresh data on mount
+  useEffect(() => {
+    router.refresh();
+  }, [router]);
+
   const supabase = useMemo(() => createClient(), []);
 
   const [enrollment, setEnrollment] = useState<Enrollment | null>(initialEnrollment);
@@ -192,7 +193,7 @@ export default function CourseDetail({
   const slug = course.slug;
 
   // ----------------------------------------------------------
-  // FETCH REVIEWS (lazy, public)
+  // FETCH REVIEWS
   // ----------------------------------------------------------
   useEffect(() => {
     let cancelled = false;
@@ -222,10 +223,10 @@ export default function CourseDetail({
   }, [course.id, supabase]);
 
   // ----------------------------------------------------------
-  // RE-CHECK ENROLLMENT (WAITS FOR AUTH TO LOAD)
+  // RE-CHECK ENROLLMENT IF AUTH LOADS LATE
   // ----------------------------------------------------------
   useEffect(() => {
-    if (authLoading) return; // <--- CRITICAL FIX: Wait for auth to resolve
+    if (authLoading) return;
     if (!user || enrollment) return;
 
     let cancelled = false;
@@ -379,14 +380,12 @@ export default function CourseDetail({
   // ----------------------------------------------------------
   return (
     <div className="min-h-screen bg-background">
-      {/* Ambient background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute left-1/2 top-0 h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-primary/5 blur-[130px]" />
         <div className="absolute right-0 top-1/3 h-[350px] w-[350px] rounded-full bg-blue-500/5 blur-[100px]" />
         <div className="absolute bottom-0 left-0 h-[350px] w-[350px] rounded-full bg-purple-500/5 blur-[100px]" />
       </div>
 
-      {/* Top nav */}
       <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between">
           <Link href="/academy/courses">
@@ -426,7 +425,6 @@ export default function CourseDetail({
         </div>
       </div>
 
-      {/* HERO */}
       <section className="relative mt-3 overflow-hidden border-y border-border/40 bg-gradient-to-b from-primary/[0.06] via-background to-background">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_390px]">
@@ -524,7 +522,6 @@ export default function CourseDetail({
         </div>
       </section>
 
-      {/* MAIN CONTENT */}
       <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
@@ -709,7 +706,6 @@ export default function CourseDetail({
         </div>
       </main>
 
-      {/* Mobile sticky CTA */}
       <div className="sticky bottom-0 z-40 border-t border-border/40 bg-background/95 p-3 backdrop-blur-xl lg:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-3">
           <div className="min-w-0 flex-1">
@@ -753,7 +749,7 @@ export default function CourseDetail({
 }
 
 // ============================================================
-// SMALL UI COMPONENTS (unchanged)
+// SMALL UI COMPONENTS
 // ============================================================
 
 function CourseStat({ icon: Icon, value, label }: { icon: any; value: string | number; label: string }) {
