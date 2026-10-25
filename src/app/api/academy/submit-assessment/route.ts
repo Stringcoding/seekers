@@ -94,11 +94,12 @@ export async function POST(request: NextRequest) {
     }
 
     // =============================================
-    // 2. Get correct answers
+    // 2. Get correct answers (UUIDs) AND options (Keys)
     // =============================================
 
     const questionIds = answers.map((a: any) => a.question_id);
     
+    // Fetch the correct answer UUIDs
     const { data: correctAnswers, error: correctError } = await supabaseAdmin
       .from('academy_question_answers')
       .select('question_id, correct_option_id')
@@ -116,6 +117,25 @@ export async function POST(request: NextRequest) {
       correctAnswers?.map(c => [c.question_id, c.correct_option_id]) || []
     );
 
+    // Fetch the options so we can match by ID or by Option Key (A, B, C, D)
+    const { data: allOptions, error: optionsError } = await supabaseAdmin
+      .from('academy_question_options')
+      .select('id, question_id, option_key')
+      .in('question_id', questionIds);
+
+    if (optionsError) {
+      console.error('Error fetching options:', optionsError);
+      return NextResponse.json(
+        { error: 'Failed to grade assessment' },
+        { status: 500 }
+      );
+    }
+
+    // Map: option_id -> { question_id, option_key }
+    const optionDetailsMap = new Map(
+      allOptions?.map(o => [o.id, { question_id: o.question_id, option_key: o.option_key }]) || []
+    );
+
     // =============================================
     // 3. Calculate score
     // =============================================
@@ -130,7 +150,25 @@ export async function POST(request: NextRequest) {
 
     for (const answer of answers) {
       const correctOptionId = correctMap.get(answer.question_id);
-      const isCorrect = correctOptionId === answer.selected_option_id;
+      const submittedOptionId = answer.selected_option_id;
+
+      let isCorrect = false;
+
+      if (submittedOptionId) {
+        // Check 1: Direct UUID match
+        if (correctOptionId === submittedOptionId) {
+          isCorrect = true;
+        } else {
+          // Check 2: Did the frontend send an option key (A, B, C) instead of UUID?
+          const correctDetails = optionDetailsMap.get(correctOptionId);
+          const submittedDetails = optionDetailsMap.get(submittedOptionId);
+
+          // Compare by option_key if both exist
+          if (correctDetails && submittedDetails && correctDetails.option_key === submittedDetails.option_key) {
+            isCorrect = true;
+          }
+        }
+      }
 
       // Get question points
       const { data: question } = await supabaseAdmin
@@ -145,7 +183,7 @@ export async function POST(request: NextRequest) {
       if (isCorrect) {
         earnedPoints += points;
         correctCount++;
-      } else if (answer.selected_option_id) {
+      } else if (submittedOptionId) {
         incorrectCount++;
       } else {
         skippedCount++;
@@ -154,8 +192,8 @@ export async function POST(request: NextRequest) {
       gradedAnswers.push({
         attempt_id: attempt_id,
         question_id: answer.question_id,
-        selected_option_id: answer.selected_option_id || null,
-        is_correct: isCorrect || false,
+        selected_option_id: submittedOptionId || null,
+        is_correct: isCorrect,
         answered_at: new Date().toISOString(),
       });
     }
@@ -538,7 +576,7 @@ function generateCredentialNumber(): string {
 }
 
 // =============================================
-// ROUTE CONFIG - Use individual exports instead of config object
+// ROUTE CONFIG
 // =============================================
 
 export const dynamic = 'force-dynamic';
