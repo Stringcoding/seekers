@@ -12,18 +12,13 @@ import {
   Building2,
   GraduationCap,
   Newspaper,
-  Sparkles,
   LogIn,
   UserPlus,
   ChevronRight,
   LayoutDashboard,
   LogOut,
-  Zap,
-  Globe,
   MapPin,
-  ChevronDown,
   Crown,
-  Target,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
@@ -34,15 +29,9 @@ import { formatCountryDisplay } from '@/lib/utils/country';
 export const Header = () => {
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
-  const { selectedCountry, selectedCountryFlag, selectedCountryName, isWorldwide } = useCountry();
+  const { selectedCountry, isWorldwide } = useCountry();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  // Prevent hydration mismatch
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Scroll detection for sticky header shadow and blur
   useEffect(() => {
@@ -71,7 +60,6 @@ export const Header = () => {
   }, [mobileMenuOpen]);
 
   const navItems = [
-    
     {
       href: '/contact',
       label: 'contact',
@@ -138,14 +126,6 @@ export const Header = () => {
   const handleSignOut = async () => {
     await signOut();
   };
-
-  // Get display country
-  const getDisplayCountry = () => {
-    if (isWorldwide) return '🌍 Worldwide';
-    return formatCountryDisplay(selectedCountry);
-  };
-
-  if (!mounted) return null;
 
   return (
     <>
@@ -241,8 +221,6 @@ export const Header = () => {
               <div className="hidden md:block">
                 <CountrySelector />
               </div>
-
-              {/* ❌ REMOVED: ThemeToggle */}
 
               <div className="hidden md:flex items-center gap-2.5 pl-3 border-l border-white/10 dark:border-white/5">
                 {loading ? (
