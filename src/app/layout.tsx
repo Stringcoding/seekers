@@ -69,7 +69,7 @@ export const metadata: Metadata = {
 
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon.ICO', sizes: 'any' },
       { url: '/Logoicon.svg', type: 'image/svg+xml' },
     ],
     apple: {
