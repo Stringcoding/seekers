@@ -1,4 +1,13 @@
 // src/app/(public)/jobs/[slug]/page.tsx
+//
+// SERVER COMPONENT.
+//
+// This file is responsible for:
+//   - Fetching the job server-side so its content is in the initial HTML
+//   - Generating per-job metadata (title, description, canonical, OG)
+//   - Returning HTTP 404 for missing/expired/unpublished jobs
+//   - Injecting JobPosting + BreadcrumbList JSON-LD
+//   - Delegating all interactivity to <JobDetail /> (client)
 
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -89,7 +98,7 @@ export interface RelatedJob {
 }
 
 // ============================================================
-// TYPE GUARDS
+// TYPE GUARDS FOR RAW SUPABASE ROWS
 // ============================================================
 
 interface RawCompanyRow {
@@ -219,6 +228,7 @@ async function fetchJobBySlug(slug: string) {
 
   const raw = jobData as unknown as RawJobRow;
 
+  // Categories
   const { data: categoryData } = await supabase
     .from('job_categories')
     .select('categories ( name )')
@@ -278,6 +288,9 @@ async function fetchJobBySlug(slug: string) {
     categories,
   };
 
+  // ----------------------------------------------------------
+  // RELATED JOBS
+  // ----------------------------------------------------------
   const { data: relatedData } = await supabase
     .from('jobs')
     .select(
@@ -349,19 +362,11 @@ async function fetchJobBySlug(slug: string) {
 // SCHEMA HELPERS
 // ============================================================
 
-/**
- * Sanitizes text by stripping existing block-level HTML tags 
- * (like <p>, <div>) to prevent malformed nested HTML in JSON-LD.
- */
 function sanitizeTextForSchema(text: string): string {
   if (!text) return '';
-  // Strip outer <p> or <div> tags if they exist, but keep inline formatting
   return text.replace(/<\/?(p|div)[^>]*>/gi, '').trim();
 }
 
-/**
- * Builds a rich, HTML-formatted description for Google JobPosting.
- */
 function buildSchemaDescription(job: Job): string {
   const parts: string[] = [];
   
@@ -499,13 +504,23 @@ export default async function JobDetailPage({
     ? employmentTypeMap[job.employment_type] || 'OTHER'
     : 'OTHER';
 
-  // 2. Safe Date Handling (Prevents RangeError and avoids fake data)
+  // 2. Safe Date Handling (Now includes 30-day fallback if DB has no expiry)
   const expirationDate = job.expires_at || job.application_deadline;
-  const parsedDate = expirationDate ? new Date(expirationDate) : null;
-  const validThrough =
-    parsedDate && !Number.isNaN(parsedDate.getTime())
-      ? parsedDate.toISOString()
-      : undefined;
+  let validThrough: string | undefined = undefined;
+
+  if (expirationDate) {
+    const parsedDate = new Date(expirationDate);
+    if (!Number.isNaN(parsedDate.getTime())) {
+      validThrough = parsedDate.toISOString();
+    }
+  } else if (job.posted_at) {
+    // If no expiration date exists, default to 30 days from the posted date
+    const fallbackDate = new Date(job.posted_at);
+    if (!Number.isNaN(fallbackDate.getTime())) {
+      fallbackDate.setDate(fallbackDate.getDate() + 30);
+      validThrough = fallbackDate.toISOString();
+    }
+  }
 
   // 3. Country Formatter
   const formatCountryForSchema = (code: string) => {
@@ -516,7 +531,7 @@ export default async function JobDetailPage({
     }
   };
 
-  // 4. Safe Salary Unit Mapping (Omits unknown/per-task)
+  // 4. Safe Salary Unit Mapping
   const salaryUnitMap: Record<string, string> = {
     hourly: 'HOUR',
     daily: 'DAY',
@@ -545,11 +560,10 @@ export default async function JobDetailPage({
         }
       : { '@type': 'Organization', name: 'Confidential' },
       
-    // Location Logic (Fixes fake locations and handles remote correctly)
+    // Location Logic
     ...(job.is_worldwide
       ? {
           jobLocationType: 'TELECOMMUTE',
-          // Omit applicantLocationRequirements for true worldwide jobs
         }
       : job.is_remote
         ? {
@@ -563,8 +577,7 @@ export default async function JobDetailPage({
                 }
               : {}),
           }
-        : // Only generate physical jobLocation if we actually have location data
-          (job.location && job.countries[0]
+        : (job.location && job.countries[0]
             ? {
                 jobLocation: {
                   '@type': 'Place',
@@ -577,7 +590,7 @@ export default async function JobDetailPage({
               }
             : {})),
           
-    // Salary Logic (Only generates data if the unit is known)
+    // Salary Logic
     ...((job.salary_min || job.salary_max) && unitText
       ? {
           baseSalary: {
