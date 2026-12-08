@@ -1,31 +1,11 @@
-// src/app/sitemap.ts
-//
-// Dynamic XML sitemap.
-//
-// Regenerates at most once per hour. Emits:
-//   - Static routes (homepage, listing pages)
-//   - Country-specific job hub pages (/jobs/[country])
-//   - Published, active, non-expired jobs
-//   - Published academy courses
-//   - Published blog posts (post_type = 'blog')
-//   - Published guides (post_type = 'guide')
-//   - Featured / described companies
-//   - Active categories
-//
-// Guards against emitting URLs with malformed slugs. If a row has
-// a missing, empty, or timestamp-polluted slug, it is skipped and
-// logged rather than emitted as a broken URL.
-
 import type { MetadataRoute } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { SITE_URL } from '@/lib/constants/site';
 
-// Regenerate at most once per hour.
 export const revalidate = 3600;
 
-// ============================================================
-// STATIC ROUTES
-// ============================================================
+// Strict global limit to prevent exceeding Google's 50,000 URL limit
+const MAX_TOTAL_URLS = 45_000; 
 
 const STATIC_ROUTES: MetadataRoute.Sitemap = [
   { url: `${SITE_URL}/`,                 changeFrequency: 'daily',   priority: 1.0 },
@@ -42,73 +22,89 @@ const STATIC_ROUTES: MetadataRoute.Sitemap = [
   { url: `${SITE_URL}/contact`,          changeFrequency: 'monthly', priority: 0.4 },
 ];
 
-// Hard cap to stay under Google's 50k-per-file limit
-const MAX_URLS_PER_TYPE = 45_000;
-
 // ============================================================
 // HELPERS
 // ============================================================
 
-/**
- * A slug is valid if it's a non-empty string containing only
- * URL-safe characters.
- *
- * Explicitly rejects:
- *   - ISO timestamps (2026-10-16T13:35:36.873006+00:00)
- *   - Spaces, colons, dots, plus signs
- *   - Anything that would create a machine-generated URL
- *
- * Invalid slugs are skipped AND logged so the source can be fixed.
- */
 function isValidSlug(slug: unknown): slug is string {
   if (typeof slug !== 'string') return false;
   if (slug.length === 0 || slug.length > 200) return false;
-
-  // Reject obvious timestamp patterns before the character-class check.
-  // Example offenders: "...-2026-10-16T13:35:36.873006+00:00"
   if (/[Tt]\d{2}:\d{2}:\d{2}/.test(slug)) {
     console.warn('[sitemap] Skipping timestamp-polluted slug:', slug);
     return false;
   }
-
-  // Only letters, digits, hyphens, underscores.
   return /^[a-z0-9\-_]+$/i.test(slug);
 }
 
-/** Build a stable lastModified ISO string, never undefined. */
-function pickLastModified(...dates: Array<string | null | undefined>): string {
+function pickLastModified(...dates: Array<string | null | undefined>): string | undefined {
   for (const d of dates) {
-    if (typeof d === 'string' && d.length > 0) return d;
+    if (typeof d === 'string' && d.length > 0) {
+      // Validate that the date string is actually parseable
+      const timestamp = new Date(d).getTime();
+      if (!Number.isNaN(timestamp)) {
+        return d;
+      }
+    }
   }
-  return new Date().toISOString();
+  return undefined;
+}
+
+/**
+ * Fetches ALL rows from a Supabase query by paginating using .range()
+ * This bypasses the default 1,000 row limit.
+ */
+async function fetchAllRows<T>(
+  supabase: any, 
+  table: string, 
+  selectQuery: string, 
+  filterFn: (q: any) => any,
+  limit: number
+): Promise<T[]> {
+  let allData: T[] = [];
+  let from = 0;
+  const pageSize = 1000;
+  let hasMore = true;
+
+  while (hasMore && allData.length < limit) {
+    const to = Math.min(from + pageSize - 1, limit - 1);
+    const query = filterFn(supabase.from(table).select(selectQuery)).range(from, to);
+    
+    const { data, error } = await query;
+
+    if (error) {
+      console.error(`[sitemap] Error fetching ${table}:`, error.message);
+      break;
+    }
+
+    if (data && data.length > 0) {
+      allData = [...allData, ...data];
+      from += pageSize;
+      if (data.length < pageSize) hasMore = false; // Reached the end
+    } else {
+      hasMore = false;
+    }
+  }
+
+  return allData;
 }
 
 // ============================================================
-// SITEMAP
+// SITEMAP GENERATION
 // ============================================================
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient();
   const now = new Date().toISOString();
 
-  // ----------------------------------------------------------
-  // JOBS
-  // ----------------------------------------------------------
-  const { data: jobs, error: jobsError } = await supabase
-    .from('jobs')
-    .select('slug, posted_at, updated_at, expires_at')
-    .eq('status', 'published')
-    .eq('is_active', true)
-    .is('deleted_at', null)
-    .or(`expires_at.is.null,expires_at.gt.${now}`)
-    .order('posted_at', { ascending: false })
-    .limit(MAX_URLS_PER_TYPE);
+  // 1. JOBS (Limit 20,000 to leave room for other content)
+  const jobs = await fetchAllRows<any>(
+    supabase, 'jobs', 'slug, posted_at, updated_at, expires_at',
+    (q) => q.eq('status', 'published').eq('is_active', true).is('deleted_at', null)
+             .or(`expires_at.is.null,expires_at.gt.${now}`).order('posted_at', { ascending: false }),
+    20000
+  );
 
-  if (jobsError) {
-    console.error('[sitemap] jobs query failed:', jobsError.message, jobsError.code);
-  }
-
-  const jobRoutes: MetadataRoute.Sitemap = (jobs ?? [])
+  const jobRoutes: MetadataRoute.Sitemap = jobs
     .filter((job) => isValidSlug(job.slug))
     .map((job) => ({
       url: `${SITE_URL}/jobs/${job.slug}`,
@@ -117,52 +113,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     }));
 
-  // ----------------------------------------------------------
-  // COUNTRY HUBS  (/jobs/[country])
-  // ----------------------------------------------------------
-  // Only emits pages for countries that the platform actually
-  // supports. Gracefully skips if the table doesn't exist yet.
-  let countryRoutes: MetadataRoute.Sitemap = [];
-  {
-    const { data: countries, error: countriesError } = await supabase
-      .from('countries')
-      .select('slug, updated_at, is_active')
-      .eq('is_active', true)
-      .limit(1_000);
+  // 2. COUNTRY HUBS (Fixed URL Collision)
+  const countries = await fetchAllRows<any>(
+    supabase, 'countries', 'slug, updated_at',
+    (q) => q.eq('is_active', true),
+    1000
+  );
 
-    if (countriesError) {
-      // Not fatal — table may not exist yet. Log quietly.
-      console.warn(
-        '[sitemap] countries query skipped:',
-        countriesError.message,
-      );
-    } else {
-      countryRoutes = (countries ?? [])
-        .filter((c) => isValidSlug(c.slug))
-        .map((c) => ({
-          url: `${SITE_URL}/jobs/${c.slug}`,
-          lastModified: pickLastModified(c.updated_at),
-          changeFrequency: 'daily' as const,
-          priority: 0.8,
-        }));
-    }
-  }
+  const countryRoutes: MetadataRoute.Sitemap = countries
+    .filter((c) => isValidSlug(c.slug))
+    .map((c) => ({
+      url: `${SITE_URL}/jobs/country/${c.slug}`, // <--- FIXED: No longer conflicts with jobs/[slug]
+      lastModified: pickLastModified(c.updated_at),
+      changeFrequency: 'daily' as const,
+      priority: 0.8,
+    }));
 
-  // ----------------------------------------------------------
-  // ACADEMY COURSES
-  // ----------------------------------------------------------
-  const { data: courses, error: coursesError } = await supabase
-    .from('academy_courses')
-    .select('slug, updated_at, created_at')
-    .eq('status', 'published')
-    .order('updated_at', { ascending: false })
-    .limit(MAX_URLS_PER_TYPE);
+  // 3. ACADEMY COURSES (Limit 5,000)
+  const courses = await fetchAllRows<any>(
+    supabase, 'academy_courses', 'slug, updated_at, created_at',
+    (q) => q.eq('status', 'published').order('updated_at', { ascending: false }),
+    5000
+  );
 
-  if (coursesError) {
-    console.error('[sitemap] academy_courses query failed:', coursesError.message, coursesError.code);
-  }
-
-  const courseRoutes: MetadataRoute.Sitemap = (courses ?? [])
+  const courseRoutes: MetadataRoute.Sitemap = courses
     .filter((course) => isValidSlug(course.slug))
     .map((course) => ({
       url: `${SITE_URL}/academy/courses/${course.slug}`,
@@ -171,23 +145,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     }));
 
-  // ----------------------------------------------------------
-  // BLOG POSTS
-  // ----------------------------------------------------------
-  const { data: posts, error: postsError } = await supabase
-    .from('blog_posts')
-    .select('slug, updated_at, published_at, post_type')
-    .eq('is_published', true)
-    .is('deleted_at', null)
-    .eq('post_type', 'blog')
-    .order('published_at', { ascending: false })
-    .limit(MAX_URLS_PER_TYPE);
+  // 4. BLOG POSTS (Limit 5,000)
+  const posts = await fetchAllRows<any>(
+    supabase, 'blog_posts', 'slug, updated_at, published_at',
+    (q) => q.eq('is_published', true).is('deleted_at', null).eq('post_type', 'blog').order('published_at', { ascending: false }),
+    5000
+  );
 
-  if (postsError) {
-    console.error('[sitemap] blog_posts query failed:', postsError.message, postsError.code);
-  }
-
-  const blogRoutes: MetadataRoute.Sitemap = (posts ?? [])
+  const blogRoutes: MetadataRoute.Sitemap = posts
     .filter((post) => isValidSlug(post.slug))
     .map((post) => ({
       url: `${SITE_URL}/blog/${post.slug}`,
@@ -196,23 +161,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }));
 
-  // ----------------------------------------------------------
-  // GUIDES (blog_posts with post_type = 'guide')
-  // ----------------------------------------------------------
-  const { data: guides, error: guidesError } = await supabase
-    .from('blog_posts')
-    .select('slug, updated_at, published_at')
-    .eq('is_published', true)
-    .is('deleted_at', null)
-    .eq('post_type', 'guide')
-    .order('published_at', { ascending: false })
-    .limit(MAX_URLS_PER_TYPE);
+  // 5. GUIDES (Limit 5,000)
+  const guides = await fetchAllRows<any>(
+    supabase, 'blog_posts', 'slug, updated_at, published_at',
+    (q) => q.eq('is_published', true).is('deleted_at', null).eq('post_type', 'guide').order('published_at', { ascending: false }),
+    5000
+  );
 
-  if (guidesError) {
-    console.error('[sitemap] guides query failed:', guidesError.message, guidesError.code);
-  }
-
-  const guideRoutes: MetadataRoute.Sitemap = (guides ?? [])
+  const guideRoutes: MetadataRoute.Sitemap = guides
     .filter((guide) => isValidSlug(guide.slug))
     .map((guide) => ({
       url: `${SITE_URL}/guides/${guide.slug}`,
@@ -221,22 +177,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }));
 
-  // ----------------------------------------------------------
-  // COMPANIES (featured or with description)
-  // ----------------------------------------------------------
-  const { data: companies, error: companiesError } = await supabase
-    .from('companies')
-    .select('slug, updated_at, created_at, is_featured, description')
-    .is('deleted_at', null)
-    .or('is_featured.eq.true,description.not.is.null')
-    .order('updated_at', { ascending: false })
-    .limit(10_000);
+  // 6. COMPANIES (Limit 5,000)
+  const companies = await fetchAllRows<any>(
+    supabase, 'companies', 'slug, updated_at, created_at',
+    (q) => q.is('deleted_at', null).or('is_featured.eq.true,description.not.is.null').order('updated_at', { ascending: false }),
+    5000
+  );
 
-  if (companiesError) {
-    console.error('[sitemap] companies query failed:', companiesError.message, companiesError.code);
-  }
-
-  const companyRoutes: MetadataRoute.Sitemap = (companies ?? [])
+  const companyRoutes: MetadataRoute.Sitemap = companies
     .filter((company) => isValidSlug(company.slug))
     .map((company) => ({
       url: `${SITE_URL}/companies/${company.slug}`,
@@ -245,34 +193,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.5,
     }));
 
-  // ----------------------------------------------------------
-  // CATEGORIES
-  // ----------------------------------------------------------
-  const { data: categories, error: categoriesError } = await supabase
-    .from('categories')
-    .select('slug, created_at')
-    .eq('is_active', true)
-    .limit(1_000);
+  // 7. CATEGORIES (Limit 1,000)
+  const categories = await fetchAllRows<any>(
+    supabase, 'categories', 'slug, created_at',
+    (q) => q.eq('is_active', true),
+    1000
+  );
 
-  if (categoriesError) {
-    console.error('[sitemap] categories query failed:', categoriesError.message, categoriesError.code);
-  }
-
-  const categoryRoutes: MetadataRoute.Sitemap = (categories ?? [])
+  const categoryRoutes: MetadataRoute.Sitemap = categories
     .filter((category) => isValidSlug(category.slug))
     .map((category) => ({
-      url: `${SITE_URL}/categories/${category.slug}`,
+      url: `${SITE_URL}/categories/${category.slug}`, 
       lastModified: pickLastModified(category.created_at),
       changeFrequency: 'weekly' as const,
       priority: 0.5,
     }));
 
   // ----------------------------------------------------------
-  // COMBINE
+  // COMBINE & DEDUPLICATE
   // ----------------------------------------------------------
-  const allRoutes: MetadataRoute.Sitemap = [
+  const combinedRoutes = [
     ...STATIC_ROUTES,
-    ...countryRoutes,   // ← NEW
+    ...countryRoutes,
     ...jobRoutes,
     ...courseRoutes,
     ...blogRoutes,
@@ -281,5 +223,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...categoryRoutes,
   ];
 
-  return allRoutes;
+  // Deduplicate URLs to prevent collision issues
+  const uniqueRoutesMap = new Map();
+  for (const route of combinedRoutes) {
+    uniqueRoutesMap.set(route.url, route);
+  }
+  
+  const finalRoutes = Array.from(uniqueRoutesMap.values());
+
+  // Enforce the hard 50k Google limit
+  return finalRoutes.slice(0, MAX_TOTAL_URLS);
 }
