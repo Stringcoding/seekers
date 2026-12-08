@@ -552,18 +552,16 @@ export default async function JobDetailPage({
         }
       : { '@type': 'Organization', name: 'Confidential' },
       
-    // Location Logic (Respecting chk_jobs_eligibility DB constraint)
+    // Location Logic
     ...(job.is_worldwide
       ? {
           jobLocationType: 'TELECOMMUTE',
-          // For worldwide jobs, the DB prevents specific countries.
-          // We provide a generic physical location to satisfy Google's strict validator.
           jobLocation: {
             '@type': 'Place',
             address: {
               '@type': 'PostalAddress',
               addressLocality: 'Global',
-              addressCountry: 'US', // Platform HQ country fallback
+              addressCountry: 'US', 
             },
           },
         }
@@ -622,18 +620,26 @@ export default async function JobDetailPage({
     ],
   };
 
+  // Safe JSON stringification to prevent unescaped newlines from breaking the HTML parser
+  const safeStringify = (obj: any) => {
+    return JSON.stringify(obj)
+      .replace(/</g, '\\u003c')
+      .replace(/\n/g, '\\n')
+      .replace(/\r/g, '\\r');
+  };
+
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ 
-          __html: JSON.stringify(jobPostingSchema).replace(/</g, '\\u003c') 
+          __html: safeStringify(jobPostingSchema) 
         }}
       />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ 
-          __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c') 
+          __html: safeStringify(breadcrumbSchema) 
         }}
       />
       <JobDetail job={job} relatedJobs={relatedJobs} />
