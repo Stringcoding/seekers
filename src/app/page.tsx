@@ -1122,38 +1122,7 @@ export default async function HomePage({ searchParams }: PageProps) {
         </div>
       </section>
 
-      {/* NEWSLETTER */}
-      <section className="border-t border-blue-100/60 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-          <div className="mx-auto max-w-3xl rounded-3xl border border-blue-100 bg-blue-50/20 p-7 text-center shadow-sm sm:p-10">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
-              <Mail className="h-5 w-5" />
-            </div>
-            <p className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-blue-600">
-              AI INTELLIGENCE DISPATCH
-            </p>
-            <h2 className="mt-2 text-2xl font-black tracking-tight text-gray-900 sm:text-3xl">
-              Don&apos;t miss the next opportunity.
-            </h2>
-            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-gray-600">
-              Get new AI jobs, useful resources and marketplace updates delivered directly to your inbox.
-            </p>
-
-            <div className="mx-auto mt-6 flex max-w-lg flex-col gap-2 sm:flex-row">
-              <input
-                type="email"
-                placeholder="you@example.com"
-                aria-label="Email address"
-                className="h-11 min-w-0 flex-1 rounded-xl border border-blue-200 bg-white px-4 text-sm font-medium outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/10"
-              />
-              <Button className="h-11 rounded-xl bg-blue-600 px-5 text-xs font-black text-white hover:bg-blue-700 shadow-sm">
-                Subscribe <Rocket className="ml-2 h-3.5 w-3.5" />
-              </Button>
-            </div>
-            <p className="mt-3 text-[10px] text-gray-500">No spam. Only useful AI opportunities.</p>
-          </div>
-        </div>
-      </section>
+      
     </main>
   );
 }
