@@ -1,632 +1,239 @@
-// src/app/(public)/jobs/[slug]/page.tsx
-//
-// SERVER COMPONENT.
-//
-// This file is responsible for:
-//   - Fetching the job server-side so its content is in the initial HTML
-//   - Generating per-job metadata (title, description, canonical, OG)
-//   - Returning HTTP 404 for missing/expired/unpublished jobs
-//   - Injecting JobPosting + BreadcrumbList JSON-LD
-//   - Delegating all interactivity to <JobDetail /> (client)
-//
-// It does NOT contain any 'use client' directives. It does NOT use
-// useEffect, useState, or browser APIs.
-
-import { notFound } from 'next/navigation';
-import type { Metadata } from 'next';
+import type { MetadataRoute } from 'next';
 import { createClient } from '@/lib/supabase/server';
-import { SITE_URL, SITE_NAME, SITE_OG_IMAGE } from '@/lib/constants/site';
-import { resolveMetadata } from '@/lib/seo/resolve-metadata';
+import { SITE_URL } from '@/lib/constants/site';
 
-import JobDetail from './job-detail';
+// Regenerate at most once per hour.
+export const revalidate = 3600;
 
-// ============================================================
-// TYPES (shared with client component)
-// ============================================================
+// Strict global limit to prevent exceeding Google's 50,000 URL limit
+const MAX_TOTAL_URLS = 45_000; 
 
-export interface Company {
-  id: string;
-  name: string;
-  slug: string;
-  logo_url: string | null;
-  description: string | null;
-  website_url: string | null;
-  is_verified: boolean;
-  headquarters: string | null;
-  company_size: string | null;
-  founded_year: number | null;
-  countries_accepted: string[];
-  referral_program: string | null;
-}
-
-export interface Job {
-  id: string;
-  title: string;
-  slug: string;
-  description: string;
-  requirements: string;
-  responsibilities: string;
-  benefits: string;
-  location: string | null;
-  is_remote: boolean;
-  is_worldwide: boolean;
-  employment_type: string;
-  salary_min: number | null;
-  salary_max: number | null;
-  salary_currency: string | null;
-  salary_type: string | null;
-  experience_level: string | null;
-  is_featured: boolean;
-  is_urgent: boolean;
-  posted_at: string;
-  views: number;
-  application_count: number;
-  countries: string[];
-  required_skills: string[];
-  referral_url: string | null;
-  application_url: string | null;
-  expires_at: string | null;
-  application_deadline: string | null;
-  estimated_application_time: number | null;
-  project_type: string | null;
-  duration: string | null;
-  payment_type: string | null;
-  reference_id: string | null;
-  posted_by: string | null;
-  category_array: string[];
-  status: string | null;
-  company: Company | null;
-  categories: string[];
-}
-
-export interface RelatedJob {
-  id: string;
-  title: string;
-  slug: string;
-  company: string;
-  description: string | null;
-  salary: string;
-  salary_min: number | null;
-  salary_max: number | null;
-  salary_currency: string | null;
-  salary_type: string | null;
-  is_remote: boolean;
-  is_worldwide: boolean;
-  employment_type: string;
-  is_featured: boolean;
-  posted_at: string;
-  application_count: number;
-  categories: string[];
-  countries: string[];
-}
+const STATIC_ROUTES: MetadataRoute.Sitemap = [
+  { url: `${SITE_URL}/`,                    changeFrequency: 'daily',   priority: 1.0 },
+  { url: `${SITE_URL}/jobs`,                changeFrequency: 'hourly',  priority: 0.9 },
+  { url: `${SITE_URL}/jobs/worldwide`,      changeFrequency: 'daily',   priority: 0.8 },
+  { url: `${SITE_URL}/full-time-roles`,     changeFrequency: 'daily',   priority: 0.7 },
+  { url: `${SITE_URL}/one-time-gigs`,       changeFrequency: 'daily',   priority: 0.7 },
+  { url: `${SITE_URL}/academy`,             changeFrequency: 'weekly',  priority: 0.8 },
+  { url: `${SITE_URL}/academy/courses`,     changeFrequency: 'weekly',  priority: 0.8 },
+  { url: `${SITE_URL}/blog`,                changeFrequency: 'daily',   priority: 0.7 },
+  { url: `${SITE_URL}/guides`,              changeFrequency: 'weekly',  priority: 0.7 },
+  { url: `${SITE_URL}/companies`,           changeFrequency: 'weekly',  priority: 0.6 },
+  { url: `${SITE_URL}/about`,               changeFrequency: 'monthly', priority: 0.4 },
+  { url: `${SITE_URL}/contact`,             changeFrequency: 'monthly', priority: 0.4 },
+  // Added Legal Pages as per the SEO review
+  { url: `${SITE_URL}/privacy-policy`,      changeFrequency: 'yearly',  priority: 0.2 },
+  { url: `${SITE_URL}/terms-of-service`,    changeFrequency: 'yearly',  priority: 0.2 },
+];
 
 // ============================================================
-// TYPE GUARDS FOR RAW SUPABASE ROWS
+// HELPERS
 // ============================================================
 
-interface RawCompanyRow {
-  id: string;
-  name: string;
-  slug: string;
-  logo_url: string | null;
-  description: string | null;
-  website_url: string | null;
-  is_verified: boolean | null;
-  headquarters: string | null;
-  company_size: string | null;
-  founded_year: number | null;
-  countries_accepted: string[] | null;
-  referral_program: string | null;
-}
-
-interface RawJobRow {
-  id: string;
-  title: string;
-  slug: string;
-  description: string | null;
-  requirements: string | null;
-  responsibilities: string | null;
-  benefits: string | null;
-  location: string | null;
-  is_remote: boolean | null;
-  is_worldwide: boolean | null;
-  employment_type: string | null;
-  salary_min: number | null;
-  salary_max: number | null;
-  salary_currency: string | null;
-  salary_type: string | null;
-  experience_level: string | null;
-  is_featured: boolean | null;
-  is_urgent: boolean | null;
-  posted_at: string;
-  views_count: number | null;
-  applications_count: number | null;
-  countries: string[] | null;
-  required_skills: string[] | null;
-  referral_url: string | null;
-  application_url: string | null;
-  expires_at: string | null;
-  application_deadline: string | null;
-  estimated_application_time: number | null;
-  project_type: string | null;
-  duration: string | null;
-  payment_type: string | null;
-  reference_id: string | null;
-  posted_by: string | null;
-  category: string[] | null;
-  status: string | null;
-  company_id: string | null;
-  companies: RawCompanyRow | RawCompanyRow[] | null;
-}
-
-// ============================================================
-// NORMALIZERS
-// ============================================================
-
-function normalizeCompany(raw: RawCompanyRow | null): Company | null {
-  if (!raw) return null;
-  return {
-    id: raw.id,
-    name: raw.name,
-    slug: raw.slug,
-    logo_url: raw.logo_url,
-    description: raw.description,
-    website_url: raw.website_url,
-    is_verified: raw.is_verified ?? false,
-    headquarters: raw.headquarters,
-    company_size: raw.company_size,
-    founded_year: raw.founded_year,
-    countries_accepted: raw.countries_accepted ?? [],
-    referral_program: raw.referral_program,
-  };
-}
-
-function getCompanyFromRaw(
-  raw: RawCompanyRow | RawCompanyRow[] | null,
-): RawCompanyRow | null {
-  if (!raw) return null;
-  return Array.isArray(raw) ? (raw[0] ?? null) : raw;
-}
-
-// ============================================================
-// SERVER-SIDE DATA FETCH
-// ============================================================
-
-async function fetchJobBySlug(slug: string) {
-  const supabase = await createClient();
-  const now = new Date().toISOString();
-
-  const { data: jobData, error: jobError } = await supabase
-    .from('jobs')
-    .select(
-      `
-        id, title, slug, description, requirements, responsibilities, benefits,
-        location, is_remote, is_worldwide, employment_type,
-        salary_min, salary_max, salary_currency, salary_type, experience_level,
-        is_featured, is_urgent, posted_at, views_count, applications_count,
-        countries, required_skills, referral_url, application_url,
-        expires_at, application_deadline, estimated_application_time,
-        project_type, duration, payment_type, reference_id,
-        posted_by, category, status, company_id,
-        companies (
-          id, name, slug, logo_url, description, website_url, is_verified,
-          headquarters, company_size, founded_year, countries_accepted, referral_program
-        )
-      `,
-    )
-    .eq('slug', slug)
-    .eq('status', 'published')
-    .eq('is_active', true)
-    .is('deleted_at', null)
-    .or(`expires_at.is.null,expires_at.gt.${now}`)
-    .maybeSingle();
-
-  if (jobError) {
-    console.error('[job-detail] Supabase error:', jobError);
-    return null;
+function isValidSlug(slug: unknown): slug is string {
+  if (typeof slug !== 'string') return false;
+  if (slug.length === 0 || slug.length > 200) return false;
+  if (/[Tt]\d{2}:\d{2}:\d{2}/.test(slug)) {
+    console.warn('[sitemap] Skipping timestamp-polluted slug:', slug);
+    return false;
   }
-  if (!jobData) {
-    return null;
-  }
-
-  const raw = jobData as unknown as RawJobRow;
-
-  // Categories
-  const { data: categoryData } = await supabase
-    .from('job_categories')
-    .select('categories ( name )')
-    .eq('job_id', raw.id)
-    .eq('categories.is_active', true);
-
-  const categories =
-    (categoryData ?? [])
-      .map((item) => {
-        const rel = (item as { categories: { name: string } | { name: string }[] | null }).categories;
-        if (!rel) return null;
-        if (Array.isArray(rel)) return rel[0]?.name ?? null;
-        return rel.name;
-      })
-      .filter((name): name is string => Boolean(name));
-
-  const rawCompany = getCompanyFromRaw(raw.companies);
-  const company = normalizeCompany(rawCompany);
-
-  const job: Job = {
-    id: raw.id,
-    title: raw.title,
-    slug: raw.slug,
-    description: raw.description ?? '',
-    requirements: raw.requirements ?? '',
-    responsibilities: raw.responsibilities ?? '',
-    benefits: raw.benefits ?? '',
-    location: raw.location,
-    is_remote: raw.is_remote ?? true,
-    is_worldwide: raw.is_worldwide ?? false,
-    employment_type: raw.employment_type ?? 'contract',
-    salary_min: raw.salary_min,
-    salary_max: raw.salary_max,
-    salary_currency: raw.salary_currency ?? 'USD',
-    salary_type: raw.salary_type,
-    experience_level: raw.experience_level,
-    is_featured: raw.is_featured ?? false,
-    is_urgent: raw.is_urgent ?? false,
-    posted_at: raw.posted_at,
-    views: raw.views_count ?? 0,
-    application_count: raw.applications_count ?? 0,
-    countries: raw.countries ?? [],
-    required_skills: raw.required_skills ?? [],
-    referral_url: raw.referral_url,
-    application_url: raw.application_url,
-    expires_at: raw.expires_at,
-    application_deadline: raw.application_deadline,
-    estimated_application_time: raw.estimated_application_time,
-    project_type: raw.project_type,
-    duration: raw.duration,
-    payment_type: raw.payment_type,
-    reference_id: raw.reference_id,
-    posted_by: raw.posted_by,
-    category_array: raw.category ?? [],
-    status: raw.status,
-    company,
-    categories,
-  };
-
-  // ----------------------------------------------------------
-  // RELATED JOBS
-  // ----------------------------------------------------------
-  const { data: relatedData } = await supabase
-    .from('jobs')
-    .select(
-      `
-        id, title, slug, description, salary_min, salary_max,
-        salary_currency, salary_type, is_remote, is_worldwide,
-        employment_type, is_featured, posted_at, applications_count,
-        countries, companies ( name )
-      `,
-    )
-    .eq('status', 'published')
-    .eq('is_active', true)
-    .is('deleted_at', null)
-    .or(`expires_at.is.null,expires_at.gt.${now}`)
-    .neq('id', raw.id)
-    .order('posted_at', { ascending: false })
-    .limit(8);
-
-  const relatedJobs: RelatedJob[] = (relatedData ?? []).map((r) => {
-    const row = r as unknown as {
-      id: string;
-      title: string;
-      slug: string;
-      description: string | null;
-      salary_min: number | null;
-      salary_max: number | null;
-      salary_currency: string | null;
-      salary_type: string | null;
-      is_remote: boolean | null;
-      is_worldwide: boolean | null;
-      employment_type: string | null;
-      is_featured: boolean | null;
-      posted_at: string;
-      applications_count: number | null;
-      countries: string[] | null;
-      companies: { name: string } | { name: string }[] | null;
-    };
-
-    const relCompany = Array.isArray(row.companies)
-      ? row.companies[0]
-      : row.companies;
-
-    return {
-      id: row.id,
-      title: row.title,
-      slug: row.slug,
-      company: relCompany?.name ?? 'Unknown',
-      description: row.description,
-      salary: '',
-      salary_min: row.salary_min,
-      salary_max: row.salary_max,
-      salary_currency: row.salary_currency ?? 'USD',
-      salary_type: row.salary_type,
-      is_remote: row.is_remote ?? false,
-      is_worldwide: row.is_worldwide ?? false,
-      employment_type: row.employment_type ?? 'contract',
-      is_featured: row.is_featured ?? false,
-      posted_at: row.posted_at,
-      application_count: row.applications_count ?? 0,
-      categories: [],
-      countries: row.countries ?? [],
-    };
-  });
-
-  return { job, relatedJobs, currentCountry: null };
+  return /^[a-z0-9\-_]+$/i.test(slug);
 }
 
-// ============================================================
-// SCHEMA HELPERS
-// ============================================================
+function pickLastModified(...dates: Array<string | null | undefined>): string | undefined {
+  for (const d of dates) {
+    if (typeof d === 'string' && d.length > 0) {
+      const timestamp = new Date(d).getTime();
+      if (!Number.isNaN(timestamp)) {
+        return d;
+      }
+    }
+  }
+  return undefined; // Let Google decide if no valid date exists
+}
 
 /**
- * Builds a rich, HTML-formatted description for Google JobPosting.
- * Google recommends including responsibilities, qualifications, etc., 
- * and requires it to be valid HTML.
+ * Fetches ALL rows from a Supabase query by paginating using .range()
+ * This bypasses the default 1,000 row limit.
  */
-function buildSchemaDescription(job: Job): string {
-  const parts: string[] = [];
-  
-  if (job.description) parts.push(`<h2>Description</h2><p>${job.description}</p>`);
-  if (job.responsibilities) parts.push(`<h2>Responsibilities</h2><p>${job.responsibilities}</p>`);
-  if (job.requirements) parts.push(`<h2>Requirements</h2><p>${job.requirements}</p>`);
-  if (job.benefits) parts.push(`<h2>Benefits</h2><p>${job.benefits}</p>`);
-  
-  // Fallback to title if all fields are empty
-  return parts.length > 0 ? parts.join('') : `<p>${job.title}</p>`;
+async function fetchAllRows<T>(
+  supabase: any, 
+  table: string, 
+  selectQuery: string, 
+  filterFn: (q: any) => any,
+  limit: number
+): Promise<T[]> {
+  let allData: T[] = [];
+  let from = 0;
+  const pageSize = 1000;
+  let hasMore = true;
+
+  while (hasMore && allData.length < limit) {
+    const to = Math.min(from + pageSize - 1, limit - 1);
+    const query = filterFn(supabase.from(table).select(selectQuery)).range(from, to);
+    
+    const { data, error } = await query;
+
+    if (error) {
+      console.error(`[sitemap] Error fetching ${table}:`, error.message);
+      break;
+    }
+
+    if (data && data.length > 0) {
+      allData = [...allData, ...data];
+      from += pageSize;
+      if (data.length < pageSize) hasMore = false; 
+    } else {
+      hasMore = false;
+    }
+  }
+
+  return allData;
 }
 
 // ============================================================
-// METADATA
+// SITEMAP GENERATION
 // ============================================================
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}): Promise<Metadata> {
-  const { slug } = await params;
 
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient();
   const now = new Date().toISOString();
 
-  // Load the job to build the content-derived fallback
-  const { data } = await supabase
-    .from('jobs')
-    .select(
-      'title, description, company_id, employment_type, location, is_remote, is_worldwide, companies ( name )',
-    )
-    .eq('slug', slug)
-    .eq('status', 'published')
-    .eq('is_active', true)
-    .is('deleted_at', null)
-    .or(`expires_at.is.null,expires_at.gt.${now}`)
-    .maybeSingle();
-
-  if (!data) {
-    return {
-      title: 'Job not found',
-      robots: { index: false, follow: false },
-    };
-  }
-
-  const row = data as unknown as {
-    title: string;
-    description: string | null;
-    employment_type: string | null;
-    location: string | null;
-    is_remote: boolean | null;
-    is_worldwide: boolean | null;
-    companies: { name: string } | { name: string }[] | null;
-  };
-
-  const relCompany = Array.isArray(row.companies) ? row.companies[0] : row.companies;
-  const companyName = relCompany?.name ?? '';
-
-  const locationSuffix = row.is_worldwide
-    ? 'Worldwide'
-    : row.is_remote
-      ? 'Remote'
-      : row.location || '';
-
-  const contentTitle = row.title;
-  const cleanDescription = (row.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 155);
-  const contentDescription = companyName
-    ? `${companyName} is hiring for ${row.title}. ${cleanDescription}`.slice(0, 160)
-    : cleanDescription || 'Explore this AI job opportunity on AI Seeker.';
-
-  // Resolve via the SEO admin system
-  const resolved = await resolveMetadata({
-    path: `/jobs/${slug}`,
-    contentMetadata: {
-      title: contentTitle,
-      description: contentDescription,
-    },
-  });
-
-  const canonical = resolved.canonical ?? `${SITE_URL}/jobs/${slug}`;
-
-  return {
-    title: resolved.title ?? contentTitle,
-    description: resolved.description ?? contentDescription,
-    alternates: { canonical },
-    robots: {
-      index: resolved.robotsIndex,
-      follow: resolved.robotsFollow,
-    },
-    openGraph: {
-      title: resolved.ogTitle ?? resolved.title ?? contentTitle,
-      description: resolved.ogDescription ?? resolved.description ?? contentDescription,
-      url: canonical,
-      type: 'website',
-      ...(resolved.ogImage ? { images: [{ url: resolved.ogImage }] } : {}),
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: resolved.ogTitle ?? resolved.title ?? contentTitle,
-      description: resolved.ogDescription ?? resolved.description ?? contentDescription,
-      ...(resolved.ogImage ? { images: [resolved.ogImage] } : {}),
-    },
-  };
-}
-
-// ============================================================
-// REVALIDATION
-// ============================================================
-
-export const revalidate = 300;
-
-// ============================================================
-// PAGE
-// ============================================================
-
-export default async function JobDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
-
-  const result = await fetchJobBySlug(slug);
-
-  if (!result) {
-    // Returns HTTP 404 — the correct signal to search engines.
-    notFound();
-  }
-
-  const { job, relatedJobs } = result;
-
-  // ----------------------------------------------------------
-  // JSON-LD PREPARATION
-  // ----------------------------------------------------------
-
-  // 1. Employment Type Mapping (Matches your exact DB values)
-  const employmentTypeMap: Record<string, string> = {
-    'full-time': 'FULL_TIME',
-    'part-time': 'PART_TIME',
-    'contract': 'CONTRACTOR',
-  };
-  const schemaEmploymentType = job.employment_type 
-    ? employmentTypeMap[job.employment_type] || 'OTHER'
-    : 'OTHER';
-
-  // 2. Date Safety (Prevents Google schema errors if expiry is missing)
-  const validThroughDate = job.expires_at || job.application_deadline 
-    ? new Date(job.expires_at || job.application_deadline!).toISOString()
-    : new Date(new Date(job.posted_at).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
-
-  // 3. Country Formatter for Google Schema
-  const formatCountryForSchema = (code: string) => {
-    try {
-      return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code;
-    } catch {
-      return code;
-    }
-  };
-
-  // 4. Construct JobPosting Schema
-  const jobPostingSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'JobPosting',
-    title: job.title,
-    description: buildSchemaDescription(job),
-    datePosted: job.posted_at,
-    validThrough: validThroughDate,
-    employmentType: schemaEmploymentType,
-    
-    hiringOrganization: job.company
-      ? {
-          '@type': 'Organization',
-          name: job.company.name,
-          ...(job.company.website_url ? { sameAs: job.company.website_url } : {}),
-          ...(job.company.logo_url ? { logo: job.company.logo_url } : {}),
-        }
-      : { '@type': 'Organization', name: 'Confidential' },
-      
-    // Location Logic (Worldwide vs Remote with specific countries vs On-site)
-    ...(job.is_worldwide
-      ? {
-          jobLocationType: 'TELECOMMUTE',
-          // Note: No applicantLocationRequirements needed for truly worldwide jobs
-        }
-      : job.is_remote
-        ? {
-            jobLocationType: 'TELECOMMUTE',
-            ...(job.countries.length > 0
-              ? {
-                  applicantLocationRequirements: job.countries.map((code) => ({
-                    '@type': 'Country',
-                    name: formatCountryForSchema(code),
-                  })),
-                }
-              : {}),
-          }
-        : {
-            jobLocation: {
-              '@type': 'Place',
-              address: {
-                '@type': 'PostalAddress',
-                addressLocality: job.location || 'Remote',
-                addressCountry: job.countries[0] || 'US',
-              },
-            },
-          }),
-          
-    // Salary Logic (Safely maps your exact DB values, omits unknown unitText)
-    ...(job.salary_min || job.salary_max
-      ? {
-          baseSalary: {
-            '@type': 'MonetaryAmount',
-            currency: job.salary_currency ?? 'USD',
-            value: {
-              '@type': 'QuantitativeValue',
-              ...(job.salary_min ? { minValue: job.salary_min } : {}),
-              ...(job.salary_max ? { maxValue: job.salary_max } : {}),
-              ...(job.salary_type === 'hourly' 
-                ? { unitText: 'HOUR' } 
-                : job.salary_type === 'yearly' 
-                  ? { unitText: 'YEAR' } 
-                  : {}), // 'per-task' gets no unitText
-            },
-          },
-        }
-      : {}),
-  };
-
-  // ----------------------------------------------------------
-  // JSON-LD: BreadcrumbList
-  // ----------------------------------------------------------
-  const breadcrumbSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
-      { '@type': 'ListItem', position: 2, name: 'Jobs', item: `${SITE_URL}/jobs` },
-      { '@type': 'ListItem', position: 3, name: job.title, item: `${SITE_URL}/jobs/${job.slug}` },
-    ],
-  };
-
-  return (
-    <>
-      {/* XSS-Safe JSON-LD Injection */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ 
-          __html: JSON.stringify(jobPostingSchema).replace(/</g, '\\u003c') 
-        }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ 
-          __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c') 
-        }}
-      />
-      <JobDetail job={job} relatedJobs={relatedJobs} />
-    </>
+  // 1. JOBS (Limit 20,000 to leave room for other content)
+  const jobs = await fetchAllRows<any>(
+    supabase, 'jobs', 'slug, posted_at, updated_at, expires_at',
+    (q) => q.eq('status', 'published').eq('is_active', true).is('deleted_at', null)
+             .or(`expires_at.is.null,expires_at.gt.${now}`).order('posted_at', { ascending: false }),
+    20000
   );
-}  
+
+  const jobRoutes: MetadataRoute.Sitemap = jobs
+    .filter((job) => isValidSlug(job.slug))
+    .map((job) => ({
+      url: `${SITE_URL}/jobs/${job.slug}`,
+      lastModified: pickLastModified(job.updated_at, job.posted_at),
+      changeFrequency: 'weekly' as const,
+      priority: 0.8,
+    }));
+
+  // 2. COUNTRY HUBS (Fixed URL Collision)
+  const countries = await fetchAllRows<any>(
+    supabase, 'countries', 'slug, updated_at',
+    (q) => q.eq('is_active', true),
+    1000
+  );
+
+  const countryRoutes: MetadataRoute.Sitemap = countries
+    .filter((c) => isValidSlug(c.slug))
+    .map((c) => ({
+      url: `${SITE_URL}/jobs/country/${c.slug}`, // Strictly uses /jobs/country/[slug]
+      lastModified: pickLastModified(c.updated_at),
+      changeFrequency: 'daily' as const,
+      priority: 0.8,
+    }));
+
+  // 3. ACADEMY COURSES (Limit 5,000)
+  const courses = await fetchAllRows<any>(
+    supabase, 'academy_courses', 'slug, updated_at, created_at',
+    (q) => q.eq('status', 'published').order('updated_at', { ascending: false }),
+    5000
+  );
+
+  const courseRoutes: MetadataRoute.Sitemap = courses
+    .filter((course) => isValidSlug(course.slug))
+    .map((course) => ({
+      url: `${SITE_URL}/academy/courses/${course.slug}`,
+      lastModified: pickLastModified(course.updated_at, course.created_at),
+      changeFrequency: 'weekly' as const,
+      priority: 0.8,
+    }));
+
+  // 4. BLOG POSTS (Limit 5,000)
+  const posts = await fetchAllRows<any>(
+    supabase, 'blog_posts', 'slug, updated_at, published_at',
+    (q) => q.eq('is_published', true).is('deleted_at', null).eq('post_type', 'blog').order('published_at', { ascending: false }),
+    5000
+  );
+
+  const blogRoutes: MetadataRoute.Sitemap = posts
+    .filter((post) => isValidSlug(post.slug))
+    .map((post) => ({
+      url: `${SITE_URL}/blog/${post.slug}`,
+      lastModified: pickLastModified(post.updated_at, post.published_at),
+      changeFrequency: 'monthly' as const,
+      priority: 0.7,
+    }));
+
+  // 5. GUIDES (Limit 5,000)
+  const guides = await fetchAllRows<any>(
+    supabase, 'blog_posts', 'slug, updated_at, published_at',
+    (q) => q.eq('is_published', true).is('deleted_at', null).eq('post_type', 'guide').order('published_at', { ascending: false }),
+    5000
+  );
+
+  const guideRoutes: MetadataRoute.Sitemap = guides
+    .filter((guide) => isValidSlug(guide.slug))
+    .map((guide) => ({
+      url: `${SITE_URL}/guides/${guide.slug}`,
+      lastModified: pickLastModified(guide.updated_at, guide.published_at),
+      changeFrequency: 'monthly' as const,
+      priority: 0.7,
+    }));
+
+  // 6. COMPANIES (Limit 5,000)
+  const companies = await fetchAllRows<any>(
+    supabase, 'companies', 'slug, updated_at, created_at',
+    (q) => q.is('deleted_at', null).or('is_featured.eq.true,description.not.is.null').order('updated_at', { ascending: false }),
+    5000
+  );
+
+  const companyRoutes: MetadataRoute.Sitemap = companies
+    .filter((company) => isValidSlug(company.slug))
+    .map((company) => ({
+      url: `${SITE_URL}/companies/${company.slug}`,
+      lastModified: pickLastModified(company.updated_at, company.created_at),
+      changeFrequency: 'weekly' as const,
+      priority: 0.5,
+    }));
+
+  // 7. CATEGORIES (Limit 1,000)
+  const categories = await fetchAllRows<any>(
+    supabase, 'categories', 'slug, created_at',
+    (q) => q.eq('is_active', true),
+    1000
+  );
+
+  const categoryRoutes: MetadataRoute.Sitemap = categories
+    .filter((category) => isValidSlug(category.slug))
+    .map((category) => ({
+      url: `${SITE_URL}/categories/${category.slug}`, 
+      lastModified: pickLastModified(category.created_at),
+      changeFrequency: 'weekly' as const,
+      priority: 0.5,
+    }));
+
+  // ----------------------------------------------------------
+  // COMBINE & DEDUPLICATE
+  // ----------------------------------------------------------
+  const combinedRoutes = [
+    ...STATIC_ROUTES,
+    ...countryRoutes,
+    ...jobRoutes,
+    ...courseRoutes,
+    ...blogRoutes,
+    ...guideRoutes,
+    ...companyRoutes,
+    ...categoryRoutes,
+  ];
+
+  // Deduplicate URLs to prevent any accidental collision issues
+  const uniqueRoutesMap = new Map();
+  for (const route of combinedRoutes) {
+    uniqueRoutesMap.set(route.url, route);
+  }
+  
+  const finalRoutes = Array.from(uniqueRoutesMap.values());
+
+  // Enforce the hard 50k Google limit
+  return finalRoutes.slice(0, MAX_TOTAL_URLS);
+}
