@@ -37,7 +37,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-
+import { cn } from '@/lib/utils/cn';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
