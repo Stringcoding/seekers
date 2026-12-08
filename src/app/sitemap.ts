@@ -2,24 +2,28 @@ import type { MetadataRoute } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { SITE_URL } from '@/lib/constants/site';
 
+// Regenerate at most once per hour.
 export const revalidate = 3600;
 
 // Strict global limit to prevent exceeding Google's 50,000 URL limit
 const MAX_TOTAL_URLS = 45_000; 
 
 const STATIC_ROUTES: MetadataRoute.Sitemap = [
-  { url: `${SITE_URL}/`,                 changeFrequency: 'daily',   priority: 1.0 },
-  { url: `${SITE_URL}/jobs`,             changeFrequency: 'hourly',  priority: 0.9 },
-  { url: `${SITE_URL}/jobs/worldwide`,   changeFrequency: 'daily',   priority: 0.8 },
-  { url: `${SITE_URL}/full-time-roles`,  changeFrequency: 'daily',   priority: 0.7 },
-  { url: `${SITE_URL}/one-time-gigs`,    changeFrequency: 'daily',   priority: 0.7 },
-  { url: `${SITE_URL}/academy`,          changeFrequency: 'weekly',  priority: 0.8 },
-  { url: `${SITE_URL}/academy/courses`,  changeFrequency: 'weekly',  priority: 0.8 },
-  { url: `${SITE_URL}/blog`,             changeFrequency: 'daily',   priority: 0.7 },
-  { url: `${SITE_URL}/guides`,           changeFrequency: 'weekly',  priority: 0.7 },
-  { url: `${SITE_URL}/companies`,        changeFrequency: 'weekly',  priority: 0.6 },
-  { url: `${SITE_URL}/about`,            changeFrequency: 'monthly', priority: 0.4 },
-  { url: `${SITE_URL}/contact`,          changeFrequency: 'monthly', priority: 0.4 },
+  { url: `${SITE_URL}/`,                    changeFrequency: 'daily',   priority: 1.0 },
+  { url: `${SITE_URL}/jobs`,                changeFrequency: 'hourly',  priority: 0.9 },
+  { url: `${SITE_URL}/jobs/worldwide`,      changeFrequency: 'daily',   priority: 0.8 },
+  { url: `${SITE_URL}/full-time-roles`,     changeFrequency: 'daily',   priority: 0.7 },
+  { url: `${SITE_URL}/one-time-gigs`,       changeFrequency: 'daily',   priority: 0.7 },
+  { url: `${SITE_URL}/academy`,             changeFrequency: 'weekly',  priority: 0.8 },
+  { url: `${SITE_URL}/academy/courses`,     changeFrequency: 'weekly',  priority: 0.8 },
+  { url: `${SITE_URL}/blog`,                changeFrequency: 'daily',   priority: 0.7 },
+  { url: `${SITE_URL}/guides`,              changeFrequency: 'weekly',  priority: 0.7 },
+  { url: `${SITE_URL}/companies`,           changeFrequency: 'weekly',  priority: 0.6 },
+  { url: `${SITE_URL}/about`,               changeFrequency: 'monthly', priority: 0.4 },
+  { url: `${SITE_URL}/contact`,             changeFrequency: 'monthly', priority: 0.4 },
+  // Added Legal Pages as per the SEO review
+  { url: `${SITE_URL}/privacy-policy`,      changeFrequency: 'yearly',  priority: 0.2 },
+  { url: `${SITE_URL}/terms-of-service`,    changeFrequency: 'yearly',  priority: 0.2 },
 ];
 
 // ============================================================
@@ -39,14 +43,13 @@ function isValidSlug(slug: unknown): slug is string {
 function pickLastModified(...dates: Array<string | null | undefined>): string | undefined {
   for (const d of dates) {
     if (typeof d === 'string' && d.length > 0) {
-      // Validate that the date string is actually parseable
       const timestamp = new Date(d).getTime();
       if (!Number.isNaN(timestamp)) {
         return d;
       }
     }
   }
-  return undefined;
+  return undefined; // Let Google decide if no valid date exists
 }
 
 /**
@@ -79,7 +82,7 @@ async function fetchAllRows<T>(
     if (data && data.length > 0) {
       allData = [...allData, ...data];
       from += pageSize;
-      if (data.length < pageSize) hasMore = false; // Reached the end
+      if (data.length < pageSize) hasMore = false; 
     } else {
       hasMore = false;
     }
@@ -123,7 +126,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const countryRoutes: MetadataRoute.Sitemap = countries
     .filter((c) => isValidSlug(c.slug))
     .map((c) => ({
-      url: `${SITE_URL}/jobs/country/${c.slug}`, // <--- FIXED: No longer conflicts with jobs/[slug]
+      url: `${SITE_URL}/jobs/country/${c.slug}`, // Strictly uses /jobs/country/[slug]
       lastModified: pickLastModified(c.updated_at),
       changeFrequency: 'daily' as const,
       priority: 0.8,
@@ -223,7 +226,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...categoryRoutes,
   ];
 
-  // Deduplicate URLs to prevent collision issues
+  // Deduplicate URLs to prevent any accidental collision issues
   const uniqueRoutesMap = new Map();
   for (const route of combinedRoutes) {
     uniqueRoutesMap.set(route.url, route);
