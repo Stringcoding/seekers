@@ -1,18 +1,18 @@
 // src/app/(public)/jobs/[slug]/page.tsx
 //
 // SERVER COMPONENT.
-//
-// This file is responsible for:
-//   - Fetching the job server-side so its content is in the initial HTML
-//   - Generating per-job metadata (title, description, canonical, OG)
-//   - Returning HTTP 404 for missing/expired/unpublished jobs
-//   - Injecting JobPosting + BreadcrumbList JSON-LD
-//   - Delegating all interactivity to <JobDetail /> (client)
+// 
+// Responsibilities:
+// - Fetching job data (server-side for SEO)
+// - Generating metadata (title, description, canonical, OG)
+// - Returning 404 for missing/expired jobs
+// - Injecting JobPosting + BreadcrumbList JSON-LD
+// - Delegating interactivity to <JobDetail /> (client)
 
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
-import { SITE_URL, SITE_NAME, SITE_OG_IMAGE } from '@/lib/constants/site';
+import { SITE_URL } from '@/lib/constants/site';
 import { resolveMetadata } from '@/lib/seo/resolve-metadata';
 
 import JobDetail from './job-detail';
@@ -504,7 +504,7 @@ export default async function JobDetailPage({
     ? employmentTypeMap[job.employment_type] || 'OTHER'
     : 'OTHER';
 
-  // 2. Safe Date Handling (Now includes 30-day fallback if DB has no expiry)
+  // 2. Safe Date Handling (30-day fallback for missing expiration)
   const expirationDate = job.expires_at || job.application_deadline;
   let validThrough: string | undefined = undefined;
 
@@ -514,7 +514,6 @@ export default async function JobDetailPage({
       validThrough = parsedDate.toISOString();
     }
   } else if (job.posted_at) {
-    // If no expiration date exists, default to 30 days from the posted date
     const fallbackDate = new Date(job.posted_at);
     if (!Number.isNaN(fallbackDate.getTime())) {
       fallbackDate.setDate(fallbackDate.getDate() + 30);
@@ -560,10 +559,17 @@ export default async function JobDetailPage({
         }
       : { '@type': 'Organization', name: 'Confidential' },
       
-    // Location Logic
+    // Location Logic (The Pure Logic Fix)
     ...(job.is_worldwide
       ? {
           jobLocationType: 'TELECOMMUTE',
+          // Proper Schema.org standard for "Worldwide"
+          applicantLocationRequirements: [
+            {
+              '@type': 'AdministrativeArea',
+              name: 'Worldwide',
+            },
+          ],
         }
       : job.is_remote
         ? {
@@ -575,7 +581,15 @@ export default async function JobDetailPage({
                     name: formatCountryForSchema(code),
                   })),
                 }
-              : {}),
+              : {
+                  // Fallback for remote jobs without specific countries
+                  applicantLocationRequirements: [
+                    {
+                      '@type': 'AdministrativeArea',
+                      name: 'Worldwide',
+                    },
+                  ],
+                }),
           }
         : (job.location && job.countries[0]
             ? {
