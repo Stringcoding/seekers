@@ -37,6 +37,7 @@ import {
   Mail,
   MapPin,
   Rocket,
+  Search,
   ShieldCheck,
   Sparkles,
   Star,
