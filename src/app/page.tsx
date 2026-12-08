@@ -37,7 +37,6 @@ import {
   Mail,
   MapPin,
   Rocket,
-  Search,
   ShieldCheck,
   Sparkles,
   Star,
@@ -823,25 +822,10 @@ export default async function HomePage({ searchParams }: PageProps) {
               Discover AI training, evaluation, data annotation, writing and expert opportunities based on where you can actually work.
             </p>
 
-            {/* Primary Search */}
+            {/* ✅ Primary Search Container (Cleaned up - no overlap) */}
             <div className="mx-auto mt-8 max-w-3xl">
-              <div className="rounded-2xl border border-blue-200 bg-white p-2 shadow-xl shadow-blue-600/5">
-                <div className="flex items-center gap-2">
-                  <div className="flex min-w-0 flex-1 items-center">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                      <Search className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1 pl-2">
-                      <JobSearch />
-                    </div>
-                  </div>
-                  <Link
-                    href="/jobs"
-                    className="hidden shrink-0 items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-xs font-black text-white transition hover:bg-blue-700 shadow-sm sm:flex"
-                  >
-                    Search jobs <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
+              <div className="rounded-2xl border border-blue-200 bg-white p-1.5 shadow-xl shadow-blue-600/5">
+                <JobSearch />
               </div>
             </div>
 
