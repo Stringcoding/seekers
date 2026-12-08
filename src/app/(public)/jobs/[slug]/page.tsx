@@ -1,16 +1,4 @@
 // src/app/(public)/jobs/[slug]/page.tsx
-//
-// SERVER COMPONENT.
-//
-// This file is responsible for:
-//   - Fetching the job server-side so its content is in the initial HTML
-//   - Generating per-job metadata (title, description, canonical, OG)
-//   - Returning HTTP 404 for missing/expired/unpublished jobs
-//   - Injecting JobPosting + BreadcrumbList JSON-LD
-//   - Delegating all interactivity to <JobDetail /> (client)
-//
-// It does NOT contain any 'use client' directives. It does NOT use
-// useEffect, useState, or browser APIs.
 
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -21,7 +9,7 @@ import { resolveMetadata } from '@/lib/seo/resolve-metadata';
 import JobDetail from './job-detail';
 
 // ============================================================
-// TYPES (shared with client component)
+// TYPES
 // ============================================================
 
 export interface Company {
@@ -101,7 +89,7 @@ export interface RelatedJob {
 }
 
 // ============================================================
-// TYPE GUARDS FOR RAW SUPABASE ROWS
+// TYPE GUARDS
 // ============================================================
 
 interface RawCompanyRow {
@@ -231,7 +219,6 @@ async function fetchJobBySlug(slug: string) {
 
   const raw = jobData as unknown as RawJobRow;
 
-  // Categories
   const { data: categoryData } = await supabase
     .from('job_categories')
     .select('categories ( name )')
@@ -291,9 +278,6 @@ async function fetchJobBySlug(slug: string) {
     categories,
   };
 
-  // ----------------------------------------------------------
-  // RELATED JOBS
-  // ----------------------------------------------------------
   const { data: relatedData } = await supabase
     .from('jobs')
     .select(
@@ -366,25 +350,38 @@ async function fetchJobBySlug(slug: string) {
 // ============================================================
 
 /**
+ * Sanitizes text by stripping existing block-level HTML tags 
+ * (like <p>, <div>) to prevent malformed nested HTML in JSON-LD.
+ */
+function sanitizeTextForSchema(text: string): string {
+  if (!text) return '';
+  // Strip outer <p> or <div> tags if they exist, but keep inline formatting
+  return text.replace(/<\/?(p|div)[^>]*>/gi, '').trim();
+}
+
+/**
  * Builds a rich, HTML-formatted description for Google JobPosting.
- * Google recommends including responsibilities, qualifications, etc., 
- * and requires it to be valid HTML.
  */
 function buildSchemaDescription(job: Job): string {
   const parts: string[] = [];
   
-  if (job.description) parts.push(`<h2>Description</h2><p>${job.description}</p>`);
-  if (job.responsibilities) parts.push(`<h2>Responsibilities</h2><p>${job.responsibilities}</p>`);
-  if (job.requirements) parts.push(`<h2>Requirements</h2><p>${job.requirements}</p>`);
-  if (job.benefits) parts.push(`<h2>Benefits</h2><p>${job.benefits}</p>`);
+  const desc = sanitizeTextForSchema(job.description);
+  const resp = sanitizeTextForSchema(job.responsibilities);
+  const req = sanitizeTextForSchema(job.requirements);
+  const ben = sanitizeTextForSchema(job.benefits);
+
+  if (desc) parts.push(`<h2>Description</h2><p>${desc}</p>`);
+  if (resp) parts.push(`<h2>Responsibilities</h2><p>${resp}</p>`);
+  if (req) parts.push(`<h2>Requirements</h2><p>${req}</p>`);
+  if (ben) parts.push(`<h2>Benefits</h2><p>${ben}</p>`);
   
-  // Fallback to title if all fields are empty
   return parts.length > 0 ? parts.join('') : `<p>${job.title}</p>`;
 }
 
 // ============================================================
 // METADATA
 // ============================================================
+
 export async function generateMetadata({
   params,
 }: {
@@ -395,7 +392,6 @@ export async function generateMetadata({
   const supabase = await createClient();
   const now = new Date().toISOString();
 
-  // Load the job to build the content-derived fallback
   const { data } = await supabase
     .from('jobs')
     .select(
@@ -428,19 +424,12 @@ export async function generateMetadata({
   const relCompany = Array.isArray(row.companies) ? row.companies[0] : row.companies;
   const companyName = relCompany?.name ?? '';
 
-  const locationSuffix = row.is_worldwide
-    ? 'Worldwide'
-    : row.is_remote
-      ? 'Remote'
-      : row.location || '';
-
   const contentTitle = row.title;
   const cleanDescription = (row.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 155);
   const contentDescription = companyName
     ? `${companyName} is hiring for ${row.title}. ${cleanDescription}`.slice(0, 160)
     : cleanDescription || 'Explore this AI job opportunity on AI Seeker.';
 
-  // Resolve via the SEO admin system
   const resolved = await resolveMetadata({
     path: `/jobs/${slug}`,
     contentMetadata: {
@@ -475,10 +464,6 @@ export async function generateMetadata({
   };
 }
 
-// ============================================================
-// REVALIDATION
-// ============================================================
-
 export const revalidate = 300;
 
 // ============================================================
@@ -495,7 +480,6 @@ export default async function JobDetailPage({
   const result = await fetchJobBySlug(slug);
 
   if (!result) {
-    // Returns HTTP 404 — the correct signal to search engines.
     notFound();
   }
 
@@ -505,7 +489,7 @@ export default async function JobDetailPage({
   // JSON-LD PREPARATION
   // ----------------------------------------------------------
 
-  // 1. Employment Type Mapping (Matches your exact DB values)
+  // 1. Employment Type Mapping
   const employmentTypeMap: Record<string, string> = {
     'full-time': 'FULL_TIME',
     'part-time': 'PART_TIME',
@@ -515,12 +499,15 @@ export default async function JobDetailPage({
     ? employmentTypeMap[job.employment_type] || 'OTHER'
     : 'OTHER';
 
-  // 2. Date Safety (Prevents Google schema errors if expiry is missing)
-  const validThroughDate = job.expires_at || job.application_deadline 
-    ? new Date(job.expires_at || job.application_deadline!).toISOString()
-    : new Date(new Date(job.posted_at).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  // 2. Safe Date Handling (Prevents RangeError and avoids fake data)
+  const expirationDate = job.expires_at || job.application_deadline;
+  const parsedDate = expirationDate ? new Date(expirationDate) : null;
+  const validThrough =
+    parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.toISOString()
+      : undefined;
 
-  // 3. Country Formatter for Google Schema
+  // 3. Country Formatter
   const formatCountryForSchema = (code: string) => {
     try {
       return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code;
@@ -529,14 +516,24 @@ export default async function JobDetailPage({
     }
   };
 
-  // 4. Construct JobPosting Schema
+  // 4. Safe Salary Unit Mapping (Omits unknown/per-task)
+  const salaryUnitMap: Record<string, string> = {
+    hourly: 'HOUR',
+    daily: 'DAY',
+    weekly: 'WEEK',
+    monthly: 'MONTH',
+    yearly: 'YEAR',
+  };
+  const unitText = job.salary_type ? salaryUnitMap[job.salary_type] : undefined;
+
+  // 5. Construct JobPosting Schema
   const jobPostingSchema = {
     '@context': 'https://schema.org',
     '@type': 'JobPosting',
     title: job.title,
     description: buildSchemaDescription(job),
     datePosted: job.posted_at,
-    validThrough: validThroughDate,
+    ...(validThrough ? { validThrough } : {}),
     employmentType: schemaEmploymentType,
     
     hiringOrganization: job.company
@@ -548,11 +545,11 @@ export default async function JobDetailPage({
         }
       : { '@type': 'Organization', name: 'Confidential' },
       
-    // Location Logic (Worldwide vs Remote with specific countries vs On-site)
+    // Location Logic (Fixes fake locations and handles remote correctly)
     ...(job.is_worldwide
       ? {
           jobLocationType: 'TELECOMMUTE',
-          // Note: No applicantLocationRequirements needed for truly worldwide jobs
+          // Omit applicantLocationRequirements for true worldwide jobs
         }
       : job.is_remote
         ? {
@@ -566,19 +563,22 @@ export default async function JobDetailPage({
                 }
               : {}),
           }
-        : {
-            jobLocation: {
-              '@type': 'Place',
-              address: {
-                '@type': 'PostalAddress',
-                addressLocality: job.location || 'Remote',
-                addressCountry: job.countries[0] || 'US',
-              },
-            },
-          }),
+        : // Only generate physical jobLocation if we actually have location data
+          (job.location && job.countries[0]
+            ? {
+                jobLocation: {
+                  '@type': 'Place',
+                  address: {
+                    '@type': 'PostalAddress',
+                    addressLocality: job.location,
+                    addressCountry: job.countries[0],
+                  },
+                },
+              }
+            : {})),
           
-    // Salary Logic (Safely maps your exact DB values, omits unknown unitText)
-    ...(job.salary_min || job.salary_max
+    // Salary Logic (Only generates data if the unit is known)
+    ...((job.salary_min || job.salary_max) && unitText
       ? {
           baseSalary: {
             '@type': 'MonetaryAmount',
@@ -587,11 +587,7 @@ export default async function JobDetailPage({
               '@type': 'QuantitativeValue',
               ...(job.salary_min ? { minValue: job.salary_min } : {}),
               ...(job.salary_max ? { maxValue: job.salary_max } : {}),
-              ...(job.salary_type === 'hourly' 
-                ? { unitText: 'HOUR' } 
-                : job.salary_type === 'yearly' 
-                  ? { unitText: 'YEAR' } 
-                  : {}), // 'per-task' gets no unitText
+              unitText,
             },
           },
         }
@@ -613,7 +609,6 @@ export default async function JobDetailPage({
 
   return (
     <>
-      {/* XSS-Safe JSON-LD Injection */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ 
