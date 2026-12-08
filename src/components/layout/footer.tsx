@@ -2,8 +2,8 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
-  Sparkles,
   ChevronRight,
   Shield,
   Zap,
@@ -97,20 +97,19 @@ export const Footer = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 pb-12 border-b border-border/60">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-6">
-            <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <div className="relative">
-                <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-md shadow-primary/25 group-hover:scale-105 transition-transform duration-200">
-                  <Sparkles className="h-5 w-5 text-primary-foreground" />
-                </div>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-xl font-bold tracking-tight text-foreground">
-                  AI<span className="text-primary">Seeker</span>
-                </span>
-                <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold leading-none">
-                  Premium Job Board
-                </span>
-              </div>
+            <Link
+              href="/"
+              aria-label="AI Seeker — Home"
+              className="inline-flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
+            >
+              <Image
+                src="/logoseeker.png"
+                alt="AI Seeker"
+                width={120}
+                height={40}
+                sizes="(max-width: 640px) 100px, 120px"
+                className="h-9 w-auto max-w-[100px] sm:max-w-[120px] object-contain transition-transform duration-200 group-hover:scale-105 will-change-transform"
+              />
             </Link>
 
             <p className="text-sm text-muted-foreground leading-relaxed max-w-sm">
