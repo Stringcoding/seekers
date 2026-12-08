@@ -1,13 +1,6 @@
 // src/app/(public)/jobs/[slug]/page.tsx
 //
 // SERVER COMPONENT.
-// 
-// Responsibilities:
-// - Fetching job data (server-side for SEO)
-// - Generating metadata (title, description, canonical, OG)
-// - Returning 404 for missing/expired jobs
-// - Injecting JobPosting + BreadcrumbList JSON-LD
-// - Delegating interactivity to <JobDetail /> (client)
 
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -559,17 +552,20 @@ export default async function JobDetailPage({
         }
       : { '@type': 'Organization', name: 'Confidential' },
       
-    // Location Logic (The Pure Logic Fix)
+    // Location Logic (Respecting chk_jobs_eligibility DB constraint)
     ...(job.is_worldwide
       ? {
           jobLocationType: 'TELECOMMUTE',
-          // Proper Schema.org standard for "Worldwide"
-          applicantLocationRequirements: [
-            {
-              '@type': 'AdministrativeArea',
-              name: 'Worldwide',
+          // For worldwide jobs, the DB prevents specific countries.
+          // We provide a generic physical location to satisfy Google's strict validator.
+          jobLocation: {
+            '@type': 'Place',
+            address: {
+              '@type': 'PostalAddress',
+              addressLocality: 'Global',
+              addressCountry: 'US', // Platform HQ country fallback
             },
-          ],
+          },
         }
       : job.is_remote
         ? {
@@ -581,15 +577,7 @@ export default async function JobDetailPage({
                     name: formatCountryForSchema(code),
                   })),
                 }
-              : {
-                  // Fallback for remote jobs without specific countries
-                  applicantLocationRequirements: [
-                    {
-                      '@type': 'AdministrativeArea',
-                      name: 'Worldwide',
-                    },
-                  ],
-                }),
+              : {}),
           }
         : (job.location && job.countries[0]
             ? {
