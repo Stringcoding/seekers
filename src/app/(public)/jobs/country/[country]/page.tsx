@@ -15,10 +15,7 @@ import { CountrySelector } from '@/components/country/country-selector';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils/cn';
 
-// CHANGED: import SITE_URL from single source of truth
 import { SITE_URL } from '@/lib/constants/site';
 
 import {
@@ -108,8 +105,6 @@ interface JobRow {
 // ============================================================
 
 const ITEMS_PER_PAGE = 12;
-
-// CHANGED: debug mode is now opt-in via env var and off by default in production
 const DEBUG_DATABASE = process.env.NODE_ENV !== 'production';
 
 const SALARY_TYPE_SUFFIX: Record<SalaryType, string> = {
@@ -225,12 +220,6 @@ function formatJobSalary(
 // ============================================================
 // METADATA
 // ============================================================
-//
-// CHANGED:
-//   - Uses SITE_URL instead of hardcoded aiseeker.com
-//   - Added alternates.canonical
-//   - Removed "| AI Seeker" suffix (root layout template appends it)
-//   - Handles the "not found" case with proper robots noindex
 
 export async function generateMetadata({
   params,
@@ -238,12 +227,10 @@ export async function generateMetadata({
   const { country } = await params;
   const countryObj = getCountryBySlug(country);
 
+  // CRITICAL FIX: If the country doesn't exist, return empty metadata.
+  // This allows the `notFound()` in the main component to throw a true 404 status.
   if (!countryObj) {
-    return {
-      title: 'Country Not Found',
-      description: 'The requested country could not be found.',
-      robots: { index: false, follow: false },
-    };
+    return {};
   }
 
   const countryName = countryObj.name;
@@ -263,7 +250,8 @@ export async function generateMetadata({
   };
 }
 
-export const revalidate = 120;
+// Increased revalidate to 10 minutes to save database resources (jobs don't change every 2 mins)
+export const revalidate = 600;
 
 // ============================================================
 // COMPONENTS
@@ -402,6 +390,8 @@ async function CountryJobsContent({ params, searchParams }: CountryJobsPageProps
   const { page = '1', category, sort = 'featured', remote, type, q } = await searchParams;
 
   const countryObj = getCountryBySlug(country);
+  
+  // If country is invalid, this properly throws a 404 Not Found status
   if (!countryObj) notFound();
 
   const countryCode = countryObj.code;
@@ -426,7 +416,6 @@ async function CountryJobsContent({ params, searchParams }: CountryJobsPageProps
     );
   }
 
-  // CHANGED: diagnostics only run in dev now (no wasted production requests)
   if (DEBUG_DATABASE) {
     debugLog('Starting country jobs fetch', { country, countryCode, currentPage });
   }
