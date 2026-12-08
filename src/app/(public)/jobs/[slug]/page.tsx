@@ -1,11 +1,9 @@
 // src/app/(public)/jobs/[slug]/page.tsx
-//
-// SERVER COMPONENT.
 
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
-import { SITE_URL } from '@/lib/constants/site';
+import { SITE_URL, SITE_NAME, SITE_OG_IMAGE } from '@/lib/constants/site';
 import { resolveMetadata } from '@/lib/seo/resolve-metadata';
 
 import JobDetail from './job-detail';
@@ -91,7 +89,7 @@ export interface RelatedJob {
 }
 
 // ============================================================
-// RAW SUPABASE TYPES
+// TYPE GUARDS
 // ============================================================
 
 interface RawCompanyRow {
@@ -155,7 +153,6 @@ interface RawJobRow {
 
 function normalizeCompany(raw: RawCompanyRow | null): Company | null {
   if (!raw) return null;
-
   return {
     id: raw.id,
     name: raw.name,
@@ -176,94 +173,7 @@ function getCompanyFromRaw(
   raw: RawCompanyRow | RawCompanyRow[] | null,
 ): RawCompanyRow | null {
   if (!raw) return null;
-
   return Array.isArray(raw) ? (raw[0] ?? null) : raw;
-}
-
-// ============================================================
-// EXPIRATION HELPERS
-// ============================================================
-
-/**
- * expires_at takes priority.
- * application_deadline is used only when expires_at is NULL.
- *
- * Invalid dates are treated as absent rather than generating
- * invalid structured data.
- */
-function getEffectiveExpirationDate(
-  expiresAt: string | null,
-  applicationDeadline: string | null,
-): string | null {
-  const value = expiresAt ?? applicationDeadline;
-
-  if (!value) return null;
-
-  const parsed = new Date(value);
-
-  if (Number.isNaN(parsed.getTime())) {
-    return null;
-  }
-
-  return parsed.toISOString();
-}
-
-/**
- * Checks whether a job has passed its effective expiration date.
- */
-function isJobExpired(
-  expiresAt: string | null,
-  applicationDeadline: string | null,
-  now: Date,
-): boolean {
-  const expiration = getEffectiveExpirationDate(
-    expiresAt,
-    applicationDeadline,
-  );
-
-  if (!expiration) return false;
-
-  return new Date(expiration).getTime() <= now.getTime();
-}
-
-// ============================================================
-// SCHEMA / COUNTRY HELPERS
-// ============================================================
-
-function formatCountryForSchema(code: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], {
-      type: 'region',
-    }).of(code) || code;
-  } catch {
-    return code;
-  }
-}
-
-function sanitizeTextForSchema(text: string): string {
-  if (!text) return '';
-
-  return text
-    .replace(/<\/?(p|div)[^>]*>/gi, '')
-    .trim();
-}
-
-function buildSchemaDescription(job: Job): string {
-  const parts: string[] = [];
-
-  const desc = sanitizeTextForSchema(job.description);
-  const resp = sanitizeTextForSchema(job.responsibilities);
-  const req = sanitizeTextForSchema(job.requirements);
-  const ben = sanitizeTextForSchema(job.benefits);
-
-  if (desc) parts.push(`<h2>Description</h2><p>${desc}</p>`);
-  if (resp) parts.push(`<h2>Responsibilities</h2><p>${resp}</p>`);
-  if (req) parts.push(`<h2>Requirements</h2><p>${req}</p>`);
-  if (ben) parts.push(`<h2>Benefits</h2><p>${ben}</p>`);
-
-  return parts.length > 0
-    ? parts.join('')
-    : `<p>${job.title}</p>`;
 }
 
 // ============================================================
@@ -272,8 +182,7 @@ function buildSchemaDescription(job: Job): string {
 
 async function fetchJobBySlug(slug: string) {
   const supabase = await createClient();
-  const now = new Date();
-  const nowISO = now.toISOString();
+  const now = new Date().toISOString();
 
   const { data: jobData, error: jobError } = await supabase
     .from('jobs')
@@ -297,37 +206,18 @@ async function fetchJobBySlug(slug: string) {
     .eq('status', 'published')
     .eq('is_active', true)
     .is('deleted_at', null)
-    .or(`expires_at.is.null,expires_at.gt.${nowISO}`)
+    .or(`expires_at.is.null,expires_at.gt.${now}`)
     .maybeSingle();
 
   if (jobError) {
     console.error('[job-detail] Supabase error:', jobError);
     return null;
   }
-
   if (!jobData) {
     return null;
   }
 
   const raw = jobData as unknown as RawJobRow;
-
-  // ----------------------------------------------------------
-  // APPLICATION DEADLINE FALLBACK
-  // ----------------------------------------------------------
-
-  if (
-    isJobExpired(
-      raw.expires_at,
-      raw.application_deadline,
-      now,
-    )
-  ) {
-    return null;
-  }
-
-  // ----------------------------------------------------------
-  // CATEGORIES
-  // ----------------------------------------------------------
 
   const { data: categoryData } = await supabase
     .from('job_categories')
@@ -338,35 +228,15 @@ async function fetchJobBySlug(slug: string) {
   const categories =
     (categoryData ?? [])
       .map((item) => {
-        const rel = (
-          item as {
-            categories:
-              | { name: string }
-              | { name: string }[]
-              | null;
-          }
-        ).categories;
-
+        const rel = (item as { categories: { name: string } | { name: string }[] | null }).categories;
         if (!rel) return null;
-
-        if (Array.isArray(rel)) {
-          return rel[0]?.name ?? null;
-        }
-
+        if (Array.isArray(rel)) return rel[0]?.name ?? null;
         return rel.name;
       })
       .filter((name): name is string => Boolean(name));
 
-  // ----------------------------------------------------------
-  // COMPANY
-  // ----------------------------------------------------------
-
   const rawCompany = getCompanyFromRaw(raw.companies);
   const company = normalizeCompany(rawCompany);
-
-  // ----------------------------------------------------------
-  // NORMALIZE JOB
-  // ----------------------------------------------------------
 
   const job: Job = {
     id: raw.id,
@@ -408,10 +278,6 @@ async function fetchJobBySlug(slug: string) {
     categories,
   };
 
-  // ----------------------------------------------------------
-  // RELATED JOBS
-  // ----------------------------------------------------------
-
   const { data: relatedData } = await supabase
     .from('jobs')
     .select(
@@ -419,82 +285,97 @@ async function fetchJobBySlug(slug: string) {
         id, title, slug, description, salary_min, salary_max,
         salary_currency, salary_type, is_remote, is_worldwide,
         employment_type, is_featured, posted_at, applications_count,
-        countries, expires_at, application_deadline,
-        companies ( name )
+        countries, companies ( name )
       `,
     )
     .eq('status', 'published')
     .eq('is_active', true)
     .is('deleted_at', null)
-    .or(`expires_at.is.null,expires_at.gt.${nowISO}`)
+    .or(`expires_at.is.null,expires_at.gt.${now}`)
     .neq('id', raw.id)
     .order('posted_at', { ascending: false })
     .limit(8);
 
-  const relatedJobs: RelatedJob[] = (relatedData ?? [])
-    .filter((r) => {
-      const row = r as unknown as {
-        expires_at: string | null;
-        application_deadline: string | null;
-      };
+  const relatedJobs: RelatedJob[] = (relatedData ?? []).map((r) => {
+    const row = r as unknown as {
+      id: string;
+      title: string;
+      slug: string;
+      description: string | null;
+      salary_min: number | null;
+      salary_max: number | null;
+      salary_currency: string | null;
+      salary_type: string | null;
+      is_remote: boolean | null;
+      is_worldwide: boolean | null;
+      employment_type: string | null;
+      is_featured: boolean | null;
+      posted_at: string;
+      applications_count: number | null;
+      countries: string[] | null;
+      companies: { name: string } | { name: string }[] | null;
+    };
 
-      return !isJobExpired(
-        row.expires_at,
-        row.application_deadline,
-        now,
-      );
-    })
-    .map((r) => {
-      const row = r as unknown as {
-        id: string;
-        title: string;
-        slug: string;
-        description: string | null;
-        salary_min: number | null;
-        salary_max: number | null;
-        salary_currency: string | null;
-        salary_type: string | null;
-        is_remote: boolean | null;
-        is_worldwide: boolean | null;
-        employment_type: string | null;
-        is_featured: boolean | null;
-        posted_at: string;
-        applications_count: number | null;
-        countries: string[] | null;
-        companies: { name: string } | { name: string }[] | null;
-      };
+    const relCompany = Array.isArray(row.companies)
+      ? row.companies[0]
+      : row.companies;
 
-      const relCompany = Array.isArray(row.companies)
-        ? row.companies[0]
-        : row.companies;
+    return {
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      company: relCompany?.name ?? 'Unknown',
+      description: row.description,
+      salary: '',
+      salary_min: row.salary_min,
+      salary_max: row.salary_max,
+      salary_currency: row.salary_currency ?? 'USD',
+      salary_type: row.salary_type,
+      is_remote: row.is_remote ?? false,
+      is_worldwide: row.is_worldwide ?? false,
+      employment_type: row.employment_type ?? 'contract',
+      is_featured: row.is_featured ?? false,
+      posted_at: row.posted_at,
+      application_count: row.applications_count ?? 0,
+      categories: [],
+      countries: row.countries ?? [],
+    };
+  });
 
-      return {
-        id: row.id,
-        title: row.title,
-        slug: row.slug,
-        company: relCompany?.name ?? 'Unknown',
-        description: row.description,
-        salary: '',
-        salary_min: row.salary_min,
-        salary_max: row.salary_max,
-        salary_currency: row.salary_currency ?? 'USD',
-        salary_type: row.salary_type,
-        is_remote: row.is_remote ?? false,
-        is_worldwide: row.is_worldwide ?? false,
-        employment_type: row.employment_type ?? 'contract',
-        is_featured: row.is_featured ?? false,
-        posted_at: row.posted_at,
-        application_count: row.applications_count ?? 0,
-        categories: [],
-        countries: row.countries ?? [],
-      };
-    });
+  return { job, relatedJobs, currentCountry: null };
+}
 
-  return {
-    job,
-    relatedJobs,
-    currentCountry: null,
-  };
+// ============================================================
+// SCHEMA HELPERS
+// ============================================================
+
+/**
+ * Sanitizes text by stripping existing block-level HTML tags 
+ * (like <p>, <div>) to prevent malformed nested HTML in JSON-LD.
+ */
+function sanitizeTextForSchema(text: string): string {
+  if (!text) return '';
+  // Strip outer <p> or <div> tags if they exist, but keep inline formatting
+  return text.replace(/<\/?(p|div)[^>]*>/gi, '').trim();
+}
+
+/**
+ * Builds a rich, HTML-formatted description for Google JobPosting.
+ */
+function buildSchemaDescription(job: Job): string {
+  const parts: string[] = [];
+  
+  const desc = sanitizeTextForSchema(job.description);
+  const resp = sanitizeTextForSchema(job.responsibilities);
+  const req = sanitizeTextForSchema(job.requirements);
+  const ben = sanitizeTextForSchema(job.benefits);
+
+  if (desc) parts.push(`<h2>Description</h2><p>${desc}</p>`);
+  if (resp) parts.push(`<h2>Responsibilities</h2><p>${resp}</p>`);
+  if (req) parts.push(`<h2>Requirements</h2><p>${req}</p>`);
+  if (ben) parts.push(`<h2>Benefits</h2><p>${ben}</p>`);
+  
+  return parts.length > 0 ? parts.join('') : `<p>${job.title}</p>`;
 }
 
 // ============================================================
@@ -509,33 +390,24 @@ export async function generateMetadata({
   const { slug } = await params;
 
   const supabase = await createClient();
-  const now = new Date();
-  const nowISO = now.toISOString();
+  const now = new Date().toISOString();
 
-  const { data, error } = await supabase
+  const { data } = await supabase
     .from('jobs')
     .select(
-      `
-        title, description, company_id,
-        employment_type, location, is_remote, is_worldwide,
-        expires_at, application_deadline,
-        companies ( name )
-      `,
+      'title, description, company_id, employment_type, location, is_remote, is_worldwide, companies ( name )',
     )
     .eq('slug', slug)
     .eq('status', 'published')
     .eq('is_active', true)
     .is('deleted_at', null)
-    .or(`expires_at.is.null,expires_at.gt.${nowISO}`)
+    .or(`expires_at.is.null,expires_at.gt.${now}`)
     .maybeSingle();
 
-  if (error || !data) {
+  if (!data) {
     return {
       title: 'Job not found',
-      robots: {
-        index: false,
-        follow: false,
-      },
+      robots: { index: false, follow: false },
     };
   }
 
@@ -546,41 +418,14 @@ export async function generateMetadata({
     location: string | null;
     is_remote: boolean | null;
     is_worldwide: boolean | null;
-    expires_at: string | null;
-    application_deadline: string | null;
     companies: { name: string } | { name: string }[] | null;
   };
 
-  // Prevent expired jobs from receiving indexable metadata.
-  if (
-    isJobExpired(
-      row.expires_at,
-      row.application_deadline,
-      now,
-    )
-  ) {
-    return {
-      title: 'Job no longer available',
-      robots: {
-        index: false,
-        follow: false,
-      },
-    };
-  }
-
-  const relCompany = Array.isArray(row.companies)
-    ? row.companies[0]
-    : row.companies;
-
+  const relCompany = Array.isArray(row.companies) ? row.companies[0] : row.companies;
   const companyName = relCompany?.name ?? '';
 
   const contentTitle = row.title;
-
-  const cleanDescription = (row.description ?? '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 155);
-
+  const cleanDescription = (row.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 155);
   const contentDescription = companyName
     ? `${companyName} is hiring for ${row.title}. ${cleanDescription}`.slice(0, 160)
     : cleanDescription || 'Explore this AI job opportunity on AI Seeker.';
@@ -593,41 +438,28 @@ export async function generateMetadata({
     },
   });
 
-  const canonical =
-    resolved.canonical ?? `${SITE_URL}/jobs/${slug}`;
+  const canonical = resolved.canonical ?? `${SITE_URL}/jobs/${slug}`;
 
   return {
     title: resolved.title ?? contentTitle,
     description: resolved.description ?? contentDescription,
-    alternates: {
-      canonical,
-    },
+    alternates: { canonical },
     robots: {
       index: resolved.robotsIndex,
       follow: resolved.robotsFollow,
     },
     openGraph: {
       title: resolved.ogTitle ?? resolved.title ?? contentTitle,
-      description:
-        resolved.ogDescription ??
-        resolved.description ??
-        contentDescription,
+      description: resolved.ogDescription ?? resolved.description ?? contentDescription,
       url: canonical,
       type: 'website',
-      ...(resolved.ogImage
-        ? { images: [{ url: resolved.ogImage }] }
-        : {}),
+      ...(resolved.ogImage ? { images: [{ url: resolved.ogImage }] } : {}),
     },
     twitter: {
       card: 'summary_large_image',
       title: resolved.ogTitle ?? resolved.title ?? contentTitle,
-      description:
-        resolved.ogDescription ??
-        resolved.description ??
-        contentDescription,
-      ...(resolved.ogImage
-        ? { images: [resolved.ogImage] }
-        : {}),
+      description: resolved.ogDescription ?? resolved.description ?? contentDescription,
+      ...(resolved.ogImage ? { images: [resolved.ogImage] } : {}),
     },
   };
 }
@@ -654,32 +486,37 @@ export default async function JobDetailPage({
   const { job, relatedJobs } = result;
 
   // ----------------------------------------------------------
-  // 1. EMPLOYMENT TYPE
+  // JSON-LD PREPARATION
   // ----------------------------------------------------------
 
+  // 1. Employment Type Mapping
   const employmentTypeMap: Record<string, string> = {
     'full-time': 'FULL_TIME',
     'part-time': 'PART_TIME',
-    contract: 'CONTRACTOR',
+    'contract': 'CONTRACTOR',
   };
-
-  const schemaEmploymentType = job.employment_type
+  const schemaEmploymentType = job.employment_type 
     ? employmentTypeMap[job.employment_type] || 'OTHER'
     : 'OTHER';
 
-  // ----------------------------------------------------------
-  // 2. VALID THROUGH
-  // ----------------------------------------------------------
+  // 2. Safe Date Handling (Prevents RangeError and avoids fake data)
+  const expirationDate = job.expires_at || job.application_deadline;
+  const parsedDate = expirationDate ? new Date(expirationDate) : null;
+  const validThrough =
+    parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.toISOString()
+      : undefined;
 
-  const validThrough = getEffectiveExpirationDate(
-    job.expires_at,
-    job.application_deadline,
-  );
+  // 3. Country Formatter
+  const formatCountryForSchema = (code: string) => {
+    try {
+      return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code;
+    } catch {
+      return code;
+    }
+  };
 
-  // ----------------------------------------------------------
-  // 3. SALARY UNIT
-  // ----------------------------------------------------------
-
+  // 4. Safe Salary Unit Mapping (Omits unknown/per-task)
   const salaryUnitMap: Record<string, string> = {
     hourly: 'HOUR',
     daily: 'DAY',
@@ -687,179 +524,104 @@ export default async function JobDetailPage({
     monthly: 'MONTH',
     yearly: 'YEAR',
   };
+  const unitText = job.salary_type ? salaryUnitMap[job.salary_type] : undefined;
 
-  const unitText = job.salary_type
-    ? salaryUnitMap[job.salary_type]
-    : undefined;
-
-  // ----------------------------------------------------------
-  // 4. JOB LOCATION
-  // ----------------------------------------------------------
-
-  let locationSchema: Record<string, unknown> = {};
-
-  if (job.is_worldwide && job.is_remote) {
-    // Worldwide remote jobs have no fabricated physical location.
-    locationSchema = {
-      jobLocationType: 'TELECOMMUTE',
-    };
-  } else if (job.is_remote) {
-    locationSchema = {
-      jobLocationType: 'TELECOMMUTE',
-      ...(job.countries.length > 0
+  // 5. Construct JobPosting Schema
+  const jobPostingSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'JobPosting',
+    title: job.title,
+    description: buildSchemaDescription(job),
+    datePosted: job.posted_at,
+    ...(validThrough ? { validThrough } : {}),
+    employmentType: schemaEmploymentType,
+    
+    hiringOrganization: job.company
+      ? {
+          '@type': 'Organization',
+          name: job.company.name,
+          ...(job.company.website_url ? { sameAs: job.company.website_url } : {}),
+          ...(job.company.logo_url ? { logo: job.company.logo_url } : {}),
+        }
+      : { '@type': 'Organization', name: 'Confidential' },
+      
+    // Location Logic (Fixes fake locations and handles remote correctly)
+    ...(job.is_worldwide
+      ? {
+          jobLocationType: 'TELECOMMUTE',
+          // Omit applicantLocationRequirements for true worldwide jobs
+        }
+      : job.is_remote
         ? {
-            applicantLocationRequirements: job.countries.map(
-              (code) => ({
-                '@type': 'Country',
-                name: formatCountryForSchema(code),
-              }),
-            ),
+            jobLocationType: 'TELECOMMUTE',
+            ...(job.countries.length > 0
+              ? {
+                  applicantLocationRequirements: job.countries.map((code) => ({
+                    '@type': 'Country',
+                    name: formatCountryForSchema(code),
+                  })),
+                }
+              : {}),
           }
-        : {}),
-    };
-  } else if (job.location && job.countries[0]) {
-    locationSchema = {
-      jobLocation: {
-        '@type': 'Place',
-        address: {
-          '@type': 'PostalAddress',
-          addressLocality: job.location,
-          addressCountry: job.countries[0],
-        },
-      },
-    };
-  }
-
-  // ----------------------------------------------------------
-  // 5. SALARY
-  // ----------------------------------------------------------
-
-  const salarySchema =
-    (job.salary_min != null || job.salary_max != null) &&
-    unitText
+        : // Only generate physical jobLocation if we actually have location data
+          (job.location && job.countries[0]
+            ? {
+                jobLocation: {
+                  '@type': 'Place',
+                  address: {
+                    '@type': 'PostalAddress',
+                    addressLocality: job.location,
+                    addressCountry: job.countries[0],
+                  },
+                },
+              }
+            : {})),
+          
+    // Salary Logic (Only generates data if the unit is known)
+    ...((job.salary_min || job.salary_max) && unitText
       ? {
           baseSalary: {
             '@type': 'MonetaryAmount',
             currency: job.salary_currency ?? 'USD',
             value: {
               '@type': 'QuantitativeValue',
-              ...(job.salary_min != null
-                ? { minValue: job.salary_min }
-                : {}),
-              ...(job.salary_max != null
-                ? { maxValue: job.salary_max }
-                : {}),
+              ...(job.salary_min ? { minValue: job.salary_min } : {}),
+              ...(job.salary_max ? { maxValue: job.salary_max } : {}),
               unitText,
             },
           },
         }
-      : {};
-
-  // ----------------------------------------------------------
-  // 6. JOB POSTING SCHEMA
-  // ----------------------------------------------------------
-
-  const jobPostingSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'JobPosting',
-
-    title: job.title,
-    description: buildSchemaDescription(job),
-
-    datePosted: job.posted_at,
-
-    ...(validThrough ? { validThrough } : {}),
-
-    employmentType: schemaEmploymentType,
-
-    hiringOrganization: job.company
-      ? {
-          '@type': 'Organization',
-          name: job.company.name,
-          ...(job.company.website_url
-            ? { sameAs: job.company.website_url }
-            : {}),
-          ...(job.company.logo_url
-            ? { logo: job.company.logo_url }
-            : {}),
-        }
-      : {
-          '@type': 'Organization',
-          name: 'Confidential',
-        },
-
-    ...locationSchema,
-
-    ...salarySchema,
+      : {}),
   };
 
   // ----------------------------------------------------------
-  // 7. BREADCRUMB SCHEMA
+  // JSON-LD: BreadcrumbList
   // ----------------------------------------------------------
-
   const breadcrumbSchema = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
-
     itemListElement: [
-      {
-        '@type': 'ListItem',
-        position: 1,
-        name: 'Home',
-        item: SITE_URL,
-      },
-      {
-        '@type': 'ListItem',
-        position: 2,
-        name: 'Jobs',
-        item: `${SITE_URL}/jobs`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 3,
-        name: job.title,
-        item: `${SITE_URL}/jobs/${job.slug}`,
-      },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: 'Jobs', item: `${SITE_URL}/jobs` },
+      { '@type': 'ListItem', position: 3, name: job.title, item: `${SITE_URL}/jobs/${job.slug}` },
     ],
   };
-
-  // ----------------------------------------------------------
-  // 8. SAFE JSON STRINGIFICATION
-  // ----------------------------------------------------------
-
-  const safeStringify = (obj: unknown): string => {
-    return JSON.stringify(obj)
-      .replace(/</g, '\\u003c')
-      .replace(/>/g, '\\u003e')
-      .replace(/&/g, '\\u0026')
-      .replace(/\u2028/g, '\\u2028')
-      .replace(/\u2029/g, '\\u2029');
-  };
-
-  // ----------------------------------------------------------
-  // 9. RENDER
-  // ----------------------------------------------------------
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: safeStringify(jobPostingSchema),
+        dangerouslySetInnerHTML={{ 
+          __html: JSON.stringify(jobPostingSchema).replace(/</g, '\\u003c') 
         }}
       />
-
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: safeStringify(breadcrumbSchema),
+        dangerouslySetInnerHTML={{ 
+          __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c') 
         }}
       />
-
-      <JobDetail
-        job={job}
-        relatedJobs={relatedJobs}
-      />
+      <JobDetail job={job} relatedJobs={relatedJobs} />
     </>
   );
-}
+} 
