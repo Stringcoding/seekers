@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Mail,
   Lock,
@@ -298,13 +299,8 @@ export default function SignUpPage() {
         addError(message);
         setIsGoogleLoading(false);
       } else {
-        // 🟢 ADD GA4 TRACKING FOR GOOGLE SIGN UP INTENT
         trackEvent('sign_up_started', { method: 'google' });
       }
-
-      // On success, the browser is redirecting to Google.
-      // We intentionally do not reset isLoading here —
-      // the page will unload momentarily.
     } catch (err) {
       console.error('[AI Seeker Signup] Google sign-up failed:', err);
 
@@ -322,9 +318,7 @@ export default function SignUpPage() {
   // SIGNUP HANDLER — single try/catch/finally, detailed logging
   // ============================================================
 
-  const handleSubmit = async (
-    e: React.FormEvent<HTMLFormElement>,
-  ) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     console.group('[AI Seeker Signup]');
@@ -348,9 +342,7 @@ export default function SignUpPage() {
 
       if (!selectedCountry) {
         console.error('Signup stopped: no country was selected.');
-        addError(
-          'We could not determine your country. Please try again.',
-        );
+        addError('We could not determine your country. Please try again.');
         return;
       }
 
@@ -363,7 +355,6 @@ export default function SignUpPage() {
         country: selectedCountry,
       };
 
-      // Never log the password or the full form data.
       console.log('Calling auth provider signUp().');
       console.log('Signup email:', email);
       console.log('Signup metadata:', metadata);
@@ -416,11 +407,7 @@ export default function SignUpPage() {
         try {
           console.error(
             'Serialized signup error:',
-            JSON.stringify(
-              error,
-              Object.getOwnPropertyNames(error),
-              2,
-            ),
+            JSON.stringify(error, Object.getOwnPropertyNames(error), 2),
           );
         } catch (serializationError) {
           console.error(
@@ -455,21 +442,15 @@ export default function SignUpPage() {
       console.log('Signup returned no error.');
       console.log('Signup user available:', Boolean(user));
 
-      // 🟢 ADD GA4 TRACKING FOR SUCCESSFUL EMAIL SIGN UP
       trackEvent('sign_up', { method: 'email' });
 
       if (typeof window !== 'undefined') {
-        window.localStorage.setItem(
-          'ai-seeker-verification-email',
-          email,
-        );
+        window.localStorage.setItem('ai-seeker-verification-email', email);
       }
 
       setIsSignUpSuccess(true);
 
-      addSuccess(
-        'Account created successfully! Please verify your email.',
-      );
+      addSuccess('Account created successfully! Please verify your email.');
 
       window.setTimeout(() => {
         router.push('/verify-email');
@@ -509,19 +490,20 @@ export default function SignUpPage() {
         <div className="w-full max-w-md bg-background/60 backdrop-blur-xl border border-white/10 dark:border-white/5 p-8 rounded-3xl shadow-2xl shadow-primary/5">
           {/* LOGO */}
           <div className="flex items-center gap-3 mb-8">
-            <Link href="/" className="flex items-center gap-2 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-primary/80 flex items-center justify-center shadow-lg shadow-primary/30 group-hover:shadow-primary/50 transition-all group-hover:scale-105">
-                <Sparkles className="h-5 w-5 text-white" />
-              </div>
-
-              <div className="flex flex-col">
-                <span className="text-xl font-bold font-heading text-foreground tracking-tight">
-                  AI<span className="text-primary">Seeker</span>
-                </span>
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wider leading-none">
-                  Create Account
-                </span>
-              </div>
+            <Link
+              href="/"
+              aria-label="AI Seeker — Home"
+              className="flex items-center gap-2 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
+            >
+              <Image
+                src="/logoseeker.png"
+                alt="AI Seeker"
+                width={120}
+                height={40}
+                priority
+                sizes="(max-width: 640px) 100px, 120px"
+                className="h-9 w-auto max-w-[100px] sm:max-w-[120px] object-contain transition-transform duration-200 group-hover:scale-105 will-change-transform"
+              />
             </Link>
           </div>
 
@@ -533,9 +515,7 @@ export default function SignUpPage() {
                   <MailCheck className="h-8 w-8 text-emerald-500" />
                 </div>
 
-                <h3 className="text-xl font-bold mb-2">
-                  Check Your Email
-                </h3>
+                <h3 className="text-xl font-bold mb-2">Check Your Email</h3>
 
                 <p className="text-muted-foreground text-sm">
                   We&apos;ve sent a verification link to
@@ -546,8 +526,8 @@ export default function SignUpPage() {
                 </p>
 
                 <p className="text-xs text-muted-foreground mt-4">
-                  Click the link in the email to verify your account and
-                  start exploring opportunities.
+                  Click the link in the email to verify your account and start
+                  exploring opportunities.
                 </p>
               </div>
 
@@ -588,8 +568,7 @@ export default function SignUpPage() {
                   Get Started Free
                 </h1>
                 <p className="text-muted-foreground text-sm mt-1.5">
-                  Join thousands of AI professionals finding elite remote
-                  roles
+                  Join thousands of AI professionals finding elite remote roles
                 </p>
               </div>
 
@@ -615,11 +594,8 @@ export default function SignUpPage() {
                   type="button"
                   variant="outline"
                   className="gap-2 border-white/10 bg-background/40 hover:bg-background/80 backdrop-blur-md transition-all"
-                  onClick={() =>
-                    addInfo('LinkedIn sign-up coming soon!')
-                  }
+                  onClick={() => addInfo('LinkedIn sign-up coming soon!')}
                 >
-                  {/* LinkedIn icon (inline SVG) */}
                   <svg
                     viewBox="0 0 24 24"
                     width="16"
@@ -850,8 +826,8 @@ export default function SignUpPage() {
                               : ''
                           }
                         >
-                          {passwordStrength >= 3 ? '✓' : '○'} Mixed case
-                          &amp; number
+                          {passwordStrength >= 3 ? '✓' : '○'} Mixed case &
+                          number
                         </span>
                         <span
                           className={
@@ -880,8 +856,7 @@ export default function SignUpPage() {
                     htmlFor="confirmPassword"
                     className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                   >
-                    Confirm Password{' '}
-                    <span className="text-destructive">*</span>
+                    Confirm Password <span className="text-destructive">*</span>
                   </label>
 
                   <div className="relative">
@@ -905,14 +880,10 @@ export default function SignUpPage() {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setShowConfirmPassword((prev) => !prev)
-                      }
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                       aria-label={
-                        showConfirmPassword
-                          ? 'Hide password'
-                          : 'Show password'
+                        showConfirmPassword ? 'Hide password' : 'Show password'
                       }
                     >
                       {showConfirmPassword ? (
