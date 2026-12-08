@@ -98,9 +98,6 @@ export const Sidebar = ({
           .from('applications')
           .select('id', { count: 'exact', head: true })
           .eq('user_id', user.id),
-        // Support badge = open tickets (pending + in_progress).
-        // Proxy for "needs attention" — a rough but useful signal.
-        // Exact per-ticket unread is computed on the list page (File #23).
         supabase
           .from('contact_messages')
           .select('id', { count: 'exact', head: true })
@@ -234,15 +231,17 @@ export const Sidebar = ({
             <Link
               href="/dashboard"
               onClick={isMobile ? onClose : undefined}
-              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group shrink-0"
+              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group shrink-0 min-w-0"
               aria-label="AI Seeker — Dashboard"
             >
-              <img
-                src="/logoseeker.svg"
-                alt="AI Seeker Logo"
-                width="120"
-                height="40"
-                className="object-contain transition-transform group-hover:scale-105"
+              <Image
+                src="/logoseeker.png"
+                alt="AI Seeker"
+                width={120}
+                height={40}
+                priority
+                sizes="(max-width: 640px) 90px, (max-width: 1024px) 100px, 120px"
+                className="h-8 w-auto max-w-[90px] sm:max-w-[110px] object-contain transition-transform duration-200 group-hover:scale-105 will-change-transform"
               />
             </Link>
 
@@ -252,6 +251,7 @@ export const Sidebar = ({
                 size="icon"
                 onClick={onClose}
                 className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shrink-0"
+                aria-label="Close sidebar"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -259,6 +259,7 @@ export const Sidebar = ({
               <button
                 onClick={toggleCollapse}
                 className="absolute right-0 translate-x-1/2 top-6 z-50 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm hover:text-primary transition-all"
+                aria-label="Collapse sidebar"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
@@ -271,12 +272,13 @@ export const Sidebar = ({
             aria-label="AI Seeker — Dashboard"
           >
             <Image
-              src="/logoseeker.svg"
+              src="/logoseeker.png"
               alt="AI Seeker"
               width={40}
               height={40}
               priority
-              className="h-8 w-8 object-contain transition-transform duration-200 group-hover:scale-105"
+              sizes="40px"
+              className="h-8 w-8 object-contain transition-transform duration-200 group-hover:scale-105 will-change-transform"
             />
           </Link>
         )}
