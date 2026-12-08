@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Mail,
   Lock,
@@ -17,7 +18,7 @@ import {
   Users,
   Briefcase,
   Check,
-  Rocket
+  Rocket,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -54,7 +55,13 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
 // Inline LinkedIn Icon
 function LinkedInIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" {...props}>
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      aria-hidden="true"
+      {...props}
+    >
       <path
         fill="#0A66C2"
         d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"
@@ -69,8 +76,10 @@ function SignInContent() {
   const { signIn, signInWithProvider, user, isAdmin } = useAuth();
   const { addError, addSuccess, addInfo } = useToast();
 
-  // 🟢 UPDATED: Fallback redirect changed to /dashboard. 
-  const redirectTo = searchParams.get('redirect') || searchParams.get('redirect_to') || '/dashboard';
+  const redirectTo =
+    searchParams.get('redirect') ||
+    searchParams.get('redirect_to') ||
+    '/dashboard';
 
   const [formData, setFormData] = useState({
     email: '',
@@ -93,10 +102,13 @@ function SignInContent() {
     }
   }, [searchParams, addSuccess]);
 
-  // 🟢 UPDATED: Redirect logic checks for /control-center instead of /admin
   useEffect(() => {
     if (user) {
-      if (isAdmin && (redirectTo === '/control-center' || redirectTo.startsWith('/control-center'))) {
+      if (
+        isAdmin &&
+        (redirectTo === '/control-center' ||
+          redirectTo.startsWith('/control-center'))
+      ) {
         router.push('/control-center');
       } else {
         router.push(redirectTo);
@@ -110,7 +122,7 @@ function SignInContent() {
 
     setFormData((prev) => ({
       ...prev,
-      [name]: fieldValue
+      [name]: fieldValue,
     }));
 
     if (errors[name]) {
@@ -121,7 +133,8 @@ function SignInContent() {
   const validateField = (fieldName: 'email' | 'password', value: string) => {
     if (fieldName === 'email') {
       if (!value.trim()) return 'Email is required';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Please enter a valid email address';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+        return 'Please enter a valid email address';
     }
     if (fieldName === 'password') {
       if (!value) return 'Password is required';
@@ -168,7 +181,9 @@ function SignInContent() {
         if (error.message?.includes('Invalid login credentials')) {
           addError('Invalid email or password. Please try again.');
         } else if (error.message?.includes('Email not confirmed')) {
-          addError('Please verify your email before signing in. Check your inbox.');
+          addError(
+            'Please verify your email before signing in. Check your inbox.',
+          );
         } else {
           addError(error.message || 'Failed to sign in');
         }
@@ -178,7 +193,6 @@ function SignInContent() {
 
       addSuccess('Welcome back! Redirecting...');
 
-      // 🟢 UPDATED: Redirect after login to /control-center
       setTimeout(() => {
         if (isAdmin || redirectTo.startsWith('/control-center')) {
           router.push('/control-center');
@@ -186,7 +200,6 @@ function SignInContent() {
           router.push(redirectTo);
         }
       }, 500);
-
     } catch (err: any) {
       const errorMessage = err?.message || 'An unexpected error occurred';
       addError(errorMessage);
@@ -234,8 +247,9 @@ function SignInContent() {
     addInfo('LinkedIn sign-in coming soon!');
   };
 
-  // 🟢 UPDATED: Boolean checks for the new /control-center route
-  const isAdminRoute = redirectTo === '/control-center' || redirectTo.startsWith('/control-center');
+  const isAdminRoute =
+    redirectTo === '/control-center' ||
+    redirectTo.startsWith('/control-center');
 
   return (
     <div className="min-h-screen bg-background relative overflow-hidden flex">
@@ -248,18 +262,20 @@ function SignInContent() {
         <div className="w-full max-w-md bg-background/60 backdrop-blur-xl border border-white/10 dark:border-white/5 p-8 rounded-3xl shadow-2xl shadow-primary/5">
           {/* Logo */}
           <div className="flex items-center gap-3 mb-8">
-            <Link href="/" className="flex items-center gap-2 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-primary/80 flex items-center justify-center shadow-lg shadow-primary/30 group-hover:shadow-primary/50 transition-all group-hover:scale-105">
-                <Sparkles className="h-5 w-5 text-white" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-xl font-bold font-heading text-foreground tracking-tight">
-                  AI<span className="text-primary">Seeker</span>
-                </span>
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wider leading-none">
-                  Sign In
-                </span>
-              </div>
+            <Link
+              href="/"
+              aria-label="AI Seeker — Home"
+              className="flex items-center gap-2 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1"
+            >
+              <Image
+                src="/logoseeker.png"
+                alt="AI Seeker"
+                width={120}
+                height={40}
+                priority
+                sizes="(max-width: 640px) 100px, 120px"
+                className="h-9 w-auto max-w-[100px] sm:max-w-[120px] object-contain transition-transform duration-200 group-hover:scale-105 will-change-transform"
+              />
             </Link>
           </div>
 
@@ -278,7 +294,8 @@ function SignInContent() {
             <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 flex items-center gap-2 mb-4">
               <Shield className="h-4 w-4 text-primary shrink-0" />
               <p className="text-xs text-foreground">
-                <span className="font-semibold">Admin Access Required.</span> Please sign in with your administrative credentials.
+                <span className="font-semibold">Admin Access Required.</span>{' '}
+                Please sign in with your administrative credentials.
               </p>
             </div>
           )}
@@ -292,7 +309,8 @@ function SignInContent() {
                   Email Verified!
                 </p>
                 <p className="text-emerald-800/80 dark:text-emerald-400/80 mt-0.5 font-medium">
-                  Your email has been verified successfully. Please sign in to continue.
+                  Your email has been verified successfully. Please sign in to
+                  continue.
                 </p>
               </div>
             </div>
@@ -345,7 +363,10 @@ function SignInContent() {
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {/* Email Field */}
             <div>
-              <label htmlFor="email" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+              <label
+                htmlFor="email"
+                className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
+              >
                 Email Address <span className="text-destructive">*</span>
               </label>
               <div className="relative">
@@ -360,15 +381,22 @@ function SignInContent() {
                   onChange={handleChange}
                   onBlur={() => handleBlur('email')}
                   aria-invalid={!!(touched.email && errors.email)}
-                  aria-describedby={touched.email && errors.email ? 'email-error' : undefined}
+                  aria-describedby={
+                    touched.email && errors.email ? 'email-error' : undefined
+                  }
                   className={cn(
                     'pl-9 bg-background/40 border-white/10 backdrop-blur-md focus:border-primary',
-                    touched.email && errors.email && 'border-destructive focus-visible:ring-destructive'
+                    touched.email &&
+                      errors.email &&
+                      'border-destructive focus-visible:ring-destructive',
                   )}
                 />
               </div>
               {touched.email && errors.email && (
-                <p id="email-error" className="text-xs text-destructive font-semibold flex items-center gap-1.5 mt-1">
+                <p
+                  id="email-error"
+                  className="text-xs text-destructive font-semibold flex items-center gap-1.5 mt-1"
+                >
                   <AlertCircle className="h-3.5 w-3.5" />
                   {errors.email}
                 </p>
@@ -378,7 +406,10 @@ function SignInContent() {
             {/* Password Field */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="password" className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <label
+                  htmlFor="password"
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
                   Password <span className="text-destructive">*</span>
                 </label>
                 <Link
@@ -400,10 +431,16 @@ function SignInContent() {
                   onChange={handleChange}
                   onBlur={() => handleBlur('password')}
                   aria-invalid={!!(touched.password && errors.password)}
-                  aria-describedby={touched.password && errors.password ? 'password-error' : undefined}
+                  aria-describedby={
+                    touched.password && errors.password
+                      ? 'password-error'
+                      : undefined
+                  }
                   className={cn(
                     'pl-9 pr-10 bg-background/40 border-white/10 backdrop-blur-md focus:border-primary',
-                    touched.password && errors.password && 'border-destructive focus-visible:ring-destructive'
+                    touched.password &&
+                      errors.password &&
+                      'border-destructive focus-visible:ring-destructive',
                   )}
                 />
                 <button
@@ -412,11 +449,18 @@ function SignInContent() {
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-1 focus:ring-primary rounded p-0.5"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                 </button>
               </div>
               {touched.password && errors.password && (
-                <p id="password-error" className="text-xs text-destructive font-semibold flex items-center gap-1.5 mt-1">
+                <p
+                  id="password-error"
+                  className="text-xs text-destructive font-semibold flex items-center gap-1.5 mt-1"
+                >
                   <AlertCircle className="h-3.5 w-3.5" />
                   {errors.password}
                 </p>
@@ -429,25 +473,40 @@ function SignInContent() {
                 role="checkbox"
                 aria-checked={formData.rememberMe}
                 tabIndex={0}
-                onClick={() => setFormData((prev) => ({ ...prev, rememberMe: !prev.rememberMe }))}
+                onClick={() =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    rememberMe: !prev.rememberMe,
+                  }))
+                }
                 onKeyDown={(e) => {
                   if (e.key === ' ' || e.key === 'Enter') {
                     e.preventDefault();
-                    setFormData((prev) => ({ ...prev, rememberMe: !prev.rememberMe }));
+                    setFormData((prev) => ({
+                      ...prev,
+                      rememberMe: !prev.rememberMe,
+                    }));
                   }
                 }}
                 className={cn(
                   'w-4 h-4 rounded-md border flex items-center justify-center cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                   formData.rememberMe
                     ? 'bg-primary border-primary text-primary-foreground shadow-sm'
-                    : 'border-muted-foreground/30 hover:border-primary/50'
+                    : 'border-muted-foreground/30 hover:border-primary/50',
                 )}
               >
-                {formData.rememberMe && <Check className="h-3 w-3 stroke-[3]" />}
+                {formData.rememberMe && (
+                  <Check className="h-3 w-3 stroke-[3]" />
+                )}
               </div>
               <label
                 className="text-xs text-muted-foreground cursor-pointer select-none font-semibold"
-                onClick={() => setFormData((prev) => ({ ...prev, rememberMe: !prev.rememberMe }))}
+                onClick={() =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    rememberMe: !prev.rememberMe,
+                  }))
+                }
               >
                 Remember me on this device
               </label>
@@ -478,7 +537,10 @@ function SignInContent() {
             {!isAdminRoute && (
               <p className="text-center text-xs text-muted-foreground pt-2">
                 Don&apos;t have an account?{' '}
-                <Link href="/sign-up" className="text-primary hover:underline font-bold">
+                <Link
+                  href="/sign-up"
+                  className="text-primary hover:underline font-bold"
+                >
                   Sign Up Free
                 </Link>
               </p>
@@ -522,7 +584,8 @@ function SignInContent() {
             Your AI Career Awaits
           </h2>
           <p className="text-white/80 text-base md:text-lg mb-8 leading-relaxed font-light">
-            Sign in to access your saved jobs, applications, and personalized AI training opportunities.
+            Sign in to access your saved jobs, applications, and personalized
+            AI training opportunities.
           </p>
 
           <div className="space-y-3.5 mb-8">
@@ -536,22 +599,29 @@ function SignInContent() {
                 <div className="w-6 h-6 rounded-full bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/20">
                   <Check className="h-3.5 w-3.5 text-white" />
                 </div>
-                <span className="text-white/90 text-sm font-medium">{feature}</span>
+                <span className="text-white/90 text-sm font-medium">
+                  {feature}
+                </span>
               </div>
             ))}
           </div>
 
           <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl">
             <p className="text-sm text-white/90 italic font-light">
-              &ldquo;AI Seeker transformed my career. I found a remote AI training role with a top company within a week!&rdquo;
+              &ldquo;AI Seeker transformed my career. I found a remote AI
+              training role with a top company within a week!&rdquo;
             </p>
             <div className="flex items-center gap-3 mt-4">
               <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-white/20 to-white/40 backdrop-blur-md flex items-center justify-center text-sm font-bold border border-white/30 shadow">
                 SC
               </div>
               <div>
-                <div className="text-sm font-semibold tracking-wide">Sarah Chen</div>
-                <div className="text-xs text-white/70">AI Trainer at Scale AI</div>
+                <div className="text-sm font-semibold tracking-wide">
+                  Sarah Chen
+                </div>
+                <div className="text-xs text-white/70">
+                  AI Trainer at Scale AI
+                </div>
               </div>
             </div>
           </div>
@@ -574,14 +644,18 @@ function SignInContent() {
 
 export default function SignInPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center space-y-3">
-          <Loader2 className="w-10 h-10 animate-spin text-primary mx-auto" />
-          <p className="text-sm font-medium text-muted-foreground">Loading...</p>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <div className="text-center space-y-3">
+            <Loader2 className="w-10 h-10 animate-spin text-primary mx-auto" />
+            <p className="text-sm font-medium text-muted-foreground">
+              Loading...
+            </p>
+          </div>
         </div>
-      </div>
-    }>
+      }
+    >
       <SignInContent />
     </Suspense>
   );
