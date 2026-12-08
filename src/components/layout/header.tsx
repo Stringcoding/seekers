@@ -76,20 +76,7 @@ export const Header = () => {
       description: 'Browse all AI training opportunities',
       badge: null,
     },
-    {
-      href: '/one-time-gigs',
-      label: 'Gigs',
-      icon: <Clock className="h-4 w-4" />,
-      description: 'Short-term tasks & micro-projects',
-      badge: 'Hot',
-    },
-    {
-      href: '/full-time-roles',
-      label: 'Full-Time',
-      icon: <Building2 className="h-4 w-4" />,
-      description: 'Permanent AI & annotation roles',
-      badge: null,
-    },
+
     {
       href: '/companies',
       label: 'Companies',
@@ -104,13 +91,7 @@ export const Header = () => {
       description: 'Guides & prompt training courses',
       badge: 'Free',
     },
-    {
-      href: '/academy/subscriptions',
-      label: 'Subscriptions',
-      icon: <Crown className="h-4 w-4" />,
-      description: 'Premium learning plans & certifications',
-      badge: 'Premium',
-    },
+    
     {
       href: '/blog',
       label: 'Blog',
