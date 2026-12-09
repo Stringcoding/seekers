@@ -23,7 +23,6 @@ import {
 } from '@/lib/utils/country';
 
 import { CountrySelector } from '@/components/country/country-selector';
-import { getGlobalJobArrangement, fetchSortedJobs } from '@/lib/utils/job-sort';
 
 import {
   ArrowRight,
@@ -286,7 +285,14 @@ async function JobFeed({
   const effectiveCountry = requestedCountry || countryCode;
 
   // 🟢 FETCH GLOBAL SETTINGS
-  const { arrangement, seed } = await getGlobalJobArrangement(supabase);
+  const { data: settings } = await supabase
+    .from('site_settings')
+    .select('job_arrangement, shuffle_seed')
+    .eq('id', 1)
+    .single();
+
+  const globalArrangement = settings?.job_arrangement || 'latest';
+  const shuffleSeed = settings?.shuffle_seed || 1;
 
   const hasFilters = currentCategory || currentType || currentQuery || currentRemote;
   const from = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -349,7 +355,7 @@ async function JobFeed({
       } else if (currentSort === 'salary') {
         jobsQuery = jobsQuery.order('salary_max', { ascending: false, nullsFirst: false }).order('posted_at', { ascending: false });
       } else {
-        switch (arrangement) {
+        switch (globalArrangement) {
           case 'oldest': jobsQuery = jobsQuery.order('posted_at', { ascending: true }); break;
           case 'updated': jobsQuery = jobsQuery.order('updated_at', { ascending: false }); break;
           default: jobsQuery = jobsQuery.order('posted_at', { ascending: false });
@@ -365,9 +371,26 @@ async function JobFeed({
       }
     } else {
       // 🟢 RPC for Deterministic Sorting (Random, Mix, Latest)
-      const rpcData = await fetchSortedJobs(supabase, arrangement, seed, from, ITEMS_PER_PAGE);
+      // Using the correct p_ parameter names
+      const { data: rpcData, error: rpcError } = await supabase.rpc('get_sorted_jobs', {
+        p_arrangement: currentSort === 'latest' ? 'latest' : globalArrangement,
+        p_seed: shuffleSeed,
+        p_offset: from,
+        p_limit: ITEMS_PER_PAGE,
+        p_country: effectiveCountry === 'WW' ? null : effectiveCountry,
+        p_category_id: null,
+        p_employment_type: currentType || null,
+        p_remote: currentRemote === 'true' ? true : null,
+        p_search: currentQuery || null,
+        p_featured: null,
+      });
 
-      // Fetch total count
+      if (rpcError) {
+        console.error('[RPC ERROR]:', rpcError);
+        throw new Error(`Failed to load sorted jobs: ${rpcError.message}`);
+      }
+
+      // Fetch total count separately
       let countQuery = supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published');
       countQuery = applyCountryFilter(countQuery, effectiveCountry);
       const { count } = await countQuery;
@@ -635,7 +658,13 @@ export default async function HomePage({ searchParams }: PageProps) {
   const userCountrySlug = userCountry.slug;
 
   // 🟢 FETCH GLOBAL SETTINGS
-  const { arrangement, seed } = await getGlobalJobArrangement(supabase);
+  const { data: settings } = await supabase
+    .from('site_settings')
+    .select('job_arrangement, shuffle_seed')
+    .eq('id', 1)
+    .single();
+
+  const globalArrangement = settings?.job_arrangement || 'latest';
 
   let countryJobs: any[] = [];
   let countryJobCount = 0;
@@ -659,7 +688,7 @@ export default async function HomePage({ searchParams }: PageProps) {
       .or(`countries.cs.{${userCountryCode}},is_worldwide.eq.true`);
 
     let sortedCountryQuery = countryQuery;
-    switch (arrangement) {
+    switch (globalArrangement) {
       case 'oldest': sortedCountryQuery = countryQuery.order('posted_at', { ascending: true }); break;
       case 'updated': sortedCountryQuery = countryQuery.order('updated_at', { ascending: false }); break;
       default: sortedCountryQuery = countryQuery.order('posted_at', { ascending: false });
@@ -685,7 +714,7 @@ export default async function HomePage({ searchParams }: PageProps) {
       .eq('is_worldwide', true);
 
     let sortedWorldwideQuery = worldwideQuery;
-    switch (arrangement) {
+    switch (globalArrangement) {
       case 'oldest': sortedWorldwideQuery = worldwideQuery.order('posted_at', { ascending: true }); break;
       case 'updated': sortedWorldwideQuery = worldwideQuery.order('updated_at', { ascending: false }); break;
       default: sortedWorldwideQuery = worldwideQuery.order('posted_at', { ascending: false });
@@ -808,7 +837,7 @@ export default async function HomePage({ searchParams }: PageProps) {
     
     // 🟢 APPLY GLOBAL SORT TO FEATURED
     let sortedFeaturedQuery = featuredQuery;
-    switch (arrangement) {
+    switch (globalArrangement) {
       case 'oldest': sortedFeaturedQuery = featuredQuery.order('posted_at', { ascending: true }); break;
       case 'updated': sortedFeaturedQuery = featuredQuery.order('updated_at', { ascending: false }); break;
       default: sortedFeaturedQuery = featuredQuery.order('posted_at', { ascending: false });
