@@ -23,6 +23,7 @@ import {
 } from '@/lib/utils/country';
 
 import { CountrySelector } from '@/components/country/country-selector';
+import { getGlobalJobArrangement, fetchSortedJobs } from '@/lib/utils/job-sort';
 
 import {
   ArrowRight,
@@ -285,106 +286,105 @@ async function JobFeed({
   const effectiveCountry = requestedCountry || countryCode;
 
   // 🟢 FETCH GLOBAL SETTINGS
-  const { data: settings } = await supabase
-    .from('site_settings')
-    .select('job_arrangement')
-    .eq('id', 1)
-    .single();
+  const { arrangement, seed } = await getGlobalJobArrangement(supabase);
 
-  const globalArrangement = settings?.job_arrangement || 'latest';
+  const hasFilters = currentCategory || currentType || currentQuery || currentRemote;
+  const from = (currentPage - 1) * ITEMS_PER_PAGE;
 
   try {
-    let jobsQuery = supabase
-      .from('jobs')
-      .select(
-        `
-          id, title, slug, employment_type, salary_min, salary_max, salary_currency, salary_type,
-          is_remote, location, is_featured, is_urgent, posted_at, countries, is_worldwide,
-          description, experience_level, category,
-          companies ( name, slug, logo_url, is_verified )
-        `,
-        { count: 'exact' },
-      )
-      .eq('is_active', true)
-      .eq('status', 'published');
+    if (hasFilters) {
+      // Standard Query for Filtered Results
+      let jobsQuery = supabase
+        .from('jobs')
+        .select(
+          `
+            id, title, slug, employment_type, salary_min, salary_max, salary_currency, salary_type,
+            is_remote, location, is_featured, is_urgent, posted_at, countries, is_worldwide,
+            description, experience_level, category,
+            companies ( name, slug, logo_url, is_verified )
+          `,
+          { count: 'exact' },
+        )
+        .eq('is_active', true)
+        .eq('status', 'published');
 
-    jobsQuery = applyCountryFilter(jobsQuery, effectiveCountry);
+      jobsQuery = applyCountryFilter(jobsQuery, effectiveCountry);
 
-    if (currentCategory) {
-      const { data: matchedCategory } = await supabase
-        .from('categories')
-        .select('id')
-        .eq('slug', currentCategory)
-        .maybeSingle();
+      if (currentCategory) {
+        const { data: matchedCategory } = await supabase
+          .from('categories')
+          .select('id')
+          .eq('slug', currentCategory)
+          .maybeSingle();
 
-      if (matchedCategory?.id) {
-        const { data: categoryJobs } = await supabase
-          .from('job_categories')
-          .select('job_id')
-          .eq('category_id', matchedCategory.id);
+        if (matchedCategory?.id) {
+          const { data: categoryJobs } = await supabase
+            .from('job_categories')
+            .select('job_id')
+            .eq('category_id', matchedCategory.id);
 
-        const jobIds = categoryJobs?.map((job) => job.job_id).filter(Boolean) || [];
-        if (jobIds.length > 0) {
-          jobsQuery = jobsQuery.in('id', jobIds);
+          const jobIds = categoryJobs?.map((job) => job.job_id).filter(Boolean) || [];
+          if (jobIds.length > 0) {
+            jobsQuery = jobsQuery.in('id', jobIds);
+          } else {
+            jobsQuery = jobsQuery.eq('id', '00000000-0000-0000-0000-000000000000');
+          }
         } else {
           jobsQuery = jobsQuery.eq('id', '00000000-0000-0000-0000-000000000000');
         }
+      }
+
+      if (currentType) jobsQuery = jobsQuery.eq('employment_type', currentType);
+      if (currentRemote === 'true') jobsQuery = jobsQuery.eq('is_remote', true);
+
+      if (currentQuery.trim()) {
+        const safeQuery = currentQuery.trim().replace(/[%_]/g, '').replace(/,/g, ' ').slice(0, 100);
+        if (safeQuery) {
+          jobsQuery = jobsQuery.or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`);
+        }
+      }
+
+      if (currentSort === 'latest') {
+        jobsQuery = jobsQuery.order('posted_at', { ascending: false });
+      } else if (currentSort === 'salary') {
+        jobsQuery = jobsQuery.order('salary_max', { ascending: false, nullsFirst: false }).order('posted_at', { ascending: false });
       } else {
-        jobsQuery = jobsQuery.eq('id', '00000000-0000-0000-0000-000000000000');
+        switch (arrangement) {
+          case 'oldest': jobsQuery = jobsQuery.order('posted_at', { ascending: true }); break;
+          case 'updated': jobsQuery = jobsQuery.order('updated_at', { ascending: false }); break;
+          default: jobsQuery = jobsQuery.order('posted_at', { ascending: false });
+        }
       }
-    }
 
-    if (currentType) {
-      jobsQuery = jobsQuery.eq('employment_type', currentType);
-    }
-
-    if (currentRemote === 'true') {
-      jobsQuery = jobsQuery.eq('is_remote', true);
-    }
-
-    if (currentQuery.trim()) {
-      const safeQuery = currentQuery.trim().replace(/[%_]/g, '').replace(/,/g, ' ').slice(0, 100);
-      if (safeQuery) {
-        jobsQuery = jobsQuery.or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`);
+      const to = from + ITEMS_PER_PAGE - 1;
+      const { data, count, error } = await jobsQuery.range(from, to);
+      
+      if (!error) {
+        jobsList = (data || []).map(transformJobForCard);
+        totalFilteredJobs = count || 0;
       }
-    }
-
-    // 🟢 APPLY GLOBAL SORT
-    if (currentSort === 'latest') {
-      jobsQuery = jobsQuery.order('posted_at', { ascending: false });
-    } else if (currentSort === 'salary') {
-      jobsQuery = jobsQuery.order('salary_max', { ascending: false, nullsFirst: false }).order('posted_at', { ascending: false });
     } else {
-      switch (globalArrangement) {
-        case 'oldest':
-          jobsQuery = jobsQuery.order('posted_at', { ascending: true });
-          break;
-        case 'updated':
-          jobsQuery = jobsQuery.order('updated_at', { ascending: false });
-          break;
-        case 'latest':
-        default:
-          jobsQuery = jobsQuery.order('posted_at', { ascending: false });
-          break;
-      }
-    }
+      // 🟢 RPC for Deterministic Sorting (Random, Mix, Latest)
+      const rpcData = await fetchSortedJobs(supabase, arrangement, seed, from, ITEMS_PER_PAGE);
 
-    const from = (currentPage - 1) * ITEMS_PER_PAGE;
-    const to = from + ITEMS_PER_PAGE - 1;
-
-    const { data, count, error } = await jobsQuery.range(from, to);
-
-    if (!error) {
-      jobsList = (data || []).map(transformJobForCard);
+      // Fetch total count
+      let countQuery = supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published');
+      countQuery = applyCountryFilter(countQuery, effectiveCountry);
+      const { count } = await countQuery;
       totalFilteredJobs = count || 0;
+
+      // Fetch companies to attach to jobs
+      const jobIds = rpcData?.map((j: any) => j.id) || [];
+      const { data: companiesData } = await supabase.from('jobs').select('id, companies(name, slug, logo_url, is_verified)').in('id', jobIds);
+      const companyMap = new Map(companiesData?.map((c: any) => [c.id, c.companies]));
+
+      jobsList = (rpcData || []).map((job: any) => transformJobForCard({
+        ...job,
+        companies: companyMap.get(job.id) || null
+      }));
     }
   } catch (error) {
     console.error('JobFeed error:', error);
-  }
-
-  // If random, shuffle in memory for this page
-  if (currentSort === 'featured' && globalArrangement === 'random') {
-    jobsList = jobsList.sort(() => Math.random() - 0.5);
   }
 
   const totalPages = Math.ceil(totalFilteredJobs / ITEMS_PER_PAGE);
@@ -635,13 +635,7 @@ export default async function HomePage({ searchParams }: PageProps) {
   const userCountrySlug = userCountry.slug;
 
   // 🟢 FETCH GLOBAL SETTINGS
-  const { data: settings } = await supabase
-    .from('site_settings')
-    .select('job_arrangement')
-    .eq('id', 1)
-    .single();
-
-  const globalArrangement = settings?.job_arrangement || 'latest';
+  const { arrangement, seed } = await getGlobalJobArrangement(supabase);
 
   let countryJobs: any[] = [];
   let countryJobCount = 0;
@@ -665,7 +659,7 @@ export default async function HomePage({ searchParams }: PageProps) {
       .or(`countries.cs.{${userCountryCode}},is_worldwide.eq.true`);
 
     let sortedCountryQuery = countryQuery;
-    switch (globalArrangement) {
+    switch (arrangement) {
       case 'oldest': sortedCountryQuery = countryQuery.order('posted_at', { ascending: true }); break;
       case 'updated': sortedCountryQuery = countryQuery.order('updated_at', { ascending: false }); break;
       default: sortedCountryQuery = countryQuery.order('posted_at', { ascending: false });
@@ -675,8 +669,6 @@ export default async function HomePage({ searchParams }: PageProps) {
 
     countryJobs = (countryData || []).map(transformJobForCard);
     countryJobCount = countryCount || 0;
-
-    if (globalArrangement === 'random') countryJobs.sort(() => Math.random() - 0.5);
 
     const worldwideQuery = supabase
       .from('jobs')
@@ -693,7 +685,7 @@ export default async function HomePage({ searchParams }: PageProps) {
       .eq('is_worldwide', true);
 
     let sortedWorldwideQuery = worldwideQuery;
-    switch (globalArrangement) {
+    switch (arrangement) {
       case 'oldest': sortedWorldwideQuery = worldwideQuery.order('posted_at', { ascending: true }); break;
       case 'updated': sortedWorldwideQuery = worldwideQuery.order('updated_at', { ascending: false }); break;
       default: sortedWorldwideQuery = worldwideQuery.order('posted_at', { ascending: false });
@@ -703,8 +695,6 @@ export default async function HomePage({ searchParams }: PageProps) {
 
     worldwideJobs = (worldwideData || []).map(transformJobForCard);
     worldwideJobCount = worldwideCount || 0;
-
-    if (globalArrangement === 'random') worldwideJobs.sort(() => Math.random() - 0.5);
   } catch (error) {
     console.error('Country data error:', error);
   }
@@ -818,7 +808,7 @@ export default async function HomePage({ searchParams }: PageProps) {
     
     // 🟢 APPLY GLOBAL SORT TO FEATURED
     let sortedFeaturedQuery = featuredQuery;
-    switch (globalArrangement) {
+    switch (arrangement) {
       case 'oldest': sortedFeaturedQuery = featuredQuery.order('posted_at', { ascending: true }); break;
       case 'updated': sortedFeaturedQuery = featuredQuery.order('updated_at', { ascending: false }); break;
       default: sortedFeaturedQuery = featuredQuery.order('posted_at', { ascending: false });
@@ -826,8 +816,6 @@ export default async function HomePage({ searchParams }: PageProps) {
 
     const { data } = await sortedFeaturedQuery.limit(6);
     featuredJobs = (data || []).map(transformJobForCard);
-
-    if (globalArrangement === 'random') featuredJobs.sort(() => Math.random() - 0.5);
   } catch (error) {
     console.error('Featured jobs error:', error);
   }
