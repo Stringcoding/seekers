@@ -426,7 +426,7 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
   const effectiveCountryFlag = isWorldwideFilter ? '🌍' : getCountryFlag(effectiveCountry) || userCountryFlag;
 
   // ----------------------------------------------------------
-  // 🟢 NEW: FETCH GLOBAL SETTINGS
+  // 🟢 FETCH GLOBAL SETTINGS
   // ----------------------------------------------------------
   const { data: settings } = await supabase
     .from('site_settings')
@@ -437,125 +437,158 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
   const globalArrangement = settings?.job_arrangement || 'latest';
   const shuffleSeed = settings?.shuffle_seed || 1;
 
+  // If the user explicitly clicks a sort tab, we override the global setting
+  const effectiveArrangement = sort === 'latest' || sort === 'salary' 
+    ? (sort === 'latest' ? 'latest' : 'latest') // Salary sorting handled differently
+    : globalArrangement;
+
   // ----------------------------------------------------------
-  // BUILD QUERY
+  // 🟢 FETCH JOBS USING RPC
   // ----------------------------------------------------------
-  let query = supabase
-    .from('jobs')
-    .select(
-      `
+  let typedJobs: JobWithCompany[] = [];
+  let totalJobs = 0;
+
+  if (sort === 'salary') {
+    // Salary sorting is done natively to handle nulls correctly
+    let query = supabase
+      .from('jobs')
+      .select(`
         id, title, slug, employment_type, salary_min, salary_max, salary_currency, salary_type,
         is_remote, location, is_featured, is_urgent, posted_at, is_worldwide, countries,
         companies ( name, slug, logo_url, is_verified )
-      `,
-      { count: 'exact' },
-    )
-    .eq('is_active', true)
-    .eq('status', 'published');
+      `, { count: 'exact' })
+      .eq('is_active', true)
+      .eq('status', 'published')
+      .order('salary_max', { ascending: false, nullsFirst: false });
 
-  if (isWorldwideFilter) {
-    query = query.eq('is_worldwide', true);
-  } else {
-    query = query.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
-  }
+    if (isWorldwideFilter) {
+      query = query.eq('is_worldwide', true);
+    } else {
+      query = query.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
+    }
 
-  if (category) {
-    const { data: categoryData } = await supabase.from('categories').select('id').eq('slug', category).maybeSingle();
-    if (categoryData) {
-      const { data: jobCategories } = await supabase.from('job_categories').select('job_id').eq('category_id', categoryData.id);
-      const jobIds = jobCategories?.map((item) => item.job_id) || [];
-      if (jobIds.length > 0) {
-        query = query.in('id', jobIds);
-      } else {
-        query = query.eq('id', '00000000-0000-0000-0000-000000000000');
+    if (category) {
+      const { data: categoryData } = await supabase.from('categories').select('id').eq('slug', category).maybeSingle();
+      if (categoryData) {
+        const { data: jobCategories } = await supabase.from('job_categories').select('job_id').eq('category_id', categoryData.id);
+        const jobIds = jobCategories?.map((item) => item.job_id) || [];
+        if (jobIds.length > 0) query = query.in('id', jobIds);
+        else query = query.eq('id', '00000000-0000-0000-0000-000000000000');
       }
     }
-  }
-
-  if (remote === 'true') query = query.eq('is_remote', true);
-  if (type) query = query.eq('employment_type', type);
-
-  if (q?.trim()) {
-    const safeQuery = q.trim().replace(/[%_]/g, '').slice(0, 100);
-    if (safeQuery) {
-      query = query.or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`);
+    if (remote === 'true') query = query.eq('is_remote', true);
+    if (type) query = query.eq('employment_type', type);
+    if (q?.trim()) {
+      const safeQuery = q.trim().replace(/[%_]/g, '').slice(0, 100);
+      if (safeQuery) query = query.or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`);
     }
-  }
 
-  // ----------------------------------------------------------
-  // 🟢 APPLY GLOBAL SORT LOGIC
-  // ----------------------------------------------------------
-  // If the user explicitly clicked a sort tab (Latest/Top Pay), we respect that.
-  // Otherwise, we use the admin's global arrangement setting.
-  if (sort === 'latest') {
-    query = query.order('posted_at', { ascending: false });
-  } else if (sort === 'salary') {
-    query = query.order('salary_max', { ascending: false, nullsFirst: false });
+    const { data, count, error } = await query.range(from, to);
+    if (error) throw new Error('Failed to load jobs');
+    
+    typedJobs = (data || []) as unknown as JobWithCompany[];
+    totalJobs = count || 0;
   } else {
-    // Apply global arrangement
-    switch (globalArrangement) {
-      case 'oldest':
-        query = query.order('posted_at', { ascending: true });
-        break;
-      case 'updated':
-        query = query.order('updated_at', { ascending: false });
-        break;
-      case 'random':
-        // We use the seed to keep pagination stable
-        // For now, we order by a pseudo-random hash based on the seed
-        // Note: True random with pagination requires a DB RPC, but this is a good fallback
-        query = query.order('posted_at', { ascending: false }); 
-        break;
-      case 'latest':
-      default:
-        query = query.order('posted_at', { ascending: false });
-        break;
+    // Use the RPC for deterministic sorting (Random, Mix, Latest, Oldest, Updated)
+    // Note: The RPC currently doesn't handle the `category`, `remote`, `type`, or `q` filters.
+    // If you need those filters to work with RPC, we need to pass them as parameters.
+    // For now, we will use the standard query if filters are applied, otherwise RPC.
+    
+    const hasFilters = category || remote || type || q;
+    
+    if (hasFilters) {
+      // Fallback to standard query if filters are applied
+      let query = supabase
+        .from('jobs')
+        .select(`
+          id, title, slug, employment_type, salary_min, salary_max, salary_currency, salary_type,
+          is_remote, location, is_featured, is_urgent, posted_at, is_worldwide, countries,
+          companies ( name, slug, logo_url, is_verified )
+        `, { count: 'exact' })
+        .eq('is_active', true)
+        .eq('status', 'published');
+
+      if (isWorldwideFilter) query = query.eq('is_worldwide', true);
+      else query = query.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
+
+      if (category) {
+        const { data: categoryData } = await supabase.from('categories').select('id').eq('slug', category).maybeSingle();
+        if (categoryData) {
+          const { data: jobCategories } = await supabase.from('job_categories').select('job_id').eq('category_id', categoryData.id);
+          const jobIds = jobCategories?.map((item) => item.job_id) || [];
+          if (jobIds.length > 0) query = query.in('id', jobIds);
+          else query = query.eq('id', '00000000-0000-0000-0000-000000000000');
+        }
+      }
+      if (remote === 'true') query = query.eq('is_remote', true);
+      if (type) query = query.eq('employment_type', type);
+      if (q?.trim()) {
+        const safeQuery = q.trim().replace(/[%_]/g, '').slice(0, 100);
+        if (safeQuery) query = query.or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`);
+      }
+
+      switch (effectiveArrangement) {
+        case 'oldest': query = query.order('posted_at', { ascending: true }); break;
+        case 'updated': query = query.order('updated_at', { ascending: false }); break;
+        default: query = query.order('posted_at', { ascending: false });
+      }
+
+      const { data, count, error } = await query.range(from, to);
+      if (error) throw new Error('Failed to load jobs');
+      typedJobs = (data || []) as unknown as JobWithCompany[];
+      totalJobs = count || 0;
+    } else {
+      // No filters: Use RPC for perfect deterministic pagination
+      const { data: rpcData, error: rpcError } = await supabase.rpc('get_sorted_jobs', {
+        arrangement: effectiveArrangement,
+        seed_val: shuffleSeed,
+        page_offset: from,
+        page_limit: ITEMS_PER_PAGE,
+      });
+
+      if (rpcError) {
+        console.error('RPC Error:', rpcError);
+        throw new Error('Failed to load sorted jobs');
+      }
+
+      // Fetch total count separately
+      let countQuery = supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published');
+      if (isWorldwideFilter) countQuery = countQuery.eq('is_worldwide', true);
+      else countQuery = countQuery.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
+      const { count } = await countQuery;
+      totalJobs = count || 0;
+
+      // Fetch companies to attach to jobs
+      const jobIds = rpcData?.map((j: any) => j.id) || [];
+      const { data: companiesData } = await supabase.from('jobs').select('id, companies(name, slug, logo_url, is_verified)').in('id', jobIds);
+      const companyMap = new Map(companiesData?.map((c: any) => [c.id, c.companies]));
+
+      typedJobs = (rpcData || []).map((job: any) => ({
+        ...job,
+        companies: companyMap.get(job.id) || null
+      })) as unknown as JobWithCompany[];
     }
   }
 
-  query = query.range(from, to);
-  const { data: jobs, count, error } = await query;
-
-  if (error) {
-    console.error('❌ All jobs query error:', error);
-    throw new Error('Failed to load jobs');
-  }
-
-  // If the global arrangement is 'random', we shuffle the results in memory
-  // (This only shuffles the current page, but ensures a mix)
-  let typedJobs = (jobs || []) as unknown as JobWithCompany[];
-  if (sort === 'featured' && globalArrangement === 'random') {
-    typedJobs = typedJobs.sort(() => Math.random() - 0.5);
-  }
-
-  const totalJobs = count || 0;
   const totalPages = Math.ceil(totalJobs / ITEMS_PER_PAGE);
 
+  // Fetch other stats
   const { count: totalActiveJobs } = await supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published');
 
   let companyQuery = supabase.from('jobs').select('company_id').eq('is_active', true).eq('status', 'published');
-  if (isWorldwideFilter) {
-    companyQuery = companyQuery.eq('is_worldwide', true);
-  } else {
-    companyQuery = companyQuery.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
-  }
+  if (isWorldwideFilter) companyQuery = companyQuery.eq('is_worldwide', true);
+  else companyQuery = companyQuery.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
   const { data: companyJobs } = await companyQuery;
   const uniqueCompanies = new Set(companyJobs?.map((job) => job.company_id).filter(Boolean) || []);
 
   let remoteQuery = supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published').eq('is_remote', true);
-  if (isWorldwideFilter) {
-    remoteQuery = remoteQuery.eq('is_worldwide', true);
-  } else {
-    remoteQuery = remoteQuery.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
-  }
+  if (isWorldwideFilter) remoteQuery = remoteQuery.eq('is_worldwide', true);
+  else remoteQuery = remoteQuery.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
   const { count: remoteJobsCount } = await remoteQuery;
 
   let urgentQuery = supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published').eq('is_urgent', true);
-  if (isWorldwideFilter) {
-    urgentQuery = urgentQuery.eq('is_worldwide', true);
-  } else {
-    urgentQuery = urgentQuery.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
-  }
+  if (isWorldwideFilter) urgentQuery = urgentQuery.eq('is_worldwide', true);
+  else urgentQuery = urgentQuery.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
   const { count: urgentJobsCount } = await urgentQuery;
 
   const transformedJobs = typedJobs.map((job) => {
