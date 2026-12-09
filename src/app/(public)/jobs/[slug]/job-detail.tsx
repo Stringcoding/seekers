@@ -1,10 +1,6 @@
 // src/app/(public)/jobs/[slug]/job-detail.tsx
 //
 // CLIENT COMPONENT.
-//
-// Receives the fully-hydrated job + relatedJobs as props from the
-// server component. All interactivity (view tracking, apply, save,
-// share, report, dialogs, tabs) lives here.
 
 'use client';
 
@@ -44,6 +40,7 @@ import {
   Briefcase,
   BadgeCheck,
   CircleDollarSign,
+  BriefcaseBusiness, // 🟢 ADDED
 } from 'lucide-react';
 import { FaLinkedin, FaTwitter } from 'react-icons/fa';
 
@@ -369,7 +366,6 @@ export default function JobDetail({ job, relatedJobs }: JobDetailProps) {
     } catch { addError('Unable to copy link'); }
   };
 
-  // 🟢 FIXED: Native Share on Mobile, Dialog on Desktop
   const handleShare = async () => {
     const shareData = {
       title: `${job.title} at ${job.company?.name || 'AI Seeker'}`,
@@ -748,8 +744,9 @@ export default function JobDetail({ job, relatedJobs }: JobDetailProps) {
                   </ContentCard>
                 )}
                 {job.benefits && (
-                  <ContentCard icon={<Sparkles className="h-4 w-4" />} title="Benefits & perks">
-                    <BulletList items={formatList(job.benefits)} variant="sparkle" />
+                  // 🟢 FIXED: Using BriefcaseBusiness icon
+                  <ContentCard icon={<BriefcaseBusiness className="h-4 w-4" />} title="Benefits & perks">
+                    <BulletList items={formatList(job.benefits)} />
                   </ContentCard>
                 )}
               </TabsContent>
