@@ -65,8 +65,9 @@ export async function fetchSortedJobs(
   });
 
   if (error) {
-    console.error('[fetchSortedJobs] RPC Error:', error);
-    throw error;
+    // 🟢 Log the full error object to Vercel
+    console.error('[RPC Error Details]:', JSON.stringify(error, null, 2));
+    throw new Error(`Failed to load sorted jobs: ${error.message}`);
   }
 
   return data;
