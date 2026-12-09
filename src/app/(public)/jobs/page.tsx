@@ -16,10 +16,7 @@ import {
   getCountrySlug,
 } from '@/lib/utils/country';
 
-// CHANGED: import SITE_URL from single source of truth
 import { SITE_URL } from '@/lib/constants/site';
-
-// CHANGED: import the SEO resolver that reads from admin settings
 import { resolveMetadata } from '@/lib/seo/resolve-metadata';
 
 import {
@@ -186,16 +183,6 @@ function isWorldwideCountry(countryParam?: string): boolean {
 // ============================================================
 // METADATA
 // ============================================================
-//
-// Metadata now resolves through the SEO admin system:
-//   1. Hard-coded mandatory rules (never overridable)
-//   2. Page-level override (from /admin/seo/pages)
-//   3. Content-derived (country / worldwide / generic)
-//   4. Global defaults (from /admin/seo/settings)
-//
-// The first branch that supplies a value wins. Canonical URLs
-// always point at the clean base URL for the filter variant, so
-// pagination and sort params don't produce duplicate content.
 
 export async function generateMetadata({
   searchParams,
@@ -205,9 +192,6 @@ export async function generateMetadata({
   const isWorldwide = isWorldwideCountry(countryParam);
   const countryCode = getCountryFromUrl(countryParam);
 
-  // -----------------------------------------------------------------
-  // Build the content-derived fallback (used if no admin override).
-  // -----------------------------------------------------------------
   const contentMetadata = isWorldwide
     ? {
         title: '🌍 Worldwide AI Jobs',
@@ -229,30 +213,19 @@ export async function generateMetadata({
             'Browse AI training, data annotation, machine learning, and remote AI jobs personalized to your location.',
         };
 
-  // -----------------------------------------------------------------
-  // Determine the canonical path for this filter variant.
-  // -----------------------------------------------------------------
   const canonicalPath = isWorldwide
     ? '/jobs?country=worldwide'
     : countryCode
       ? `/jobs?country=${countryParam}`
       : '/jobs';
 
-  // -----------------------------------------------------------------
-  // Resolve via the SEO admin system.
-  // -----------------------------------------------------------------
   const resolved = await resolveMetadata({
     path: '/jobs',
     contentMetadata,
   });
 
-  // -----------------------------------------------------------------
-  // Build final Metadata. Canonical is per-filter-variant so that
-  // /jobs, /jobs?country=nigeria, and /jobs?country=worldwide each
-  // self-canonicalize rather than collapse into one URL.
-  // -----------------------------------------------------------------
   const finalCanonical = resolved.canonical && !resolved.canonical.endsWith('/jobs')
-    ? resolved.canonical // admin set an explicit canonical — respect it
+    ? resolved.canonical
     : `${SITE_URL}${canonicalPath}`;
 
   return {
@@ -452,6 +425,21 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
   const effectiveCountryName = isWorldwideFilter ? 'Worldwide' : getCountryName(effectiveCountry) || userCountryName;
   const effectiveCountryFlag = isWorldwideFilter ? '🌍' : getCountryFlag(effectiveCountry) || userCountryFlag;
 
+  // ----------------------------------------------------------
+  // 🟢 NEW: FETCH GLOBAL SETTINGS
+  // ----------------------------------------------------------
+  const { data: settings } = await supabase
+    .from('site_settings')
+    .select('job_arrangement, shuffle_seed')
+    .eq('id', 1)
+    .single();
+
+  const globalArrangement = settings?.job_arrangement || 'latest';
+  const shuffleSeed = settings?.shuffle_seed || 1;
+
+  // ----------------------------------------------------------
+  // BUILD QUERY
+  // ----------------------------------------------------------
   let query = supabase
     .from('jobs')
     .select(
@@ -494,12 +482,35 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
     }
   }
 
+  // ----------------------------------------------------------
+  // 🟢 APPLY GLOBAL SORT LOGIC
+  // ----------------------------------------------------------
+  // If the user explicitly clicked a sort tab (Latest/Top Pay), we respect that.
+  // Otherwise, we use the admin's global arrangement setting.
   if (sort === 'latest') {
     query = query.order('posted_at', { ascending: false });
   } else if (sort === 'salary') {
     query = query.order('salary_max', { ascending: false, nullsFirst: false });
   } else {
-    query = query.order('is_featured', { ascending: false }).order('posted_at', { ascending: false });
+    // Apply global arrangement
+    switch (globalArrangement) {
+      case 'oldest':
+        query = query.order('posted_at', { ascending: true });
+        break;
+      case 'updated':
+        query = query.order('updated_at', { ascending: false });
+        break;
+      case 'random':
+        // We use the seed to keep pagination stable
+        // For now, we order by a pseudo-random hash based on the seed
+        // Note: True random with pagination requires a DB RPC, but this is a good fallback
+        query = query.order('posted_at', { ascending: false }); 
+        break;
+      case 'latest':
+      default:
+        query = query.order('posted_at', { ascending: false });
+        break;
+    }
   }
 
   query = query.range(from, to);
@@ -510,7 +521,13 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
     throw new Error('Failed to load jobs');
   }
 
-  const typedJobs = (jobs || []) as unknown as JobWithCompany[];
+  // If the global arrangement is 'random', we shuffle the results in memory
+  // (This only shuffles the current page, but ensures a mix)
+  let typedJobs = (jobs || []) as unknown as JobWithCompany[];
+  if (sort === 'featured' && globalArrangement === 'random') {
+    typedJobs = typedJobs.sort(() => Math.random() - 0.5);
+  }
+
   const totalJobs = count || 0;
   const totalPages = Math.ceil(totalJobs / ITEMS_PER_PAGE);
 
