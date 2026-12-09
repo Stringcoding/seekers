@@ -371,7 +371,6 @@ async function JobFeed({
       }
     } else {
       // 🟢 RPC for Deterministic Sorting (Random, Mix, Latest)
-      // Using the correct p_ parameter names
       const { data: rpcData, error: rpcError } = await supabase.rpc('get_sorted_jobs', {
         p_arrangement: currentSort === 'latest' ? 'latest' : globalArrangement,
         p_seed: shuffleSeed,
@@ -666,39 +665,13 @@ export default async function HomePage({ searchParams }: PageProps) {
 
   const globalArrangement = settings?.job_arrangement || 'latest';
 
-  let countryJobs: any[] = [];
-  let countryJobCount = 0;
+  // 🟢 REMOVED: countryJobs block (Your Marketplace section)
+
   let worldwideJobs: any[] = [];
   let worldwideJobCount = 0;
   let countryCategories: any[] = [];
 
   try {
-    const countryQuery = supabase
-      .from('jobs')
-      .select(
-        `
-          id, title, slug, employment_type, salary_min, salary_max, salary_currency, salary_type,
-          is_remote, location, is_featured, is_urgent, posted_at, is_worldwide, countries,
-          companies ( name, slug, logo_url, is_verified )
-        `,
-        { count: 'exact' },
-      )
-      .eq('is_active', true)
-      .eq('status', 'published')
-      .or(`countries.cs.{${userCountryCode}},is_worldwide.eq.true`);
-
-    let sortedCountryQuery = countryQuery;
-    switch (globalArrangement) {
-      case 'oldest': sortedCountryQuery = countryQuery.order('posted_at', { ascending: true }); break;
-      case 'updated': sortedCountryQuery = countryQuery.order('updated_at', { ascending: false }); break;
-      default: sortedCountryQuery = countryQuery.order('posted_at', { ascending: false });
-    }
-
-    const { data: countryData, count: countryCount } = await sortedCountryQuery.limit(8);
-
-    countryJobs = (countryData || []).map(transformJobForCard);
-    countryJobCount = countryCount || 0;
-
     const worldwideQuery = supabase
       .from('jobs')
       .select(
@@ -948,58 +921,7 @@ export default async function HomePage({ searchParams }: PageProps) {
       {/* TRUSTED PLATFORMS */}
       <Platforms companies={companies} />
 
-      {/* COUNTRY JOBS */}
-      <section className="border-b border-blue-100/60 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-          <div className="mb-6 flex items-end justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-bold text-blue-600">
-                <MapPin className="h-3.5 w-3.5" />
-                YOUR MARKET
-              </div>
-              <h2 className="mt-2 text-2xl font-black tracking-tight text-gray-900 sm:text-3xl">
-                {userCountryCode === 'WW' ? 'Worldwide AI jobs' : `Jobs for ${userCountryName}`}
-              </h2>
-              <p className="mt-1 text-sm text-gray-600">
-                {userCountryCode === 'WW' ? 'Explore AI opportunities from around the world.' : 'Opportunities you may be eligible to apply for.'}
-              </p>
-            </div>
-            <Link
-              href={userCountryCode === 'WW' ? '/jobs/worldwide' : `/jobs/${userCountrySlug}`}
-              className="hidden items-center gap-1 text-xs font-bold text-blue-600 hover:underline sm:flex"
-            >
-              View all <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {countryJobs.length > 0 ? (
-            <div className="space-y-3">
-              {countryJobs.map((job) => (
-                <div
-                  key={job.id}
-                  className="group rounded-2xl border border-blue-100 bg-white transition-all hover:border-blue-300 hover:shadow-md"
-                >
-                  <JobCard job={job} viewMode="list" className="border-0 shadow-none" showSave={false} />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-blue-200 px-6 py-14 text-center bg-blue-50/20">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
-                <Globe2 className="h-5 w-5" />
-              </div>
-              <h3 className="mt-4 text-lg font-black text-gray-900">No local opportunities yet</h3>
-              <p className="mt-1 text-sm text-gray-600">Explore worldwide opportunities instead.</p>
-              <Link
-                href="/jobs/worldwide"
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700"
-              >
-                Browse worldwide <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          )}
-        </div>
-      </section>
+      {/* COUNTRY JOBS - REMOVED */}
 
       {/* FEATURED JOBS */}
       {featuredJobs.length > 0 && (
