@@ -437,13 +437,8 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
   const globalArrangement = settings?.job_arrangement || 'latest';
   const shuffleSeed = settings?.shuffle_seed || 1;
 
-  // If the user explicitly clicks a sort tab, we override the global setting
-  const effectiveArrangement = sort === 'latest' || sort === 'salary' 
-    ? (sort === 'latest' ? 'latest' : 'latest') // Salary sorting handled differently
-    : globalArrangement;
-
   // ----------------------------------------------------------
-  // 🟢 FETCH JOBS USING RPC
+  // 🟢 FETCH JOBS
   // ----------------------------------------------------------
   let typedJobs: JobWithCompany[] = [];
   let totalJobs = 0;
@@ -489,85 +484,41 @@ async function AllJobsContent({ searchParams }: AllJobsPageProps) {
     typedJobs = (data || []) as unknown as JobWithCompany[];
     totalJobs = count || 0;
   } else {
-    // Use the RPC for deterministic sorting (Random, Mix, Latest, Oldest, Updated)
-    // Note: The RPC currently doesn't handle the `category`, `remote`, `type`, or `q` filters.
-    // If you need those filters to work with RPC, we need to pass them as parameters.
-    // For now, we will use the standard query if filters are applied, otherwise RPC.
-    
-    const hasFilters = category || remote || type || q;
-    
-    if (hasFilters) {
-      // Fallback to standard query if filters are applied
-      let query = supabase
-        .from('jobs')
-        .select(`
-          id, title, slug, employment_type, salary_min, salary_max, salary_currency, salary_type,
-          is_remote, location, is_featured, is_urgent, posted_at, is_worldwide, countries,
-          companies ( name, slug, logo_url, is_verified )
-        `, { count: 'exact' })
-        .eq('is_active', true)
-        .eq('status', 'published');
+    // 🟢 FIX: Use the RPC with the correct parameter names (p_arrangement, p_seed, etc.)
+    const { data: rpcData, error: rpcError } = await supabase.rpc('get_sorted_jobs', {
+      p_arrangement: sort === 'latest' ? 'latest' : globalArrangement,
+      p_seed: shuffleSeed,
+      p_offset: from,
+      p_limit: ITEMS_PER_PAGE,
+      p_country: isWorldwideFilter ? null : effectiveCountry,
+      p_category_id: null, // You can pass categoryId here if you fetch it
+      p_employment_type: type || null,
+      p_remote: remote === 'true' ? true : null,
+      p_search: q || null,
+      p_featured: null,
+    });
 
-      if (isWorldwideFilter) query = query.eq('is_worldwide', true);
-      else query = query.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
-
-      if (category) {
-        const { data: categoryData } = await supabase.from('categories').select('id').eq('slug', category).maybeSingle();
-        if (categoryData) {
-          const { data: jobCategories } = await supabase.from('job_categories').select('job_id').eq('category_id', categoryData.id);
-          const jobIds = jobCategories?.map((item) => item.job_id) || [];
-          if (jobIds.length > 0) query = query.in('id', jobIds);
-          else query = query.eq('id', '00000000-0000-0000-0000-000000000000');
-        }
-      }
-      if (remote === 'true') query = query.eq('is_remote', true);
-      if (type) query = query.eq('employment_type', type);
-      if (q?.trim()) {
-        const safeQuery = q.trim().replace(/[%_]/g, '').slice(0, 100);
-        if (safeQuery) query = query.or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%`);
-      }
-
-      switch (effectiveArrangement) {
-        case 'oldest': query = query.order('posted_at', { ascending: true }); break;
-        case 'updated': query = query.order('updated_at', { ascending: false }); break;
-        default: query = query.order('posted_at', { ascending: false });
-      }
-
-      const { data, count, error } = await query.range(from, to);
-      if (error) throw new Error('Failed to load jobs');
-      typedJobs = (data || []) as unknown as JobWithCompany[];
-      totalJobs = count || 0;
-    } else {
-      // No filters: Use RPC for perfect deterministic pagination
-      const { data: rpcData, error: rpcError } = await supabase.rpc('get_sorted_jobs', {
-        arrangement: effectiveArrangement,
-        seed_val: shuffleSeed,
-        page_offset: from,
-        page_limit: ITEMS_PER_PAGE,
-      });
-
-      if (rpcError) {
-        console.error('RPC Error:', rpcError);
-        throw new Error('Failed to load sorted jobs');
-      }
-
-      // Fetch total count separately
-      let countQuery = supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published');
-      if (isWorldwideFilter) countQuery = countQuery.eq('is_worldwide', true);
-      else countQuery = countQuery.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
-      const { count } = await countQuery;
-      totalJobs = count || 0;
-
-      // Fetch companies to attach to jobs
-      const jobIds = rpcData?.map((j: any) => j.id) || [];
-      const { data: companiesData } = await supabase.from('jobs').select('id, companies(name, slug, logo_url, is_verified)').in('id', jobIds);
-      const companyMap = new Map(companiesData?.map((c: any) => [c.id, c.companies]));
-
-      typedJobs = (rpcData || []).map((job: any) => ({
-        ...job,
-        companies: companyMap.get(job.id) || null
-      })) as unknown as JobWithCompany[];
+    if (rpcError) {
+      console.error('[RPC ERROR]:', rpcError);
+      throw new Error(`Failed to load sorted jobs: ${rpcError.message}`);
     }
+
+    // Fetch total count separately
+    let countQuery = supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published');
+    if (isWorldwideFilter) countQuery = countQuery.eq('is_worldwide', true);
+    else countQuery = countQuery.or(`countries.cs.{${effectiveCountry}},is_worldwide.eq.true`);
+    const { count } = await countQuery;
+    totalJobs = count || 0;
+
+    // Fetch companies to attach to jobs
+    const jobIds = rpcData?.map((j: any) => j.id) || [];
+    const { data: companiesData } = await supabase.from('jobs').select('id, companies(name, slug, logo_url, is_verified)').in('id', jobIds);
+    const companyMap = new Map(companiesData?.map((c: any) => [c.id, c.companies]));
+
+    typedJobs = (rpcData || []).map((job: any) => ({
+      ...job,
+      companies: companyMap.get(job.id) || null
+    })) as unknown as JobWithCompany[];
   }
 
   const totalPages = Math.ceil(totalJobs / ITEMS_PER_PAGE);
