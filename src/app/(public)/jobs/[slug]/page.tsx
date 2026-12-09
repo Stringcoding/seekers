@@ -486,6 +486,9 @@ export default async function JobDetailPage({
 
   const { job, relatedJobs } = result;
 
+  // 🟢 FIX: Generate a single timestamp on the server to pass to the client
+  const renderTimestamp = new Date().toISOString();
+
   // ----------------------------------------------------------
   // JSON-LD PREPARATION
   // ----------------------------------------------------------
@@ -564,8 +567,6 @@ export default async function JobDetailPage({
     ...(job.is_worldwide
       ? {
           jobLocationType: 'TELECOMMUTE',
-          // If it's worldwide, we rely on the countries array. 
-          // If the array is empty, Google will throw a warning, but we will not fake a location.
           ...(job.countries.length > 0
             ? {
                 applicantLocationRequirements: job.countries.map((code) => ({
@@ -652,7 +653,12 @@ export default async function JobDetailPage({
           __html: safeStringify(breadcrumbSchema),
         }}
       />
-      <JobDetail job={job} relatedJobs={relatedJobs} />
+      {/* 🟢 FIX: Pass the timestamp as a prop */}
+      <JobDetail 
+        job={job} 
+        relatedJobs={relatedJobs} 
+        renderTimestamp={renderTimestamp} 
+      />
     </>
   );
 }
