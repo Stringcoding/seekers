@@ -3,8 +3,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { JobSearch } from '@/components/jobs/job-search';
 import { JobCard } from '@/components/jobs/job-card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -27,22 +25,15 @@ import { CountrySelector } from '@/components/country/country-selector';
 import {
   ArrowRight,
   BadgeCheck,
-  BriefcaseBusiness,
   Building2,
   Check,
-  ChevronRight,
-  Clock3,
   Globe2,
   Layers3,
-  Mail,
   MapPin,
-  Rocket,
   Search,
-  ShieldCheck,
   Sparkles,
   Star,
   Users,
-  Zap,
 } from 'lucide-react';
 
 export const revalidate = 5;
@@ -273,7 +264,7 @@ async function JobFeed({
   const currentSort = params.sort || 'featured';
   const currentRemote = params.remote || '';
   const currentCountry = params.country || '';
-  
+
   const parsedPage = Number.parseInt(params.page || '1', 10);
   const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
@@ -284,7 +275,6 @@ async function JobFeed({
   const requestedCountry = normalizeCountryCode(currentCountry);
   const effectiveCountry = requestedCountry || countryCode;
 
-  // 🟢 FETCH GLOBAL SETTINGS
   const { data: settings } = await supabase
     .from('site_settings')
     .select('job_arrangement, shuffle_seed')
@@ -299,7 +289,6 @@ async function JobFeed({
 
   try {
     if (hasFilters) {
-      // Standard Query for Filtered Results
       let jobsQuery = supabase
         .from('jobs')
         .select(
@@ -330,6 +319,7 @@ async function JobFeed({
             .eq('category_id', matchedCategory.id);
 
           const jobIds = categoryJobs?.map((job) => job.job_id).filter(Boolean) || [];
+
           if (jobIds.length > 0) {
             jobsQuery = jobsQuery.in('id', jobIds);
           } else {
@@ -356,21 +346,25 @@ async function JobFeed({
         jobsQuery = jobsQuery.order('salary_max', { ascending: false, nullsFirst: false }).order('posted_at', { ascending: false });
       } else {
         switch (globalArrangement) {
-          case 'oldest': jobsQuery = jobsQuery.order('posted_at', { ascending: true }); break;
-          case 'updated': jobsQuery = jobsQuery.order('updated_at', { ascending: false }); break;
-          default: jobsQuery = jobsQuery.order('posted_at', { ascending: false });
+          case 'oldest':
+            jobsQuery = jobsQuery.order('posted_at', { ascending: true });
+            break;
+          case 'updated':
+            jobsQuery = jobsQuery.order('updated_at', { ascending: false });
+            break;
+          default:
+            jobsQuery = jobsQuery.order('posted_at', { ascending: false });
         }
       }
 
       const to = from + ITEMS_PER_PAGE - 1;
       const { data, count, error } = await jobsQuery.range(from, to);
-      
+
       if (!error) {
         jobsList = (data || []).map(transformJobForCard);
         totalFilteredJobs = count || 0;
       }
     } else {
-      // 🟢 RPC for Deterministic Sorting (Random, Mix, Latest)
       const { data: rpcData, error: rpcError } = await supabase.rpc('get_sorted_jobs', {
         p_arrangement: currentSort === 'latest' ? 'latest' : globalArrangement,
         p_seed: shuffleSeed,
@@ -389,21 +383,36 @@ async function JobFeed({
         throw new Error(`Failed to load sorted jobs: ${rpcError.message}`);
       }
 
-      // Fetch total count separately
-      let countQuery = supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published');
+      let countQuery = supabase
+        .from('jobs')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true)
+        .eq('status', 'published');
+
       countQuery = applyCountryFilter(countQuery, effectiveCountry);
+
       const { count } = await countQuery;
       totalFilteredJobs = count || 0;
 
-      // Fetch companies to attach to jobs
       const jobIds = rpcData?.map((j: any) => j.id) || [];
-      const { data: companiesData } = await supabase.from('jobs').select('id, companies(name, slug, logo_url, is_verified)').in('id', jobIds);
-      const companyMap = new Map(companiesData?.map((c: any) => [c.id, c.companies]));
 
-      jobsList = (rpcData || []).map((job: any) => transformJobForCard({
-        ...job,
-        companies: companyMap.get(job.id) || null
-      }));
+      if (jobIds.length > 0) {
+        const { data: companiesData } = await supabase
+          .from('jobs')
+          .select('id, companies(name, slug, logo_url, is_verified)')
+          .in('id', jobIds);
+
+        const companyMap = new Map(
+          companiesData?.map((c: any) => [c.id, c.companies]),
+        );
+
+        jobsList = (rpcData || []).map((job: any) =>
+          transformJobForCard({
+            ...job,
+            companies: companyMap.get(job.id) || null,
+          }),
+        );
+      }
     }
   } catch (error) {
     console.error('JobFeed error:', error);
@@ -429,7 +438,9 @@ async function JobFeed({
             {totalFilteredJobs.toLocaleString()} opportunities available
             {countryName ? ` for ${countryName}` : ''}
             {newJobsToday > 0 && (
-              <span className="ml-2 font-semibold text-blue-600">· {newJobsToday} new today</span>
+              <span className="ml-2 font-semibold text-blue-600">
+                · {newJobsToday} new today
+              </span>
             )}
           </p>
         </div>
@@ -512,6 +523,7 @@ async function JobFeed({
 
             {Array.from({ length: Math.min(5, totalPages) }, (_, index) => {
               let pageNumber = index + 1;
+
               if (totalPages > 5) {
                 if (currentPage > 3 && currentPage < totalPages - 2) {
                   pageNumber = currentPage - 2 + index;
@@ -637,6 +649,7 @@ export default async function HomePage({ searchParams }: PageProps) {
   const supabase = await createClient();
 
   let resolvedCountryCode = 'WW';
+
   try {
     const detected = await getDetectedCountry();
     const preference = await getCountryPreference();
@@ -654,9 +667,7 @@ export default async function HomePage({ searchParams }: PageProps) {
   const userCountry = buildCountry(resolvedCountryCode);
   const userCountryCode = userCountry.code;
   const userCountryName = userCountry.name;
-  const userCountrySlug = userCountry.slug;
 
-  // 🟢 FETCH GLOBAL SETTINGS
   const { data: settings } = await supabase
     .from('site_settings')
     .select('job_arrangement, shuffle_seed')
@@ -664,42 +675,6 @@ export default async function HomePage({ searchParams }: PageProps) {
     .single();
 
   const globalArrangement = settings?.job_arrangement || 'latest';
-
-  // 🟢 REMOVED: countryJobs block (Your Marketplace section)
-
-  let worldwideJobs: any[] = [];
-  let worldwideJobCount = 0;
-  let countryCategories: any[] = [];
-
-  try {
-    const worldwideQuery = supabase
-      .from('jobs')
-      .select(
-        `
-          id, title, slug, employment_type, salary_min, salary_max, salary_currency, salary_type,
-          is_remote, location, is_featured, is_urgent, posted_at, is_worldwide, countries,
-          companies ( name, slug, logo_url, is_verified )
-        `,
-        { count: 'exact' },
-      )
-      .eq('is_active', true)
-      .eq('status', 'published')
-      .eq('is_worldwide', true);
-
-    let sortedWorldwideQuery = worldwideQuery;
-    switch (globalArrangement) {
-      case 'oldest': sortedWorldwideQuery = worldwideQuery.order('posted_at', { ascending: true }); break;
-      case 'updated': sortedWorldwideQuery = worldwideQuery.order('updated_at', { ascending: false }); break;
-      default: sortedWorldwideQuery = worldwideQuery.order('posted_at', { ascending: false });
-    }
-
-    const { data: worldwideData, count: worldwideCount } = await sortedWorldwideQuery.limit(4);
-
-    worldwideJobs = (worldwideData || []).map(transformJobForCard);
-    worldwideJobCount = worldwideCount || 0;
-  } catch (error) {
-    console.error('Country data error:', error);
-  }
 
   let stats: Stats = {
     total_jobs: 0,
@@ -742,7 +717,13 @@ export default async function HomePage({ searchParams }: PageProps) {
       (() => {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        return supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published').gte('posted_at', today.toISOString());
+
+        return supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true)
+          .eq('status', 'published')
+          .gte('posted_at', today.toISOString());
       })(),
     ]);
 
@@ -766,6 +747,7 @@ export default async function HomePage({ searchParams }: PageProps) {
   }
 
   let displayCategories: any[] = [];
+
   try {
     const { data } = await supabase
       .from('categories')
@@ -774,23 +756,27 @@ export default async function HomePage({ searchParams }: PageProps) {
       .order('is_featured', { ascending: false })
       .order('sort_order', { ascending: true })
       .limit(10);
+
     displayCategories = data || [];
   } catch (error) {
     console.error('Categories error:', error);
   }
 
   let companies: any[] = [];
+
   try {
     const { data } = await supabase
       .from('companies')
       .select('id, name, slug, logo_url, is_verified')
       .eq('is_verified', true);
+
     companies = data || [];
   } catch (error) {
     console.error('Companies error:', error);
   }
 
   let featuredJobs: any[] = [];
+
   try {
     let featuredQuery = supabase
       .from('jobs')
@@ -807,13 +793,18 @@ export default async function HomePage({ searchParams }: PageProps) {
       .eq('is_featured', true);
 
     featuredQuery = applyCountryFilter(featuredQuery, userCountryCode);
-    
-    // 🟢 APPLY GLOBAL SORT TO FEATURED
+
     let sortedFeaturedQuery = featuredQuery;
+
     switch (globalArrangement) {
-      case 'oldest': sortedFeaturedQuery = featuredQuery.order('posted_at', { ascending: true }); break;
-      case 'updated': sortedFeaturedQuery = featuredQuery.order('updated_at', { ascending: false }); break;
-      default: sortedFeaturedQuery = featuredQuery.order('posted_at', { ascending: false });
+      case 'oldest':
+        sortedFeaturedQuery = featuredQuery.order('posted_at', { ascending: true });
+        break;
+      case 'updated':
+        sortedFeaturedQuery = featuredQuery.order('updated_at', { ascending: false });
+        break;
+      default:
+        sortedFeaturedQuery = featuredQuery.order('posted_at', { ascending: false });
     }
 
     const { data } = await sortedFeaturedQuery.limit(6);
@@ -868,14 +859,13 @@ export default async function HomePage({ searchParams }: PageProps) {
               Discover AI training, evaluation, data annotation, writing and expert opportunities based on where you can actually work.
             </p>
 
-            {/* ✅ Primary Search Container (Cleaned up - no overlap) */}
             <div className="mx-auto mt-8 max-w-3xl">
               <div className="rounded-2xl border border-blue-200 bg-white p-1.5 shadow-xl shadow-blue-600/5">
                 <JobSearch />
               </div>
             </div>
 
-            {/* Popular Categories */}
+            {/* POPULAR CATEGORIES */}
             <div className="mt-5 flex justify-center">
               <div className="flex max-w-full gap-2 overflow-x-auto scrollbar-none">
                 {displayCategories.slice(0, 6).map((category) => (
@@ -897,13 +887,13 @@ export default async function HomePage({ searchParams }: PageProps) {
             </div>
           </div>
 
-          {/* Hero Metrics */}
+          {/* HERO METRICS */}
           <div className="mx-auto mt-12 grid max-w-4xl grid-cols-2 divide-x divide-y sm:divide-y-0 divide-blue-100 overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm sm:grid-cols-4">
             {[
-              { value: countryJobCount, label: userCountryCode === 'WW' ? 'Worldwide jobs' : `${userCountryName} jobs` },
-              { value: worldwideJobCount, label: 'Worldwide' },
+              { value: stats.active_jobs, label: 'Available jobs' },
               { value: stats.active_companies, label: 'Platforms' },
               { value: stats.new_jobs_today, label: 'New today' },
+              { value: stats.talent_pool_count, label: 'AI specialists' },
             ].map((item) => (
               <div key={item.label} className="px-4 py-4 text-center sm:py-5">
                 <div className="text-xl font-black tracking-tight text-blue-600 sm:text-2xl">
@@ -921,8 +911,6 @@ export default async function HomePage({ searchParams }: PageProps) {
       {/* TRUSTED PLATFORMS */}
       <Platforms companies={companies} />
 
-      {/* COUNTRY JOBS - REMOVED */}
-
       {/* FEATURED JOBS */}
       {featuredJobs.length > 0 && (
         <section className="border-b border-blue-100/60 bg-blue-50/20">
@@ -936,9 +924,14 @@ export default async function HomePage({ searchParams }: PageProps) {
                 <h2 className="mt-2 text-2xl font-black tracking-tight text-gray-900 sm:text-3xl">
                   Featured opportunities
                 </h2>
-                <p className="mt-1 text-sm text-gray-600">Hand-picked opportunities worth a closer look.</p>
+                <p className="mt-1 text-sm text-gray-600">
+                  Hand-picked opportunities worth a closer look.
+                </p>
               </div>
-              <Link href="/jobs?featured=true" className="hidden items-center gap-1 text-xs font-bold text-blue-600 hover:underline sm:flex">
+              <Link
+                href="/jobs?featured=true"
+                className="hidden items-center gap-1 text-xs font-bold text-blue-600 hover:underline sm:flex"
+              >
                 View all <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -951,7 +944,14 @@ export default async function HomePage({ searchParams }: PageProps) {
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-blue-100 bg-blue-50 text-sm font-black text-blue-600">
                           {job.companyLogo ? (
-                            <Image src={job.companyLogo} alt={job.company || 'Company'} width={44} height={44} className="h-full w-full object-cover" unoptimized />
+                            <Image
+                              src={job.companyLogo}
+                              alt={job.company || 'Company'}
+                              width={44}
+                              height={44}
+                              className="h-full w-full object-cover"
+                              unoptimized
+                            />
                           ) : (
                             job.company?.charAt(0)?.toUpperCase() || 'C'
                           )}
@@ -993,7 +993,7 @@ export default async function HomePage({ searchParams }: PageProps) {
         </section>
       )}
 
-      {/* EXPLORE ALL JOBS SECTION WITH SIDEBAR */}
+      {/* EXPLORE ALL JOBS SECTION */}
       <section className="bg-white">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
           <div className="mb-8 rounded-2xl border border-blue-100 bg-blue-50/20 p-5 shadow-sm sm:p-6">
@@ -1003,8 +1003,12 @@ export default async function HomePage({ searchParams }: PageProps) {
                   <Layers3 className="h-3.5 w-3.5" />
                   BROWSE BY TYPE
                 </div>
-                <h2 className="mt-2 text-2xl font-black tracking-tight text-gray-900">Latest opportunities</h2>
-                <p className="mt-1 text-sm text-gray-600">Filter by employment type or jump into the full marketplace.</p>
+                <h2 className="mt-2 text-2xl font-black tracking-tight text-gray-900">
+                  Latest opportunities
+                </h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  Filter by employment type or jump into the full marketplace.
+                </p>
               </div>
               <Link
                 href="/jobs"
@@ -1015,34 +1019,48 @@ export default async function HomePage({ searchParams }: PageProps) {
             </div>
 
             <div className="mt-6 flex flex-wrap gap-2 border-t border-blue-100 pt-5">
-              {[['All', ''], ['Contract', 'contract'], ['One-time gigs', 'one-time-gig'], ['Full-time', 'full-time'], ['Remote', 'remote']].map(
-                ([label, value]) => {
-                  const active = value === 'remote' ? params.remote === 'true' : currentType === value;
-                  const href = value === 'remote' ? buildUrl({ remote: active ? '' : 'true', page: '1' }) : buildUrl({ type: value, page: '1' });
+              {[
+                ['All', ''],
+                ['Contract', 'contract'],
+                ['One-time gigs', 'one-time-gig'],
+                ['Full-time', 'full-time'],
+                ['Remote', 'remote'],
+              ].map(([label, value]) => {
+                const active =
+                  value === 'remote' ? params.remote === 'true' : currentType === value;
 
-                  return (
-                    <Link
-                      key={label}
-                      href={href}
-                      className={cn(
-                        'rounded-full border px-3.5 py-2 text-xs font-bold transition shadow-sm',
-                        active
-                          ? 'border-blue-600 bg-blue-600 text-white'
-                          : 'border-blue-100 bg-white text-gray-700 hover:border-blue-300 hover:text-blue-600',
-                      )}
-                    >
-                      {label}
-                    </Link>
-                  );
-                },
-              )}
+                const href =
+                  value === 'remote'
+                    ? buildUrl({ remote: active ? '' : 'true', page: '1' })
+                    : buildUrl({ type: value, page: '1' });
+
+                return (
+                  <Link
+                    key={label}
+                    href={href}
+                    className={cn(
+                      'rounded-full border px-3.5 py-2 text-xs font-bold transition shadow-sm',
+                      active
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-blue-100 bg-white text-gray-700 hover:border-blue-300 hover:text-blue-600',
+                    )}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
             </div>
           </div>
 
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
             <div className="min-w-0">
               <Suspense fallback={<JobFeedSkeleton />}>
-                <JobFeed searchParams={searchParams} newJobsToday={stats.new_jobs_today} countryCode={userCountryCode} countryName={userCountryName} />
+                <JobFeed
+                  searchParams={searchParams}
+                  newJobsToday={stats.new_jobs_today}
+                  countryCode={userCountryCode}
+                  countryName={userCountryName}
+                />
               </Suspense>
             </div>
 
@@ -1062,7 +1080,11 @@ export default async function HomePage({ searchParams }: PageProps) {
                     One focused place to discover AI training, evaluation, annotation and expert work.
                   </p>
                   <div className="mt-4 space-y-2">
-                    {['Location-aware discovery', 'Verified companies', 'Fresh opportunities'].map((item) => (
+                    {[
+                      'Location-aware discovery',
+                      'Verified companies',
+                      'Fresh opportunities',
+                    ].map((item) => (
                       <div key={item} className="flex items-center gap-2 text-xs font-semibold text-gray-700">
                         <Check className="h-3.5 w-3.5 text-blue-600" />
                         {item}
@@ -1093,7 +1115,10 @@ export default async function HomePage({ searchParams }: PageProps) {
                   Join the AI Seeker talent pool and become discoverable for relevant AI work.
                 </p>
                 <p className="mt-4 text-xs font-bold text-blue-200">
-                  <span className="text-white font-black">{stats.talent_pool_count.toLocaleString()}+</span> specialists already joined
+                  <span className="text-white font-black">
+                    {stats.talent_pool_count.toLocaleString()}+
+                  </span>{' '}
+                  specialists already joined
                 </p>
               </div>
 
@@ -1115,8 +1140,6 @@ export default async function HomePage({ searchParams }: PageProps) {
           </div>
         </div>
       </section>
-
-      
     </main>
   );
 }
