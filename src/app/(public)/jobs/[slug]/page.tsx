@@ -1,18 +1,11 @@
 // src/app/(public)/jobs/[slug]/page.tsx
 //
 // SERVER COMPONENT.
-//
-// This file is responsible for:
-//   - Fetching the job server-side so its content is in the initial HTML
-//   - Generating per-job metadata (title, description, canonical, OG)
-//   - Returning HTTP 404 for missing/expired/unpublished jobs
-//   - Injecting JobPosting + BreadcrumbList JSON-LD
-//   - Delegating all interactivity to <JobDetail /> (client)
 
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
-import { SITE_URL, SITE_NAME, SITE_OG_IMAGE } from '@/lib/constants/site';
+import { SITE_URL } from '@/lib/constants/site';
 import { resolveMetadata } from '@/lib/seo/resolve-metadata';
 
 import JobDetail from './job-detail';
@@ -216,6 +209,7 @@ async function fetchJobBySlug(slug: string) {
     .eq('is_active', true)
     .is('deleted_at', null)
     .or(`expires_at.is.null,expires_at.gt.${now}`)
+    .or(`application_deadline.is.null,application_deadline.gt.${now}`) // FIX: Check both dates
     .maybeSingle();
 
   if (jobError) {
@@ -305,6 +299,7 @@ async function fetchJobBySlug(slug: string) {
     .eq('is_active', true)
     .is('deleted_at', null)
     .or(`expires_at.is.null,expires_at.gt.${now}`)
+    .or(`application_deadline.is.null,application_deadline.gt.${now}`) // FIX: Check both dates
     .neq('id', raw.id)
     .order('posted_at', { ascending: false })
     .limit(8);
@@ -369,7 +364,7 @@ function sanitizeTextForSchema(text: string): string {
 
 function buildSchemaDescription(job: Job): string {
   const parts: string[] = [];
-  
+
   const desc = sanitizeTextForSchema(job.description);
   const resp = sanitizeTextForSchema(job.responsibilities);
   const req = sanitizeTextForSchema(job.requirements);
@@ -379,7 +374,7 @@ function buildSchemaDescription(job: Job): string {
   if (resp) parts.push(`<h2>Responsibilities</h2><p>${resp}</p>`);
   if (req) parts.push(`<h2>Requirements</h2><p>${req}</p>`);
   if (ben) parts.push(`<h2>Benefits</h2><p>${ben}</p>`);
-  
+
   return parts.length > 0 ? parts.join('') : `<p>${job.title}</p>`;
 }
 
@@ -407,6 +402,7 @@ export async function generateMetadata({
     .eq('is_active', true)
     .is('deleted_at', null)
     .or(`expires_at.is.null,expires_at.gt.${now}`)
+    .or(`application_deadline.is.null,application_deadline.gt.${now}`) // FIX: Check both dates
     .maybeSingle();
 
   if (!data) {
@@ -500,25 +496,29 @@ export default async function JobDetailPage({
     'part-time': 'PART_TIME',
     'contract': 'CONTRACTOR',
   };
-  const schemaEmploymentType = job.employment_type 
+  const schemaEmploymentType = job.employment_type
     ? employmentTypeMap[job.employment_type] || 'OTHER'
     : 'OTHER';
 
-  // 2. Safe Date Handling (Now includes 30-day fallback if DB has no expiry)
-  const expirationDate = job.expires_at || job.application_deadline;
+  // 2. Safe Date Handling (Checks both expires_at and application_deadline)
+  const now = new Date();
   let validThrough: string | undefined = undefined;
-
+  
+  const expirationDate = job.expires_at || job.application_deadline;
+  
   if (expirationDate) {
     const parsedDate = new Date(expirationDate);
-    if (!Number.isNaN(parsedDate.getTime())) {
+    // Only include validThrough if the date is valid AND in the future
+    if (!Number.isNaN(parsedDate.getTime()) && parsedDate > now) {
       validThrough = parsedDate.toISOString();
     }
   } else if (job.posted_at) {
-    // If no expiration date exists, default to 30 days from the posted date
     const fallbackDate = new Date(job.posted_at);
     if (!Number.isNaN(fallbackDate.getTime())) {
       fallbackDate.setDate(fallbackDate.getDate() + 30);
-      validThrough = fallbackDate.toISOString();
+      if (fallbackDate > now) {
+        validThrough = fallbackDate.toISOString();
+      }
     }
   }
 
@@ -550,7 +550,7 @@ export default async function JobDetailPage({
     datePosted: job.posted_at,
     ...(validThrough ? { validThrough } : {}),
     employmentType: schemaEmploymentType,
-    
+
     hiringOrganization: job.company
       ? {
           '@type': 'Organization',
@@ -559,11 +559,21 @@ export default async function JobDetailPage({
           ...(job.company.logo_url ? { logo: job.company.logo_url } : {}),
         }
       : { '@type': 'Organization', name: 'Confidential' },
-      
-    // Location Logic
+
+    // Location Logic (Strictly based on DB data, no fake locations)
     ...(job.is_worldwide
       ? {
           jobLocationType: 'TELECOMMUTE',
+          // If it's worldwide, we rely on the countries array. 
+          // If the array is empty, Google will throw a warning, but we will not fake a location.
+          ...(job.countries.length > 0
+            ? {
+                applicantLocationRequirements: job.countries.map((code) => ({
+                  '@type': 'Country',
+                  name: formatCountryForSchema(code),
+                })),
+              }
+            : {}),
         }
       : job.is_remote
         ? {
@@ -589,7 +599,7 @@ export default async function JobDetailPage({
                 },
               }
             : {})),
-          
+
     // Salary Logic
     ...((job.salary_min || job.salary_max) && unitText
       ? {
@@ -620,18 +630,26 @@ export default async function JobDetailPage({
     ],
   };
 
+  // Safe JSON stringification to prevent unescaped newlines from breaking the HTML parser
+  const safeStringify = (obj: any) => {
+    return JSON.stringify(obj)
+      .replace(/</g, '\\u003c')
+      .replace(/\n/g, '\\n')
+      .replace(/\r/g, '\\r');
+  };
+
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ 
-          __html: JSON.stringify(jobPostingSchema).replace(/</g, '\\u003c') 
+        dangerouslySetInnerHTML={{
+          __html: safeStringify(jobPostingSchema),
         }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ 
-          __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c') 
+        dangerouslySetInnerHTML={{
+          __html: safeStringify(breadcrumbSchema),
         }}
       />
       <JobDetail job={job} relatedJobs={relatedJobs} />
