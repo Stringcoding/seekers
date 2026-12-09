@@ -16,31 +16,33 @@ export async function fetchSortedJobs(
   seed: number,
   from: number,
   to: number,
+  filters: {
+    country?: string | null;
+    categoryId?: string | null;
+    employmentType?: string | null;
+    remote?: boolean | null;
+    search?: string | null;
+    featured?: boolean | null;
+  } = {}
 ) {
   const limit = to - from + 1;
   
+  // 🟢 Call the new function with the p_ parameters
   const { data, error } = await supabase.rpc('get_sorted_jobs', {
-    // 🟢 Exact parameter names matching your SQL function
     p_arrangement: arrangement,
     p_seed: seed,
     p_offset: from,
     p_limit: limit,
-    p_country: null,         // Add your country variable here if needed
-    p_category_id: null,     // Add your category ID here if needed
-    p_employment_type: null, // Add your employment type here if needed
-    p_remote: null,          // Add your remote boolean here if needed
-    p_search: null,          // Add your search string here if needed
-    p_featured: null,        // Add your featured boolean here if needed
+    p_country: filters.country || null,
+    p_category_id: filters.categoryId || null,
+    p_employment_type: filters.employmentType || null,
+    p_remote: filters.remote ?? null,
+    p_search: filters.search || null,
+    p_featured: filters.featured ?? null,
   });
 
   if (error) {
-    // 🟢 Print the REAL error to Vercel
-    console.error('GET_SORTED_JOBS_RPC_ERROR:', {
-      code: error.code,
-      message: error.message,
-      details: error.details,
-      hint: error.hint,
-    });
+    console.error('[RPC ERROR DETAILS]:', error);
     throw new Error(`Failed to load sorted jobs: ${error.message}`);
   }
 
