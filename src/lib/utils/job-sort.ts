@@ -8,14 +8,6 @@ export type JobArrangement =
   | 'category_mix'
   | 'updated';
 
-export interface SortableJob {
-  id: string;
-  company_id?: string | null;
-  category?: string[] | null;
-  posted_at?: string | null;
-  updated_at?: string | null;
-}
-
 interface JobSortSettings {
   job_arrangement: JobArrangement | null;
   shuffle_seed: number | null;
@@ -26,10 +18,7 @@ interface JobSortSettings {
  */
 export async function getGlobalJobArrangement(
   supabase: SupabaseClient,
-): Promise<{
-  arrangement: JobArrangement;
-  seed: number;
-}> {
+): Promise<{ arrangement: JobArrangement; seed: number }> {
   const { data, error } = await supabase
     .from('site_settings')
     .select('job_arrangement, shuffle_seed')
@@ -41,17 +30,10 @@ export async function getGlobalJobArrangement(
   }
 
   const validArrangements: JobArrangement[] = [
-    'latest',
-    'oldest',
-    'random',
-    'company_mix',
-    'category_mix',
-    'updated',
+    'latest', 'oldest', 'random', 'company_mix', 'category_mix', 'updated',
   ];
 
-  const arrangement = validArrangements.includes(
-    data?.job_arrangement as JobArrangement,
-  )
+  const arrangement = validArrangements.includes(data?.job_arrangement as JobArrangement)
     ? (data!.job_arrangement as JobArrangement)
     : 'latest';
 
@@ -62,126 +44,30 @@ export async function getGlobalJobArrangement(
 }
 
 /**
- * Deterministic hash.
- * The same job ID and seed always produce the same result.
+ * Fetches jobs using the Postgres RPC for deterministic pagination.
+ * This must be used instead of standard .range() queries for all modes
+ * to ensure consistency and performance.
  */
-function seededHash(value: string, seed: number): number {
-  let hash = (2166136261 ^ seed) >>> 0;
-
-  for (let i = 0; i < value.length; i++) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  return hash >>> 0;
-}
-
-/**
- * Applies deterministic ordering to an array of jobs.
- *
- * IMPORTANT:
- * For paginated listings, sort all matching jobs BEFORE slicing
- * the requested page. Sorting an already-paginated page will not
- * produce globally consistent pagination.
- */
-export function sortJobsDeterministically<T extends SortableJob>(
-  jobs: T[],
+export async function fetchSortedJobs(
+  supabase: SupabaseClient,
   arrangement: JobArrangement,
   seed: number,
-): T[] {
-  const result = [...jobs];
+  from: number,
+  to: number,
+) {
+  const limit = to - from + 1;
+  
+  const { data, error } = await supabase.rpc('get_sorted_jobs', {
+    arrangement,
+    seed_val: seed,
+    page_offset: from,
+    page_limit: limit,
+  });
 
-  switch (arrangement) {
-    case 'oldest':
-      return result.sort(
-        (a, b) =>
-          new Date(a.posted_at ?? 0).getTime() -
-          new Date(b.posted_at ?? 0).getTime(),
-      );
-
-    case 'updated':
-      return result.sort(
-        (a, b) =>
-          new Date(b.updated_at ?? 0).getTime() -
-          new Date(a.updated_at ?? 0).getTime(),
-      );
-
-    case 'company_mix':
-      return result.sort((a, b) => {
-        const companyA = a.company_id ?? 'unknown';
-        const companyB = b.company_id ?? 'unknown';
-
-        const hashA = seededHash(`${companyA}:${a.id}`, seed);
-        const hashB = seededHash(`${companyB}:${b.id}`, seed);
-
-        return hashA - hashB || a.id.localeCompare(b.id);
-      });
-
-    case 'category_mix':
-      return result.sort((a, b) => {
-        const categoryA = [...(a.category ?? [])].sort()[0] ?? 'uncategorized';
-        const categoryB = [...(b.category ?? [])].sort()[0] ?? 'uncategorized';
-
-        const hashA = seededHash(`${categoryA}:${a.id}`, seed);
-        const hashB = seededHash(`${categoryB}:${b.id}`, seed);
-
-        return hashA - hashB || a.id.localeCompare(b.id);
-      });
-
-    case 'random':
-      return result.sort((a, b) => {
-        const hashA = seededHash(a.id, seed);
-        const hashB = seededHash(b.id, seed);
-
-        return hashA - hashB || a.id.localeCompare(b.id);
-      });
-
-    case 'latest':
-    default:
-      return result.sort(
-        (a, b) =>
-          new Date(b.posted_at ?? 0).getTime() -
-          new Date(a.posted_at ?? 0).getTime(),
-      );
-  }
-}
-
-/**
- * Applies database-supported ordering to a Supabase query.
- *
- * Random and mix arrangements must use
- * sortJobsDeterministically() on the complete result set.
- */
-export async function applyGlobalJobSort(
-  supabase: SupabaseClient,
-  query: any,
-): Promise<{
-  query: any;
-  arrangement: JobArrangement;
-  seed: number;
-}> {
-  const { arrangement, seed } = await getGlobalJobArrangement(supabase);
-
-  switch (arrangement) {
-    case 'oldest':
-      query = query
-        .order('posted_at', { ascending: true })
-        .order('id', { ascending: true });
-      break;
-
-    case 'updated':
-      query = query
-        .order('updated_at', { ascending: false })
-        .order('id', { ascending: true });
-      break;
-
-    case 'latest':
-    default:
-      query = query
-        .order('posted_at', { ascending: false })
-        .order('id', { ascending: true });
-      break;
+  if (error) {
+    console.error('[fetchSortedJobs] RPC Error:', error);
+    throw error;
   }
 
-  return { query, arrangement, seed };
+  return data;
 }
