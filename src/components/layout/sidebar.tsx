@@ -128,13 +128,7 @@ export const Sidebar = ({
       active: pathname === '/dashboard/saved-jobs',
       badge: savedJobsCount > 0 ? savedJobsCount.toString() : undefined,
     },
-    {
-      href: '/dashboard/applications',
-      label: 'Applications',
-      icon: <FileText className="h-4 w-4" />,
-      active: pathname === '/dashboard/applications',
-      badge: applicationsCount > 0 ? applicationsCount.toString() : undefined,
-    },
+
     {
       href: '/dashboard/talent-pool',
       label: 'Talent Pool',
