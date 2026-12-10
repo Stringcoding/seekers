@@ -8,23 +8,18 @@ import Image from 'next/image';
 import { ComingSoonWrapper } from '@/components/shared/coming-soon';
 
 import {
-  Sparkles,
   Rocket,
   Users,
   Shield,
   Globe,
   Briefcase,
-  Target,
   ArrowRight,
   Clock,
   Building2,
   Mail,
   GraduationCap,
   Trophy,
-  Brain,
-  Code,
   CheckCircle2,
-  Sparkle,
   BookOpen,
   Loader2,
   Share2,
@@ -35,10 +30,15 @@ import {
   Send,
   RefreshCw,
   Award,
-  ExternalLink,
   ShieldCheck,
-  Zap,
   TrendingUp,
+  Compass,
+  Layers,
+  Terminal,
+  Sigma,
+  Languages,
+  FileSearch,
+  Cpu,
 } from 'lucide-react';
 import { FaTwitter, FaGithub, FaLinkedin } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
@@ -54,16 +54,10 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // =============================================
@@ -111,7 +105,7 @@ interface Testimonial {
 
 const VALUES = [
   {
-    icon: <Target className="h-5 w-5" />,
+    icon: <Compass className="h-5 w-5" />,
     title: 'Mission-Driven',
     description:
       'Democratizing access to high-paying, remote AI model training and evaluation roles globally.',
@@ -141,10 +135,10 @@ const VALUES = [
     glow: 'group-hover:shadow-[0_0_30px_-5px_rgba(168,85,247,0.2)]',
   },
   {
-    icon: <Sparkle className="h-5 w-5" />,
+    icon: <Layers className="h-5 w-5" />,
     title: 'Continuous Innovation',
     description:
-      'Pioneering new ways to match niche skills like RLHF, STEM, and bilingual writing with top AI labs.',
+      'Pioneering structured ways to match niche skills like RLHF, STEM, and bilingual writing with top AI labs.',
     gradient: 'from-pink-500/15 via-pink-500/5 to-transparent',
     border: 'border-pink-500/20 hover:border-pink-500/40',
     textColor: 'text-pink-500 dark:text-pink-400',
@@ -157,7 +151,7 @@ const STATS = [
   { label: 'Active Openings', value: '1,600+', icon: <Briefcase className="h-4 w-4" />, change: 'Real-time sync' },
   { label: 'Placed Experts', value: '250+', icon: <Users className="h-4 w-4" />, change: '94% satisfaction' },
   { label: 'Countries Covered', value: '65+', icon: <Globe className="h-4 w-4" />, change: 'Global access' },
-  { label: 'Community Members', value: '12K+', icon: <Brain className="h-4 w-4" />, change: 'Active peers' },
+  { label: 'Talent Network', value: '12K+', icon: <Cpu className="h-4 w-4" />, change: 'Active peers' },
   { label: 'Specialized Gigs', value: '85+', icon: <Clock className="h-4 w-4" />, change: 'Hourly & Project' },
 ];
 
@@ -193,6 +187,33 @@ const MILESTONES = [
       'Enabled direct platform applications and instant skills verification.',
     icon: <Trophy className="h-4 w-4" />,
     badge: 'Innovation',
+  },
+];
+
+const DOMAIN_TRACKS = [
+  {
+    icon: <Terminal className="h-5 w-5 text-blue-500" />,
+    title: 'Code Reviewers',
+    desc: 'Python, C++, System Design & Algorithmic Benchmark Evaluation.',
+    badge: 'Engineering',
+  },
+  {
+    icon: <Sigma className="h-5 w-5 text-purple-500" />,
+    title: 'STEM Specialists',
+    desc: 'Advanced Mathematics, Physics, Chemistry & Quantum Computing.',
+    badge: 'Science',
+  },
+  {
+    icon: <Languages className="h-5 w-5 text-emerald-500" />,
+    title: 'Bilingual AI Writers',
+    desc: 'Nuanced Localization, Cultural Context & Creative Writing.',
+    badge: 'Linguistics',
+  },
+  {
+    icon: <FileSearch className="h-5 w-5 text-pink-500" />,
+    title: 'Prompt Evaluators',
+    desc: 'RLHF, Red Teaming, Adversarial Testing & Quality Auditing.',
+    badge: 'AI Safety',
   },
 ];
 
@@ -233,7 +254,7 @@ function AboutContent() {
           }
         });
       },
-      { threshold: 0.3 },
+      { threshold: 0.25 },
     );
 
     const currentStatsRef = statsRef.current;
@@ -504,19 +525,19 @@ function AboutContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6">
-        <div className="w-full max-w-4xl space-y-8 animate-pulse">
+      <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-5xl space-y-8 animate-pulse">
           <div className="text-center space-y-4">
-            <Skeleton className="h-6 w-32 mx-auto rounded-full" />
+            <Skeleton className="h-6 w-40 mx-auto rounded-full" />
             <Skeleton className="h-12 w-3/4 mx-auto rounded-xl" />
             <Skeleton className="h-6 w-1/2 mx-auto rounded-lg" />
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {[...Array(6)].map((_, i) => (
               <Skeleton key={i} className="h-24 rounded-2xl" />
             ))}
           </div>
-          <div className="grid md:grid-cols-2 gap-6 pt-8">
+          <div className="grid md:grid-cols-2 gap-6 pt-6">
             <Skeleton className="h-80 rounded-3xl" />
             <Skeleton className="h-80 rounded-3xl" />
           </div>
@@ -528,23 +549,26 @@ function AboutContent() {
   return (
     <TooltipProvider>
       <div className="min-h-screen bg-background text-foreground relative selection:bg-primary/20 selection:text-primary overflow-x-hidden">
+        {/* Ambient Background Glows */}
         <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[450px] bg-gradient-to-b from-primary/10 via-primary/[0.03] to-transparent rounded-full blur-[140px]" />
           <div className="absolute top-[35%] -left-32 w-96 h-96 bg-blue-500/10 rounded-full blur-[120px]" />
           <div className="absolute top-[65%] -right-32 w-96 h-96 bg-purple-500/10 rounded-full blur-[120px]" />
         </div>
 
-        <section className="relative pt-20 pb-16 md:pt-28 md:pb-24 border-b border-border/40 backdrop-blur-xs">
+        {/* 1. HERO HEADER */}
+        <section className="relative pt-16 pb-14 md:pt-24 md:pb-20 border-b border-border/40 backdrop-blur-xs">
           <div className="container mx-auto px-4 sm:px-6 relative z-10">
             <div className="max-w-4xl mx-auto text-center space-y-6">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/25 backdrop-blur-md text-primary text-xs font-semibold shadow-xs">
-                <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+                <ShieldCheck className="h-3.5 w-3.5" />
                 <span>Enterprise Platform & Talent Hub</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
+                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
               </div>
 
               <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.1]">
-                Empowering the Human Intelligence <br className="hidden sm:inline" />
+                Empowering the Human Intelligence{' '}
+                <br className="hidden sm:inline" />
                 <span className="bg-gradient-to-r from-primary via-primary/80 to-purple-600 bg-clip-text text-transparent">
                   Behind Frontier AI Systems
                 </span>
@@ -556,11 +580,11 @@ function AboutContent() {
                 with top-tier AI training platforms worldwide.
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <Link href="/jobs">
+              <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 pt-2">
+                <Link href="/jobs" className="w-full sm:w-auto">
                   <Button
                     size="default"
-                    className="gap-2 shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all text-xs font-semibold"
+                    className="w-full sm:w-auto gap-2 shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all text-xs font-semibold"
                   >
                     Explore Verified Roles
                     <ArrowRight className="h-4 w-4" />
@@ -569,7 +593,7 @@ function AboutContent() {
                 <Button
                   size="default"
                   variant="outline"
-                  className="gap-2 backdrop-blur-md bg-background/50 border-border/80 text-xs font-medium"
+                  className="w-full sm:w-auto gap-2 backdrop-blur-md bg-background/50 border-border/80 text-xs font-medium"
                   onClick={() => setIsShareDialogOpen(true)}
                 >
                   <Share2 className="h-4 w-4 text-primary" />
@@ -578,7 +602,7 @@ function AboutContent() {
                 <Button
                   size="default"
                   variant="ghost"
-                  className="gap-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  className="w-full sm:w-auto gap-2 text-xs font-medium text-muted-foreground hover:text-foreground"
                   onClick={handleRefresh}
                   disabled={isRefreshing}
                 >
@@ -594,28 +618,29 @@ function AboutContent() {
           </div>
         </section>
 
+        {/* 2. TELEMETRY & OPERATIONS METRICS */}
         <section
           ref={statsRef}
-          className="border-b border-border/40 bg-muted/20 backdrop-blur-md py-10 relative"
+          className="border-b border-border/40 bg-muted/20 backdrop-blur-md py-8 sm:py-10 relative"
         >
           <div className="container mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
               {STATS.map((stat, index) => (
                 <div
                   key={index}
                   className={cn(
-                    'p-4 rounded-2xl bg-background/60 border border-border/60 shadow-xs backdrop-blur-md hover:border-primary/40 hover:bg-background/80 transition-all duration-300 group flex flex-col justify-between',
+                    'p-4 rounded-2xl bg-background/60 border border-border/60 shadow-xs backdrop-blur-md hover:border-primary/40 hover:bg-background/80 transition-all duration-300 group flex flex-col justify-between min-w-0',
                     animatedStats
                       ? 'opacity-100 translate-y-0'
                       : 'opacity-0 translate-y-4',
                   )}
-                  style={{ transitionDelay: `${index * 80}ms` }}
+                  style={{ transitionDelay: `${index * 70}ms` }}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="p-2 rounded-xl bg-primary/10 text-primary group-hover:scale-110 transition-transform">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="p-2 rounded-xl bg-primary/10 text-primary group-hover:scale-105 transition-transform shrink-0">
                       {stat.icon}
                     </div>
-                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded-full bg-emerald-500/10">
+                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 truncate">
                       {stat.change}
                     </span>
                   </div>
@@ -633,17 +658,18 @@ function AboutContent() {
           </div>
         </section>
 
+        {/* 3. VERIFIED PLATFORMS INDEX */}
         <section className="py-8 border-b border-border/40 bg-background/50">
           <div className="container mx-auto px-4 sm:px-6 text-center">
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80 mb-5">
               Trusted Aggregation Across Industry-Leading AI Labs & Platforms
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5">
               {partnerPlatforms.map((platform) => (
                 <Link key={platform.id} href={`/companies/${platform.slug}`}>
                   <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-muted/40 border border-border/60 hover:border-primary/40 hover:bg-muted/80 backdrop-blur-md transition-all group shadow-2xs">
                     {platform.logo_url ? (
-                      <div className="relative w-4 h-4">
+                      <div className="relative w-4 h-4 shrink-0">
                         <Image
                           src={platform.logo_url}
                           alt={platform.name}
@@ -653,7 +679,7 @@ function AboutContent() {
                         />
                       </div>
                     ) : (
-                      <Building2 className="h-4 w-4 text-primary group-hover:scale-110 transition-transform" />
+                      <Building2 className="h-4 w-4 text-primary group-hover:scale-105 transition-transform shrink-0" />
                     )}
                     <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
                       {platform.name}
@@ -674,12 +700,13 @@ function AboutContent() {
           </div>
         </section>
 
-        <section className="py-20 md:py-28 relative">
+        {/* 4. CORE PURPOSE & SPECIALIZED DOMAINS */}
+        <section className="py-16 md:py-24 relative">
           <div className="container mx-auto px-4 sm:px-6">
-            <div className="grid md:grid-cols-2 gap-12 lg:gap-16 items-center max-w-6xl mx-auto">
-              <div className="space-y-6">
+            <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-start max-w-6xl mx-auto">
+              <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-secondary-foreground text-xs font-semibold">
-                  <Target className="h-3.5 w-3.5 text-primary" />
+                  <Compass className="h-3.5 w-3.5 text-primary" />
                   Our Core Purpose
                 </div>
 
@@ -701,21 +728,21 @@ function AboutContent() {
                   by providing a unified, secure, and rigorously vetted portal.
                 </p>
 
-                <div className="pt-2 flex flex-wrap gap-3">
-                  <Link href="/jobs">
+                <div className="pt-2 flex flex-col sm:flex-row flex-wrap gap-3">
+                  <Link href="/jobs" className="w-full sm:w-auto">
                     <Button
                       size="default"
-                      className="gap-2 text-xs font-semibold shadow-md"
+                      className="w-full sm:w-auto gap-2 text-xs font-semibold shadow-md"
                     >
                       <Briefcase className="h-4 w-4" />
                       Browse Open Positions
                     </Button>
                   </Link>
-                  <Link href="/sign-up">
+                  <Link href="/sign-up" className="w-full sm:w-auto">
                     <Button
                       variant="outline"
                       size="default"
-                      className="gap-2 text-xs font-semibold"
+                      className="w-full sm:w-auto gap-2 text-xs font-semibold"
                     >
                       <Users className="h-4 w-4 text-primary" />
                       Join Talent Network
@@ -724,39 +751,14 @@ function AboutContent() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {[
-                  {
-                    icon: <Code className="h-5 w-5 text-blue-500" />,
-                    title: 'Code Reviewers',
-                    desc: 'Python, C++, System Design & Algorithmic Benchmark Evaluation.',
-                    badge: 'Engineering',
-                  },
-                  {
-                    icon: <Brain className="h-5 w-5 text-purple-500" />,
-                    title: 'STEM Specialists',
-                    desc: 'Advanced Mathematics, Physics, Chemistry & Quantum Computing.',
-                    badge: 'Science',
-                  },
-                  {
-                    icon: <Globe className="h-5 w-5 text-emerald-500" />,
-                    title: 'Bilingual AI Writers',
-                    desc: 'Nuanced Localization, Cultural Context & Creative Writing.',
-                    badge: 'Linguistics',
-                  },
-                  {
-                    icon: <BookOpen className="h-5 w-5 text-pink-500" />,
-                    title: 'Prompt Evaluators',
-                    desc: 'RLHF, Red Teaming, Adversarial Testing & Quality Auditing.',
-                    badge: 'AI Safety',
-                  },
-                ].map((item, index) => (
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {DOMAIN_TRACKS.map((item, index) => (
                   <div
                     key={index}
-                    className="p-5 rounded-2xl bg-gradient-to-br from-background/80 via-background/40 to-muted/20 border border-border/80 shadow-sm backdrop-blur-xl hover:border-primary/40 transition-all duration-300 group space-y-3"
+                    className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-background/80 via-background/40 to-muted/20 border border-border/80 shadow-sm backdrop-blur-xl hover:border-primary/40 transition-all duration-300 group space-y-3"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="p-2.5 rounded-xl bg-muted/60 border border-border/60 group-hover:scale-110 transition-transform">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="p-2.5 rounded-xl bg-muted/60 border border-border/60 group-hover:scale-105 transition-transform">
                         {item.icon}
                       </div>
                       <Badge
@@ -781,7 +783,110 @@ function AboutContent() {
           </div>
         </section>
 
-        <section className="py-20 bg-muted/20 border-y border-border/40 backdrop-blur-md">
+        {/* 5. OPERATING PRINCIPLES & MILESTONES */}
+        <section className="py-16 md:py-24 bg-muted/20 border-y border-border/40 backdrop-blur-md">
+          <div className="container mx-auto px-4 sm:px-6 max-w-7xl space-y-16">
+            {/* Principles */}
+            <div>
+              <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-secondary-foreground text-xs font-semibold">
+                  <Shield className="h-3.5 w-3.5 text-primary" />
+                  Guiding Principles
+                </div>
+                <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">
+                  What Drives Our Platform
+                </h2>
+                <p className="text-muted-foreground text-sm sm:text-base">
+                  Our uncompromising commitment to transparency, security, and
+                  community empowerment.
+                </p>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {VALUES.map((val, index) => (
+                  <div
+                    key={index}
+                    className={cn(
+                      'p-6 rounded-3xl border bg-gradient-to-b backdrop-blur-xl transition-all duration-300 group flex flex-col justify-between space-y-4 relative overflow-hidden',
+                      val.gradient,
+                      val.border,
+                      val.glow,
+                    )}
+                  >
+                    <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-primary/5 rounded-full blur-2xl group-hover:bg-primary/10 transition-colors" />
+
+                    <div className="space-y-3 relative z-10">
+                      <div
+                        className={cn(
+                          'p-3 rounded-2xl bg-background/80 border border-border/80 shadow-xs inline-block group-hover:scale-105 transition-transform',
+                          val.textColor,
+                        )}
+                      >
+                        {val.icon}
+                      </div>
+                      <h3 className="font-bold text-base sm:text-lg text-foreground group-hover:text-primary transition-colors">
+                        {val.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                        {val.description}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Milestones */}
+            <div className="pt-4 border-t border-border/40">
+              <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  Growth & Evolution
+                </div>
+                <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">
+                  Our Milestones
+                </h2>
+                <p className="text-muted-foreground text-sm sm:text-base">
+                  How AI Seeker has scaled to become a trusted hub for AI
+                  talent aggregation.
+                </p>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {MILESTONES.map((m, index) => (
+                  <div
+                    key={index}
+                    className="p-6 rounded-2xl bg-background/80 border border-border/80 shadow-sm backdrop-blur-xl hover:border-primary/40 transition-all duration-300 group space-y-4 flex flex-col justify-between"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-black text-primary px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
+                        {m.icon}
+                        <span>{m.year}</span>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-semibold text-muted-foreground"
+                      >
+                        {m.badge}
+                      </Badge>
+                    </div>
+                    <div className="space-y-1.5">
+                      <h3 className="font-bold text-sm sm:text-base text-foreground group-hover:text-primary transition-colors">
+                        {m.title}
+                      </h3>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        {m.description}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. COMMUNITY TESTIMONIALS */}
+        <section className="py-16 md:py-24">
           <div className="container mx-auto px-4 sm:px-6">
             <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
@@ -818,14 +923,14 @@ function AboutContent() {
                   </div>
 
                   <div className="flex items-center gap-3 pt-4 border-t border-border/40">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-xs font-black text-primary">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-xs font-black text-primary shrink-0">
                       {t.avatar}
                     </div>
-                    <div>
-                      <div className="font-bold text-xs sm:text-sm text-foreground">
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs sm:text-sm text-foreground truncate">
                         {t.name}
                       </div>
-                      <div className="text-[11px] text-muted-foreground font-medium">
+                      <div className="text-[11px] text-muted-foreground font-medium truncate">
                         {t.role} •{' '}
                         <span className="text-primary font-semibold">
                           {t.company}
@@ -839,105 +944,8 @@ function AboutContent() {
           </div>
         </section>
 
-        <section className="py-20 md:py-28">
-          <div className="container mx-auto px-4 sm:px-6">
-            <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-secondary-foreground text-xs font-semibold">
-                <Shield className="h-3.5 w-3.5 text-primary" />
-                Guiding Principles
-              </div>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">
-                What Drives Our Platform
-              </h2>
-              <p className="text-muted-foreground text-sm sm:text-base">
-                Our uncompromising commitment to transparency, security, and
-                community empowerment.
-              </p>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
-              {VALUES.map((val, index) => (
-                <div
-                  key={index}
-                  className={cn(
-                    'p-6 rounded-3xl border bg-gradient-to-b backdrop-blur-xl transition-all duration-300 group flex flex-col justify-between space-y-4 relative overflow-hidden',
-                    val.gradient,
-                    val.border,
-                    val.glow,
-                  )}
-                >
-                  <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-primary/5 rounded-full blur-2xl group-hover:bg-primary/10 transition-colors" />
-
-                  <div className="space-y-3 relative z-10">
-                    <div
-                      className={cn(
-                        'p-3 rounded-2xl bg-background/80 border border-border/80 shadow-xs inline-block group-hover:scale-110 transition-transform',
-                        val.textColor,
-                      )}
-                    >
-                      {val.icon}
-                    </div>
-                    <h3 className="font-bold text-base sm:text-lg text-foreground group-hover:text-primary transition-colors">
-                      {val.title}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      {val.description}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="py-20 bg-muted/20 border-y border-border/40 backdrop-blur-md">
-          <div className="container mx-auto px-4 sm:px-6">
-            <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
-                <TrendingUp className="h-3.5 w-3.5" />
-                Growth & Evolution
-              </div>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">
-                Our Milestones
-              </h2>
-              <p className="text-muted-foreground text-sm sm:text-base">
-                How AI Seeker has scaled to become the industry standard for AI
-                talent aggregation.
-              </p>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
-              {MILESTONES.map((m, index) => (
-                <div
-                  key={index}
-                  className="p-6 rounded-2xl bg-background/80 border border-border/80 shadow-sm backdrop-blur-xl hover:border-primary/40 transition-all duration-300 group space-y-3 flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-primary px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
-                      {m.year}
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] font-semibold text-muted-foreground"
-                    >
-                      {m.badge}
-                    </Badge>
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="font-bold text-sm sm:text-base text-foreground group-hover:text-primary transition-colors">
-                      {m.title}
-                    </h3>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {m.description}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="py-20 md:py-28">
+        {/* 7. LEADERSHIP DIRECTORY */}
+        <section className="py-16 md:py-24 bg-muted/20 border-t border-border/40 backdrop-blur-md">
           <div className="container mx-auto px-4 sm:px-6">
             <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary text-secondary-foreground text-xs font-semibold">
@@ -987,6 +995,7 @@ function AboutContent() {
                         target="_blank"
                         rel="noreferrer"
                         onClick={(e) => e.stopPropagation()}
+                        aria-label={`${member.name} on LinkedIn`}
                         className="p-2 rounded-xl bg-muted/60 border border-border/60 hover:bg-primary/10 hover:text-primary transition-all text-muted-foreground"
                       >
                         <FaLinkedin className="h-3.5 w-3.5" />
@@ -998,6 +1007,7 @@ function AboutContent() {
                         target="_blank"
                         rel="noreferrer"
                         onClick={(e) => e.stopPropagation()}
+                        aria-label={`${member.name} on X`}
                         className="p-2 rounded-xl bg-muted/60 border border-border/60 hover:bg-primary/10 hover:text-primary transition-all text-muted-foreground"
                       >
                         <FaTwitter className="h-3.5 w-3.5" />
@@ -1009,6 +1019,7 @@ function AboutContent() {
                         target="_blank"
                         rel="noreferrer"
                         onClick={(e) => e.stopPropagation()}
+                        aria-label={`${member.name} on GitHub`}
                         className="p-2 rounded-xl bg-muted/60 border border-border/60 hover:bg-primary/10 hover:text-primary transition-all text-muted-foreground"
                       >
                         <FaGithub className="h-3.5 w-3.5" />
@@ -1021,26 +1032,27 @@ function AboutContent() {
           </div>
         </section>
 
-        <section className="py-20 bg-muted/20 border-y border-border/40 backdrop-blur-md relative overflow-hidden">
+        {/* 8. NEWSLETTER DISPATCH */}
+        <section className="py-16 md:py-20 bg-background/60 border-t border-border/40 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="container mx-auto px-4 sm:px-6 max-w-3xl text-center relative z-10 space-y-6">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
                 <Mail className="h-3.5 w-3.5" />
-                Stay Ahead in AI
+                Weekly Briefing
               </div>
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font20-extrabold tracking-tight">
-                Subscribe max to AI Seeker Dispatch
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">
+                Subscribe to AI Seeker Dispatch
               </h2>
-             -w <p className="text-muted-foreground text-sm-md sm:text-base max-w-xl mx-auto">
-                Get weekly mx curated remote AI training contracts, pay rate
-                benchmarks,-auto and platform alerts directly in your inbox.
+              <p className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+                Get weekly curated remote AI training contracts, pay rate
+                benchmarks, and verified platform alerts directly in your inbox.
               </p>
             </div>
 
             {isSubscribed ? (
-              <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/ space-y-2">
+              <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-2 max-w-md mx-auto">
                 <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
                 <h3 className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
                   Subscription Confirmed!
@@ -1075,12 +1087,13 @@ function AboutContent() {
           </div>
         </section>
 
-        <section className="py-24 bg-primary text-primary-foreground relative overflow-hidden">
+        {/* 9. CLOSING CALL TO ACTION */}
+        <section className="py-20 md:py-24 bg-primary text-primary-foreground relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.15),transparent_50%)] pointer-events-none" />
 
           <div className="container mx-auto px-4 sm:px-6 relative z-10 text-center max-w-3xl space-y-6">
             <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-primary-foreground/10 border border-primary-foreground/20 text-primary-foreground text-xs font-semibold backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5" />
+              <Briefcase className="h-3.5 w-3.5" />
               Start Your AI Career Today
             </div>
 
@@ -1094,18 +1107,17 @@ function AboutContent() {
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-              <Link href="/sign-up">
+              <Link href="/sign-up" className="w-full sm:w-auto">
                 <Button
                   size="lg"
                   variant="secondary"
                   className="w-full sm:w-auto font-bold gap-2 shadow-xl"
                 >
-                  <Sparkles className="h-4 w-4 text-primary" />
                   Create Free Account
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/jobs">
+              <Link href="/jobs" className="w-full sm:w-auto">
                 <Button
                   size="lg"
                   variant="outline"
@@ -1118,6 +1130,7 @@ function AboutContent() {
           </div>
         </section>
 
+        {/* FOOTER */}
         <footer className="border-t border-border/40 py-8 text-center text-xs text-muted-foreground bg-background/50">
           <div className="container mx-auto px-4 space-y-2">
             <p>
@@ -1130,6 +1143,7 @@ function AboutContent() {
           </div>
         </footer>
 
+        {/* BACK TO TOP */}
         {showBackToTop && (
           <button
             onClick={scrollToTop}
@@ -1140,6 +1154,7 @@ function AboutContent() {
           </button>
         )}
 
+        {/* SHARE DIALOG */}
         <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
           <DialogContent className="max-w-md rounded-3xl p-6 bg-background/95 backdrop-blur-2xl border border-border/80">
             <DialogHeader className="space-y-2">
@@ -1176,7 +1191,7 @@ function AboutContent() {
                 </Button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <Button
                   variant="outline"
                   className="gap-2 text-xs font-semibold"
@@ -1208,6 +1223,7 @@ function AboutContent() {
           </DialogContent>
         </Dialog>
 
+        {/* TEAM MEMBER MODAL */}
         <Dialog open={isMemberModalOpen} onOpenChange={setIsMemberModalOpen}>
           <DialogContent className="max-w-md rounded-3xl p-6 bg-background/95 backdrop-blur-2xl border border-border/80">
             {selectedMember && (
@@ -1216,8 +1232,8 @@ function AboutContent() {
                   <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/30 flex items-center justify-center text-lg font-black text-primary shrink-0 shadow-sm">
                     {selectedMember.avatar}
                   </div>
-                  <div>
-                    <h3 className="text-lg font-extrabold text-foreground">
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-extrabold text-foreground truncate">
                       {selectedMember.name}
                     </h3>
                     <p className="text-xs font-semibold text-primary">
@@ -1277,6 +1293,7 @@ function AboutContent() {
                       href={selectedMember.social.linkedin}
                       target="_blank"
                       rel="noreferrer"
+                      aria-label={`${selectedMember.name} on LinkedIn`}
                       className="p-2.5 rounded-xl bg-muted/60 border border-border/60 hover:bg-primary/10 hover:text-primary transition-all text-muted-foreground"
                     >
                       <FaLinkedin className="h-4 w-4" />
@@ -1287,6 +1304,7 @@ function AboutContent() {
                       href={selectedMember.social.twitter}
                       target="_blank"
                       rel="noreferrer"
+                      aria-label={`${selectedMember.name} on X`}
                       className="p-2.5 rounded-xl bg-muted/60 border border-border/60 hover:bg-primary/10 hover:text-primary transition-all text-muted-foreground"
                     >
                       <FaTwitter className="h-4 w-4" />
@@ -1297,6 +1315,7 @@ function AboutContent() {
                       href={selectedMember.social.github}
                       target="_blank"
                       rel="noreferrer"
+                      aria-label={`${selectedMember.name} on GitHub`}
                       className="p-2.5 rounded-xl bg-muted/60 border border-border/60 hover:bg-primary/10 hover:text-primary transition-all text-muted-foreground"
                     >
                       <FaGithub className="h-4 w-4" />
