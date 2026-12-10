@@ -11,7 +11,6 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 
 import {
   Bookmark,
@@ -22,7 +21,6 @@ import {
   Edit3,
   Save,
   X,
-  Sparkles,
   Shield,
   Clock,
   Calendar,
@@ -198,11 +196,11 @@ const EDUCATION_OPTIONS = [
   },
   {
     value: 'bachelor',
-    label: 'Bachelor&apos;s Degree',
+    label: "Bachelor's Degree",
   },
   {
     value: 'master',
-    label: 'Master&apos;s Degree',
+    label: "Master's Degree",
   },
   {
     value: 'phd',
@@ -470,7 +468,7 @@ function normalizeCountryName(
 }
 
 /* =========================================================
-   REUSABLE COMPONENTS
+   REUSABLE COMPONENTS (DASHBOARD-ALIGNED)
 ========================================================= */
 
 interface SectionHeaderProps {
@@ -487,19 +485,19 @@ function SectionHeader({
   action,
 }: SectionHeaderProps) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+    <div className="flex items-start justify-between gap-4 border-b border-border/40 pb-4">
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
           {icon}
         </div>
 
         <div className="min-w-0">
-          <h2 className="text-lg font-bold tracking-tight sm:text-xl">
+          <h2 className="truncate text-sm font-bold tracking-tight sm:text-base">
             {title}
           </h2>
 
           {description && (
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-0.5 text-[11px] text-muted-foreground sm:text-xs">
               {description}
             </p>
           )}
@@ -530,28 +528,27 @@ function StatCard({
     <Card
       onClick={onClick}
       className={cn(
-        'relative overflow-hidden p-4 sm:p-5',
-        'bg-card/80 backdrop-blur-xl',
-        'border-border/50',
-        'shadow-sm transition-all duration-300',
-        'hover:-translate-y-1 hover:border-primary/20 hover:shadow-lg',
+        'group relative overflow-hidden rounded-2xl border border-border/50 bg-card/60 p-4 shadow-sm backdrop-blur-xl transition-all duration-300',
+        'hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg',
         onClick && 'cursor-pointer'
       )}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-linear-to-br from-primary/10 to-transparent blur-2xl transition-transform duration-700 group-hover:scale-150" />
+
+      <div className="relative z-10 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-xs font-medium text-muted-foreground">
+          <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
             {label}
           </p>
 
-          <p className="mt-1 text-xl font-bold sm:text-2xl">
+          <p className="mt-1.5 text-xl font-extrabold tracking-tight sm:text-2xl">
             {value}
           </p>
         </div>
 
         <div
           className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11',
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-110',
             color
           )}
         >
@@ -576,15 +573,15 @@ function InfoRow({
   if (!value) return null;
 
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-border/30 py-3 last:border-0">
-      <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+    <div className="flex items-center justify-between gap-4 border-b border-border/40 py-3 last:border-0">
+      <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         {icon}
         <span className="truncate">
           {label}
         </span>
       </span>
 
-      <span className="max-w-[55%] truncate text-right text-sm font-medium text-foreground">
+      <span className="max-w-[55%] truncate text-right text-xs font-semibold text-foreground">
         {value}
       </span>
     </div>
@@ -604,7 +601,7 @@ function TagList({
 }: TagListProps) {
   if (!items.length) {
     return (
-      <p className="text-sm italic text-muted-foreground">
+      <p className="text-xs italic text-muted-foreground">
         Nothing added yet.
       </p>
     );
@@ -621,7 +618,7 @@ function TagList({
               : 'secondary'
           }
           className={cn(
-            'px-3 py-1.5 text-sm font-medium',
+            'rounded-xl px-3 py-1 text-xs font-semibold',
             variant === 'primary' &&
               'border-primary/20 bg-primary/10 text-primary',
             variant === 'muted' &&
@@ -1350,7 +1347,7 @@ function ProfileContent() {
         setIsEditing(false);
 
         addSuccessRef.current(
-          'Profile updated successfully! 🎉'
+          'Profile updated successfully!'
         );
       } catch (error) {
         console.error(
@@ -1506,14 +1503,13 @@ function ProfileContent() {
 
         // ✅ FIX: Force a re-render by updating a state that triggers UI refresh
         setIsSaving(false);
-        
+
         addSuccessRef.current(
-          'Profile photo updated successfully! 🎉'
+          'Profile photo updated successfully!'
         );
 
         // ✅ FIX: Refresh the page data to ensure everything is in sync
         await fetchProfileData();
-
       } catch (error) {
         console.error(
           'Error uploading avatar:',
@@ -1618,7 +1614,7 @@ function ProfileContent() {
   ];
 
   /* =======================================================
-     LOADING
+     LOADING (DASHBOARD-ALIGNED)
   ======================================================= */
 
   if (
@@ -1626,15 +1622,21 @@ function ProfileContent() {
     isLoading
   ) {
     return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-          <Skeleton className="h-72 w-full rounded-3xl" />
+      <div className="space-y-6 pb-12 animate-pulse">
+        <Skeleton className="h-64 w-full rounded-2xl" />
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <Skeleton className="h-105 rounded-2xl lg:col-span-4" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton
+              key={i}
+              className="h-28 rounded-2xl"
+            />
+          ))}
+        </div>
 
-            <Skeleton className="h-155 rounded-2xl lg:col-span-8" />
-          </div>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
+          <Skeleton className="h-96 rounded-2xl" />
+          <Skeleton className="h-96 rounded-2xl" />
         </div>
       </div>
     );
@@ -1649,392 +1651,367 @@ function ProfileContent() {
   ======================================================= */
 
   return (
-    <main className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+    <div className="space-y-6 pb-12">
+      {/* =================================================
+          PROFILE HEADER & IDENTITY CARD
+      ================================================= */}
 
-        {/* =================================================
-            PROFILE HERO
-        ================================================= */}
+      <Card className="relative overflow-hidden rounded-2xl border border-border/50 bg-card/60 shadow-sm backdrop-blur-xl">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-linear-to-br from-primary/10 to-transparent blur-2xl" />
 
-        <Card className="relative overflow-hidden rounded-3xl border-border/50 bg-card/80 shadow-xl backdrop-blur-xl">
-          <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
-            <div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
-          </div>
+        <div className="h-28 bg-linear-to-br from-primary/20 via-primary/10 to-purple-500/10 sm:h-36" />
 
-          <div className="relative h-32 overflow-hidden sm:h-44 md:h-52">
-            <div className="absolute inset-0 bg-linear-to-br from-primary/25 via-primary/10 to-amber-500/10" />
+        <div className="relative px-5 pb-6 sm:px-6">
+          <div className="-mt-12 sm:-mt-16">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+              {/* IDENTITY */}
 
-            <div className="absolute inset-0 opacity-40">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.15),transparent_25%),radial-gradient(circle_at_80%_30%,rgba(255,255,255,0.1),transparent_20%)]" />
-            </div>
-          </div>
+              <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
+                {/* AVATAR - ✅ FIXED: Better image handling */}
 
-          <div className="relative px-5 pb-7 sm:px-7 lg:px-8">
-            <div className="-mt-16 sm:-mt-20">
-              <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-
-                {/* IDENTITY */}
-
-                <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
-
-                  {/* AVATAR - ✅ FIXED: Better image handling */}
-
-                  <div className="group relative shrink-0">
-                    <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-3xl border-4 border-background bg-linear-to-br from-primary to-primary/70 text-3xl font-bold text-primary-foreground shadow-2xl sm:h-32 sm:w-32 sm:text-4xl">
-                      {profile?.avatar_url ? (
-                        <img
-                          src={profile.avatar_url}
-                          alt={
-                            profile.full_name ||
-                            'Profile avatar'
-                          }
-                          className="h-full w-full object-cover"
-                          onError={(e) => {
-                            // ✅ FIX: Fallback to initials if image fails to load
-                            const target = e.currentTarget;
-                            target.style.display = 'none';
-                            // Show the fallback text
-                            const parent = target.parentElement;
-                            if (parent) {
-                              const fallback = document.createElement('span');
-                              fallback.className = 'text-3xl font-bold';
-                              fallback.textContent = getInitials(
-                                profile?.full_name ||
+                <div className="group relative shrink-0">
+                  <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-background bg-linear-to-br from-primary/20 to-purple-500/20 text-2xl font-extrabold text-primary shadow-lg sm:h-28 sm:w-28 sm:text-3xl">
+                    {profile?.avatar_url ? (
+                      <img
+                        src={profile.avatar_url}
+                        alt={
+                          profile.full_name ||
+                          'Profile avatar'
+                        }
+                        className="h-full w-full object-cover"
+                        onError={(e) => {
+                          // ✅ FIX: Fallback to initials if image fails to load
+                          const target = e.currentTarget;
+                          target.style.display = 'none';
+                          const parent = target.parentElement;
+                          if (parent) {
+                            const fallback = document.createElement('span');
+                            fallback.className = 'text-2xl font-extrabold';
+                            fallback.textContent = getInitials(
+                              profile?.full_name ||
                                 user.email ||
                                 'U'
-                              );
-                              parent.appendChild(fallback);
-                            }
-                          }}
-                        />
-                      ) : (
-                        getInitials(
-                          profile?.full_name ||
-                            user.email ||
-                            'U'
-                        )
-                      )}
-                    </div>
+                            );
+                            parent.appendChild(fallback);
+                          }
+                        }}
+                      />
+                    ) : (
+                      getInitials(
+                        profile?.full_name ||
+                          user.email ||
+                          'U'
+                      )
+                    )}
+                  </div>
 
-                    <label
-                      htmlFor="avatar-upload"
-                      className="absolute -bottom-1 -right-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105"
+                  <label
+                    htmlFor="avatar-upload"
+                    className="absolute -bottom-1 -right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-border/50 bg-primary text-primary-foreground shadow-md transition-transform hover:scale-105"
+                  >
+                    {isSaving ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Camera className="h-3.5 w-3.5" />
+                    )}
+                  </label>
+
+                  <input
+                    id="avatar-upload"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={
+                      handleAvatarUpload
+                    }
+                    disabled={isSaving}
+                  />
+
+                  {profile?.is_verified && (
+                    <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-emerald-500 shadow-sm">
+                      <Check className="h-3 w-3 text-white" />
+                    </span>
+                  )}
+                </div>
+
+                {/* DETAILS (Talent Pool badge next to username removed) */}
+
+                <div className="min-w-0 pb-0.5">
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                    <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+                      {profile?.full_name ||
+                        'Anonymous User'}
+                    </h1>
+
+                    {profile?.is_verified && (
+                      <Badge className="rounded-lg border-emerald-500/20 bg-emerald-500/10 text-[10px] font-bold uppercase text-emerald-400">
+                        <CheckCircle2 className="mr-1 h-3 w-3" />
+                        Verified
+                      </Badge>
+                    )}
+                  </div>
+
+                  <p className="mt-0.5 text-xs font-medium text-muted-foreground sm:text-sm">
+                    @
+                    {profile?.username ||
+                      'username'}
+                  </p>
+
+                  <div className="mt-2.5 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground sm:justify-start">
+                    {profile?.current_occupation && (
+                      <span className="flex items-center gap-1.5">
+                        <Briefcase className="h-3.5 w-3.5 text-primary" />
+                        {
+                          profile.current_occupation
+                        }
+                      </span>
+                    )}
+
+                    {profile?.country && (
+                      <span className="flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-primary" />
+
+                        {profile.city
+                          ? `${profile.city}, `
+                          : ''}
+
+                        {
+                          profile.country
+                        }
+                      </span>
+                    )}
+
+                    {stats &&
+                      stats.experience_years >
+                        0 && (
+                        <span className="flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-primary" />
+
+                          {
+                            stats.experience_years
+                          }
+                          + years experience
+                        </span>
+                      )}
+                  </div>
+
+                  <div className="mt-1.5 flex items-center justify-center gap-1.5 text-xs text-muted-foreground sm:justify-start">
+                    <Mail className="h-3.5 w-3.5" />
+
+                    <span className="max-w-70 truncate">
+                      {user.email}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* ACTIONS */}
+
+              <div className="flex w-full items-center justify-center gap-2 lg:w-auto lg:justify-end">
+                {!isEditing ? (
+                  <>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={
+                              handleShare
+                            }
+                            className="h-10 gap-2 rounded-xl"
+                          >
+                            <Share2 className="h-4 w-4" />
+
+                            <span className="hidden sm:inline">
+                              Share
+                            </span>
+                          </Button>
+                        </TooltipTrigger>
+
+                        <TooltipContent>
+                          Share your profile
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+
+                    <Button
+                      size="sm"
+                      onClick={
+                        handleStartEditing
+                      }
+                      className="h-10 gap-2 rounded-xl shadow-lg shadow-primary/20"
+                    >
+                      <Edit3 className="h-4 w-4" />
+
+                      <span className="hidden sm:inline">
+                        Edit Profile
+                      </span>
+
+                      <span className="sm:hidden">
+                        Edit
+                      </span>
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={
+                        handleCancelEditing
+                      }
+                      disabled={isSaving}
+                      className="h-10 gap-2 rounded-xl"
+                    >
+                      <X className="h-4 w-4" />
+                      Cancel
+                    </Button>
+
+                    <Button
+                      size="sm"
+                      onClick={
+                        handleSaveProfile
+                      }
+                      disabled={isSaving}
+                      className="h-10 gap-2 rounded-xl shadow-lg shadow-primary/20"
                     >
                       {isSaving ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
-                        <Camera className="h-4 w-4" />
+                        <Save className="h-4 w-4" />
                       )}
-                    </label>
 
-                    <input
-                      id="avatar-upload"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="hidden"
-                      onChange={
-                        handleAvatarUpload
-                      }
-                      disabled={isSaving}
-                    />
-
-                    {profile?.is_verified && (
-                      <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-emerald-500 shadow-md">
-                        <Check className="h-3.5 w-3.5 text-white" />
+                      <span>
+                        {isSaving
+                          ? 'Saving...'
+                          : 'Save Changes'}
                       </span>
-                    )}
-                  </div>
-
-                  {/* DETAILS */}
-
-                  <div className="min-w-0 pb-1">
-                    <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                        {profile?.full_name ||
-                          'Anonymous User'}
-                      </h1>
-
-                      {profile?.is_verified && (
-                        <Badge className="border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
-                          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                          Verified
-                        </Badge>
-                      )}
-
-                      {profile?.opt_in_talent_pool && (
-                        <Badge
-                          variant="secondary"
-                          className="border-primary/20 bg-primary/10 text-primary"
-                        >
-                          <Sparkles className="mr-1 h-3.5 w-3.5" />
-                          Talent Pool
-                        </Badge>
-                      )}
-                    </div>
-
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      @
-                      {profile?.username ||
-                        'username'}
-                    </p>
-
-                    <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground sm:justify-start">
-                      {profile?.current_occupation && (
-                        <span className="flex items-center gap-1.5">
-                          <Briefcase className="h-3.5 w-3.5 text-primary" />
-                          {
-                            profile.current_occupation
-                          }
-                        </span>
-                      )}
-
-                      {profile?.country && (
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 text-primary" />
-
-                          {profile.city
-                            ? `${profile.city}, `
-                            : ''}
-
-                          {
-                            profile.country
-                          }
-                        </span>
-                      )}
-
-                      {stats &&
-                        stats.experience_years >
-                          0 && (
-                          <span className="flex items-center gap-1.5">
-                            <Clock className="h-3.5 w-3.5 text-primary" />
-
-                            {
-                              stats.experience_years
-                            }
-                            + years experience
-                          </span>
-                        )}
-                    </div>
-
-                    <div className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground sm:justify-start">
-                      <Mail className="h-3.5 w-3.5" />
-
-                      <span className="max-w-70 truncate">
-                        {user.email}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ACTIONS */}
-
-                <div className="flex w-full items-center justify-center gap-2.5 lg:w-auto lg:justify-end">
-                  {!isEditing ? (
-                    <>
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant="outline"
-                              onClick={
-                                handleShare
-                              }
-                              className="gap-2"
-                            >
-                              <Share2 className="h-4 w-4" />
-
-                              <span className="hidden sm:inline">
-                                Share
-                              </span>
-                            </Button>
-                          </TooltipTrigger>
-
-                          <TooltipContent>
-                            Share your profile
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-
-                      <Button
-                        onClick={
-                          handleStartEditing
-                        }
-                        className="gap-2"
-                      >
-                        <Edit3 className="h-4 w-4" />
-
-                        <span className="hidden sm:inline">
-                          Edit Profile
-                        </span>
-
-                        <span className="sm:hidden">
-                          Edit
-                        </span>
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        variant="outline"
-                        onClick={
-                          handleCancelEditing
-                        }
-                        disabled={isSaving}
-                        className="gap-2"
-                      >
-                        <X className="h-4 w-4" />
-                        Cancel
-                      </Button>
-
-                      <Button
-                        onClick={
-                          handleSaveProfile
-                        }
-                        disabled={isSaving}
-                        className="gap-2"
-                      >
-                        {isSaving ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Save className="h-4 w-4" />
-                        )}
-
-                        <span>
-                          {isSaving
-                            ? 'Saving...'
-                            : 'Save Changes'}
-                      </span>
-                      </Button>
-                    </>
-                  )}
-                </div>
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </div>
-        </Card>
+        </div>
+      </Card>
 
-        {/* =================================================
-            STATS
-        ================================================= */}
+      {/* =================================================
+          STATS
+      ================================================= */}
 
-        {stats && (
-          <section className="mt-6">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
-              <StatCard
-                label="Applications"
-                value={
-                  stats.total_applications
-                }
-                icon={
-                  <Briefcase className="h-5 w-5 text-blue-500" />
-                }
-                color="bg-blue-500/10"
-                onClick={() =>
-                  router.push(
-                    '/dashboard/applications'
-                  )
-                }
-              />
+      {stats && (
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7 lg:gap-4">
+          <StatCard
+            label="Applications"
+            value={
+              stats.total_applications
+            }
+            icon={
+              <Briefcase className="h-4 w-4 text-blue-400" />
+            }
+            color="border-blue-500/20 bg-blue-500/10 text-blue-400"
+            onClick={() =>
+              router.push(
+                '/dashboard/applications'
+              )
+            }
+          />
 
-              <StatCard
-                label="Saved Jobs"
-                value={
-                  stats.total_saved_jobs
-                }
-                icon={
-                  <Bookmark className="h-5 w-5 text-purple-500" />
-                }
-                color="bg-purple-500/10"
-                onClick={() =>
-                  router.push(
-                    '/dashboard/saved-jobs'
-                  )
-                }
-              />
+          <StatCard
+            label="Saved Jobs"
+            value={
+              stats.total_saved_jobs
+            }
+            icon={
+              <Bookmark className="h-4 w-4 text-purple-400" />
+            }
+            color="border-purple-500/20 bg-purple-500/10 text-purple-400"
+            onClick={() =>
+              router.push(
+                '/dashboard/saved-jobs'
+              )
+            }
+          />
 
-              <StatCard
-                label="Certificates"
-                value={
-                  stats.total_certificates
-                }
-                icon={
-                  <Award className="h-5 w-5 text-amber-500" />
-                }
-                color="bg-amber-500/10"
-                onClick={() =>
-                  router.push(
-                    '/dashboard/academy/certificates'
-                  )
-                }
-              />
+          <StatCard
+            label="Certificates"
+            value={
+              stats.total_certificates
+            }
+            icon={
+              <Award className="h-4 w-4 text-amber-400" />
+            }
+            color="border-amber-500/20 bg-amber-500/10 text-amber-400"
+            onClick={() =>
+              router.push(
+                '/dashboard/academy/certificates'
+              )
+            }
+          />
 
-              <StatCard
-                label="Profile"
-                value={`${stats.profile_completion}%`}
-                icon={
-                  <Target className="h-5 w-5 text-emerald-500" />
-                }
-                color="bg-emerald-500/10"
-              />
+          <StatCard
+            label="Profile"
+            value={`${stats.profile_completion}%`}
+            icon={
+              <Target className="h-4 w-4 text-emerald-400" />
+            }
+            color="border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+          />
 
-              <StatCard
-                label="Experience"
-                value={`${stats.experience_years}y`}
-                icon={
-                  <Clock className="h-5 w-5 text-cyan-500" />
-                }
-                color="bg-cyan-500/10"
-              />
+          <StatCard
+            label="Experience"
+            value={`${stats.experience_years}y`}
+            icon={
+              <Clock className="h-4 w-4 text-cyan-400" />
+            }
+            color="border-cyan-500/20 bg-cyan-500/10 text-cyan-400"
+          />
 
-              <StatCard
-                label="Skills"
-                value={
-                  stats.skills_count
-                }
-                icon={
-                  <Code2 className="h-5 w-5 text-rose-500" />
-                }
-                color="bg-rose-500/10"
-              />
+          <StatCard
+            label="Skills"
+            value={
+              stats.skills_count
+            }
+            icon={
+              <Code2 className="h-4 w-4 text-rose-400" />
+            }
+            color="border-rose-500/20 bg-rose-500/10 text-rose-400"
+          />
 
-              <StatCard
-                label="Languages"
-                value={
-                  stats.languages_count
-                }
-                icon={
-                  <Languages className="h-5 w-5 text-indigo-500" />
-                }
-                color="bg-indigo-500/10"
-              />
-            </div>
-          </section>
-        )}
+          <StatCard
+            label="Languages"
+            value={
+              stats.languages_count
+            }
+            icon={
+              <Languages className="h-4 w-4 text-indigo-400" />
+            }
+            color="border-indigo-500/20 bg-indigo-500/10 text-indigo-400"
+          />
+        </section>
+      )}
 
-        {/* =================================================
-            MAIN CONTENT
-        ================================================= */}
+      {/* =================================================
+          MAIN CONTENT
+      ================================================= */}
 
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid items-start gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
+        {/* SIDEBAR */}
 
-          {/* SIDEBAR */}
+        <aside className="min-w-0 space-y-6">
+          {/* ACCOUNT */}
 
-          <aside className="space-y-6 lg:col-span-4">
+          <Card className="rounded-2xl border border-border/50 bg-background/60 p-5 shadow-sm">
+            <SectionHeader
+              icon={
+                <Shield className="h-4 w-4" />
+              }
+              title="Account Overview"
+              description="Account and profile status"
+            />
 
-            {/* ACCOUNT */}
-
-            <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
-              <div className="mb-4">
-                <h3 className="font-semibold">
-                  Account Overview
-                </h3>
-
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Your account and profile status
-                </p>
-              </div>
-
+            <div className="pt-2">
               <InfoRow
                 label="Joined"
                 value={
@@ -2045,7 +2022,7 @@ function ProfileContent() {
                     : 'Recently'
                 }
                 icon={
-                  <Calendar className="h-4 w-4" />
+                  <Calendar className="h-3.5 w-3.5" />
                 }
               />
 
@@ -2062,7 +2039,7 @@ function ProfileContent() {
                     : 'Not specified'
                 }
                 icon={
-                  <Briefcase className="h-4 w-4" />
+                  <Briefcase className="h-3.5 w-3.5" />
                 }
               />
 
@@ -2075,7 +2052,7 @@ function ProfileContent() {
                     : 'Private'
                 }
                 icon={
-                  <Shield className="h-4 w-4" />
+                  <Shield className="h-3.5 w-3.5" />
                 }
               />
 
@@ -2087,106 +2064,104 @@ function ProfileContent() {
                     : 'Opted Out'
                 }
                 icon={
-                  <Sparkles className="h-4 w-4" />
+                  <User className="h-3.5 w-3.5" />
                 }
               />
-            </Card>
+            </div>
+          </Card>
 
-            {/* SOCIAL */}
+          {/* SOCIAL */}
 
-            <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
-              <div className="mb-4">
-                <h3 className="font-semibold">
-                  Social Presence
-                </h3>
+          <Card className="rounded-2xl border border-border/50 bg-background/60 p-5 shadow-sm">
+            <SectionHeader
+              icon={
+                <Globe className="h-4 w-4" />
+              }
+              title="Social Presence"
+              description="Professional profile links"
+            />
 
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Connect your professional profiles
+            <div className="space-y-2.5 pt-4">
+              {profile?.linkedin_url ? (
+                <Link
+                  href={
+                    profile.linkedin_url
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between rounded-xl border border-border/40 bg-background/60 p-3 transition-colors hover:bg-muted/40"
+                >
+                  <span className="flex items-center gap-2.5 text-xs font-semibold">
+                    <FaLinkedin className="h-4 w-4 text-blue-500" />
+                    LinkedIn
+                  </span>
+
+                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                </Link>
+              ) : (
+                <p className="text-xs italic text-muted-foreground">
+                  No LinkedIn profile linked
                 </p>
-              </div>
+              )}
 
-              <div className="space-y-2.5">
-                {profile?.linkedin_url ? (
-                  <Link
-                    href={
-                      profile.linkedin_url
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between rounded-xl border border-border/50 bg-background/40 p-3 transition-colors hover:bg-muted/50"
-                  >
-                    <span className="flex items-center gap-2.5 text-sm font-medium">
-                      <FaLinkedin className="h-4 w-4 text-blue-600" />
-                      LinkedIn
-                    </span>
+              {profile?.github_url ? (
+                <Link
+                  href={
+                    profile.github_url
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between rounded-xl border border-border/40 bg-background/60 p-3 transition-colors hover:bg-muted/40"
+                >
+                  <span className="flex items-center gap-2.5 text-xs font-semibold">
+                    <FaGithub className="h-4 w-4" />
+                    GitHub
+                  </span>
 
-                    <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-                  </Link>
-                ) : (
-                  <p className="text-xs italic text-muted-foreground">
-                    No LinkedIn profile linked
-                  </p>
-                )}
-
-                {profile?.github_url ? (
-                  <Link
-                    href={
-                      profile.github_url
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between rounded-xl border border-border/50 bg-background/40 p-3 transition-colors hover:bg-muted/50"
-                  >
-                    <span className="flex items-center gap-2.5 text-sm font-medium">
-                      <FaGithub className="h-4 w-4" />
-                      GitHub
-                    </span>
-
-                    <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-                  </Link>
-                ) : (
-                  <p className="text-xs italic text-muted-foreground">
-                    No GitHub profile linked
-                  </p>
-                )}
-
-                {profile?.website_url ? (
-                  <Link
-                    href={
-                      profile.website_url
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between rounded-xl border border-border/50 bg-background/40 p-3 transition-colors hover:bg-muted/50"
-                  >
-                    <span className="flex items-center gap-2.5 text-sm font-medium">
-                      <Globe className="h-4 w-4 text-emerald-600" />
-                      Portfolio
-                    </span>
-
-                    <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-                  </Link>
-                ) : (
-                  <p className="text-xs italic text-muted-foreground">
-                    No website linked
-                  </p>
-                )}
-              </div>
-            </Card>
-
-            {/* PLATFORMS */}
-
-            <Card className="rounded-2xl border-border/50 bg-card/80 p-5 shadow-sm backdrop-blur-xl sm:p-6">
-              <div className="mb-4">
-                <h3 className="font-semibold">
-                  Platforms Worked On
-                </h3>
-
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Your connected work platforms
+                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                </Link>
+              ) : (
+                <p className="text-xs italic text-muted-foreground">
+                  No GitHub profile linked
                 </p>
-              </div>
+              )}
 
+              {profile?.website_url ? (
+                <Link
+                  href={
+                    profile.website_url
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between rounded-xl border border-border/40 bg-background/60 p-3 transition-colors hover:bg-muted/40"
+                >
+                  <span className="flex items-center gap-2.5 text-xs font-semibold">
+                    <Globe className="h-4 w-4 text-emerald-400" />
+                    Portfolio
+                  </span>
+
+                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                </Link>
+              ) : (
+                <p className="text-xs italic text-muted-foreground">
+                  No website linked
+                </p>
+              )}
+            </div>
+          </Card>
+
+          {/* PLATFORMS */}
+
+          <Card className="rounded-2xl border border-border/50 bg-background/60 p-5 shadow-sm">
+            <SectionHeader
+              icon={
+                <Briefcase className="h-4 w-4" />
+              }
+              title="Platforms Worked On"
+              description="Connected work platforms"
+            />
+
+            <div className="pt-4">
               {userPlatforms.length >
               0 ? (
                 <div className="flex flex-wrap gap-2">
@@ -2195,7 +2170,7 @@ function ProfileContent() {
                       <Badge
                         key={platform}
                         variant="outline"
-                        className="gap-2 bg-background/50 px-3 py-1.5"
+                        className="gap-2 rounded-xl border-border/50 bg-background/60 px-3 py-1.5 text-xs font-semibold"
                       >
                         <span className="h-1.5 w-1.5 rounded-full bg-primary" />
                         {platform}
@@ -2208,70 +2183,69 @@ function ProfileContent() {
                   No platforms listed yet.
                 </p>
               )}
-            </Card>
-          </aside>
-
-          {/* RIGHT CONTENT */}
-
-          <section className="space-y-6 lg:col-span-8">
-
-            {/* TABS */}
-
-            <div className="sticky top-2 z-20">
-              <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border/50 bg-muted/80 p-1.5 shadow-sm backdrop-blur-xl">
-                {tabs.map((tab) => {
-                  const Icon =
-                    tab.icon;
-
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() =>
-                        setActiveTab(
-                          tab.key
-                        )
-                      }
-                      className={cn(
-                        'flex min-w-26.25 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-all sm:px-4',
-                        activeTab ===
-                          tab.key
-                          ? 'bg-background text-foreground shadow-sm'
-                          : 'text-muted-foreground hover:bg-background/50 hover:text-foreground'
-                      )}
-                    >
-                      <Icon className="h-4 w-4" />
-                      <span>
-                        {tab.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
             </div>
+          </Card>
+        </aside>
 
-            {/* =================================================
-                OVERVIEW
-            ================================================= */}
+        {/* RIGHT CONTENT */}
 
-            {activeTab ===
-              'overview' && (
-              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
-                <SectionHeader
-                  icon={
-                    <User className="h-5 w-5" />
-                  }
-                  title="About Me"
-                  description="Your personal introduction and location"
-                />
+        <section className="min-w-0 space-y-6">
+          {/* TABS */}
 
-                <Separator className="my-6" />
+          <div className="sticky top-2 z-20">
+            <div className="flex w-full overflow-x-auto rounded-2xl border border-border/50 bg-background/80 p-1.5 shadow-sm backdrop-blur-xl sm:w-fit">
+              {tabs.map((tab) => {
+                const Icon =
+                  tab.icon;
 
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() =>
+                      setActiveTab(
+                        tab.key
+                      )
+                    }
+                    className={cn(
+                      'flex min-w-[105px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-[11px] font-bold uppercase tracking-wide transition-all sm:min-w-[115px]',
+                      activeTab ===
+                        tab.key
+                        ? 'border border-border/60 bg-background text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>
+                      {tab.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* =================================================
+              OVERVIEW
+          ================================================= */}
+
+          {activeTab ===
+            'overview' && (
+            <Card className="rounded-2xl border border-border/50 bg-background/60 p-5 shadow-sm sm:p-6">
+              <SectionHeader
+                icon={
+                  <User className="h-4 w-4" />
+                }
+                title="About Me"
+                description="Personal introduction and location"
+              />
+
+              <div className="pt-5">
                 {isEditing ? (
-                  <div className="space-y-6">
+                  <div className="space-y-5">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           Full Name
                         </label>
 
@@ -2285,12 +2259,12 @@ function ProfileContent() {
                               event.target.value
                             )
                           }
-                          className="mt-1.5"
+                          className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           Username
                         </label>
 
@@ -2304,13 +2278,13 @@ function ProfileContent() {
                               event.target.value
                             )
                           }
-                          className="mt-1.5"
+                          className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="text-xs font-medium text-muted-foreground">
+                      <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                         Bio
                       </label>
 
@@ -2324,14 +2298,14 @@ function ProfileContent() {
                             event.target.value
                           )
                         }
-                        className="mt-1.5 min-h-37.5 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                        className="mt-1.5 min-h-36 w-full resize-y rounded-xl border border-border/60 bg-background/60 px-4 py-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                         placeholder="Tell recruiters and other professionals about yourself..."
                       />
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           Country
                         </label>
 
@@ -2345,7 +2319,7 @@ function ProfileContent() {
                               event.target.value
                             )
                           }
-                          className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                          className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/60 px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
                         >
                           <option value="">
                             Select country...
@@ -2369,7 +2343,7 @@ function ProfileContent() {
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           City
                         </label>
 
@@ -2384,26 +2358,26 @@ function ProfileContent() {
                             )
                           }
                           placeholder="e.g. Lagos"
-                          className="mt-1.5"
+                          className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                         />
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-5">
+                  <div className="space-y-4">
                     {profile?.bio ? (
-                      <div className="rounded-2xl border border-border/40 bg-muted/30 p-5 sm:p-6">
-                        <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground sm:text-base">
+                      <div className="rounded-2xl border border-border/40 bg-background/60 p-5">
+                        <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground">
                           {
                             profile.bio
                           }
                         </p>
                       </div>
                     ) : (
-                      <div className="rounded-2xl border border-dashed border-border p-8 text-center">
-                        <User className="mx-auto h-8 w-8 text-muted-foreground/50" />
+                      <div className="rounded-2xl border border-dashed border-border/60 bg-background/40 p-8 text-center">
+                        <User className="mx-auto h-7 w-7 text-muted-foreground/50" />
 
-                        <p className="mt-3 text-sm text-muted-foreground">
+                        <p className="mt-3 text-sm font-semibold">
                           No bio added yet.
                         </p>
 
@@ -2414,12 +2388,14 @@ function ProfileContent() {
                     )}
 
                     {(profile?.country ||
-                      profile?.city) && (
-                      <div className="flex flex-wrap gap-3">
-                        {profile?.country && (
+                      profile?.city ||
+                      profile?.timezone) && (
+                      <div className="flex flex-wrap gap-2.5">
+                        {(profile?.country ||
+                          profile?.city) && (
                           <Badge
                             variant="outline"
-                            className="gap-2 px-3 py-2"
+                            className="gap-2 rounded-xl border-border/50 bg-background/60 px-3 py-1.5 text-xs font-semibold"
                           >
                             <MapPin className="h-3.5 w-3.5 text-primary" />
 
@@ -2436,7 +2412,7 @@ function ProfileContent() {
                         {profile?.timezone && (
                           <Badge
                             variant="outline"
-                            className="gap-2 px-3 py-2"
+                            className="gap-2 rounded-xl border-border/50 bg-background/60 px-3 py-1.5 text-xs font-semibold"
                           >
                             <Clock className="h-3.5 w-3.5 text-primary" />
 
@@ -2449,31 +2425,31 @@ function ProfileContent() {
                     )}
                   </div>
                 )}
-              </Card>
-            )}
+              </div>
+            </Card>
+          )}
 
-            {/* =================================================
-                PROFESSIONAL
-            ================================================= */}
+          {/* =================================================
+              PROFESSIONAL
+          ================================================= */}
 
-            {activeTab ===
-              'professional' && (
-              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
-                <SectionHeader
-                  icon={
-                    <Briefcase className="h-5 w-5" />
-                  }
-                  title="Professional Details"
-                  description="Your career, education and professional links"
-                />
+          {activeTab ===
+            'professional' && (
+            <Card className="rounded-2xl border border-border/50 bg-background/60 p-5 shadow-sm sm:p-6">
+              <SectionHeader
+                icon={
+                  <Briefcase className="h-4 w-4" />
+                }
+                title="Professional Details"
+                description="Career, education, and professional links"
+              />
 
-                <Separator className="my-6" />
-
+              <div className="pt-5">
                 {isEditing ? (
-                  <div className="space-y-7">
+                  <div className="space-y-6">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           Experience Level
                         </label>
 
@@ -2487,7 +2463,7 @@ function ProfileContent() {
                               event.target.value
                             )
                           }
-                          className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                          className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/60 px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
                         >
                           <option value="">
                             Select level...
@@ -2513,7 +2489,7 @@ function ProfileContent() {
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           Current Occupation
                         </label>
 
@@ -2527,13 +2503,13 @@ function ProfileContent() {
                               event.target.value
                             )
                           }
-                          placeholder="e.g. AI Data Trainer"
-                          className="mt-1.5"
+                          placeholder="e.g. Data Specialist"
+                          className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           Employer
                         </label>
 
@@ -2548,12 +2524,12 @@ function ProfileContent() {
                             )
                           }
                           placeholder="Company name"
-                          className="mt-1.5"
+                          className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           Highest Education
                         </label>
 
@@ -2567,7 +2543,7 @@ function ProfileContent() {
                               event.target.value
                             )
                           }
-                          className="mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                          className="mt-1.5 h-10 w-full rounded-xl border border-border/60 bg-background/60 px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
                         >
                           <option value="">
                             Select degree...
@@ -2593,7 +2569,7 @@ function ProfileContent() {
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           Field of Study
                         </label>
 
@@ -2608,12 +2584,12 @@ function ProfileContent() {
                             )
                           }
                           placeholder="e.g. Computer Science"
-                          className="mt-1.5"
+                          className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-muted-foreground">
+                        <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                           School / Institution
                         </label>
 
@@ -2628,25 +2604,25 @@ function ProfileContent() {
                             )
                           }
                           placeholder="University name"
-                          className="mt-1.5"
+                          className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                         />
                       </div>
                     </div>
 
-                    <div className="border-t border-border/50 pt-6">
-                      <div className="mb-4">
-                        <h3 className="text-sm font-semibold">
-                          Social & Professional Links
+                    <div className="border-t border-border/40 pt-5">
+                      <div className="mb-3">
+                        <h3 className="text-sm font-bold">
+                          Social &amp; Professional Links
                         </h3>
 
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Add links recruiters can use to learn more about you.
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Add links recruiters can use to review your work.
                         </p>
                       </div>
 
                       <div className="grid grid-cols-1 gap-4">
                         <div>
-                          <label className="text-xs font-medium text-muted-foreground">
+                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                             LinkedIn URL
                           </label>
 
@@ -2661,12 +2637,12 @@ function ProfileContent() {
                               )
                             }
                             placeholder="https://linkedin.com/in/username"
-                            className="mt-1.5"
+                            className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                           />
                         </div>
 
                         <div>
-                          <label className="text-xs font-medium text-muted-foreground">
+                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                             GitHub URL
                           </label>
 
@@ -2681,12 +2657,12 @@ function ProfileContent() {
                               )
                             }
                             placeholder="https://github.com/username"
-                            className="mt-1.5"
+                            className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                           />
                         </div>
 
                         <div>
-                          <label className="text-xs font-medium text-muted-foreground">
+                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                             Portfolio Website
                           </label>
 
@@ -2701,7 +2677,7 @@ function ProfileContent() {
                               )
                             }
                             placeholder="https://yourwebsite.com"
-                            className="mt-1.5"
+                            className="mt-1.5 h-10 rounded-xl border-border/60 bg-background/60"
                           />
                         </div>
                       </div>
@@ -2709,13 +2685,13 @@ function ProfileContent() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-border/50 bg-background/40 p-5">
-                      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
-                        <Briefcase className="h-3.5 w-3.5" />
+                    <div className="rounded-2xl border border-border/40 bg-background/60 p-4">
+                      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                        <Briefcase className="h-3.5 w-3.5 text-primary" />
                         Occupation
                       </div>
 
-                      <p className="mt-2 font-semibold">
+                      <p className="mt-2 text-sm font-bold">
                         {profile?.current_occupation ||
                           'Not specified'}
                       </p>
@@ -2727,13 +2703,13 @@ function ProfileContent() {
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-border/50 bg-background/40 p-5">
-                      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
-                        <Clock className="h-3.5 w-3.5" />
+                    <div className="rounded-2xl border border-border/40 bg-background/60 p-4">
+                      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                        <Clock className="h-3.5 w-3.5 text-primary" />
                         Experience
                       </div>
 
-                      <p className="mt-2 font-semibold">
+                      <p className="mt-2 text-sm font-bold">
                         {profile?.experience_level
                           ? EXPERIENCE_LEVEL_OPTIONS.find(
                               (item) =>
@@ -2745,13 +2721,13 @@ function ProfileContent() {
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-border/50 bg-background/40 p-5">
-                      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
-                        <GraduationCap className="h-3.5 w-3.5" />
+                    <div className="rounded-2xl border border-border/40 bg-background/60 p-4">
+                      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                        <GraduationCap className="h-3.5 w-3.5 text-primary" />
                         Education
                       </div>
 
-                      <p className="mt-2 font-semibold">
+                      <p className="mt-2 text-sm font-bold">
                         {profile?.highest_education
                           ? EDUCATION_OPTIONS.find(
                               (item) =>
@@ -2768,46 +2744,45 @@ function ProfileContent() {
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-border/50 bg-background/40 p-5">
-                      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
-                        <GraduationCap className="h-3.5 w-3.5" />
+                    <div className="rounded-2xl border border-border/40 bg-background/60 p-4">
+                      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                        <GraduationCap className="h-3.5 w-3.5 text-primary" />
                         Institution
                       </div>
 
-                      <p className="mt-2 font-semibold">
+                      <p className="mt-2 text-sm font-bold">
                         {profile?.school ||
                           'Not specified'}
                       </p>
                     </div>
                   </div>
                 )}
-              </Card>
-            )}
+              </div>
+            </Card>
+          )}
 
-            {/* =================================================
-                SKILLS
-            ================================================= */}
+          {/* =================================================
+              SKILLS
+          ================================================= */}
 
-            {activeTab ===
-              'skills' && (
-              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
-                <SectionHeader
-                  icon={
-                    <Code2 className="h-5 w-5" />
-                  }
-                  title="Skills & Expertise"
-                  description="Highlight your skills, languages and professional interests"
-                />
+          {activeTab ===
+            'skills' && (
+            <Card className="rounded-2xl border border-border/50 bg-background/60 p-5 shadow-sm sm:p-6">
+              <SectionHeader
+                icon={
+                  <Code2 className="h-4 w-4" />
+                }
+                title="Skills &amp; Expertise"
+                description="Core skills, languages, and professional interests"
+              />
 
-                <Separator className="my-6" />
-
+              <div className="pt-5">
                 {isEditing ? (
-                  <div className="space-y-7">
-
+                  <div className="space-y-6">
                     {/* SKILLS */}
 
                     <div>
-                      <label className="text-xs font-medium text-muted-foreground">
+                      <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                         Skills
                       </label>
 
@@ -2836,6 +2811,7 @@ function ProfileContent() {
                             }
                           }}
                           placeholder="Add a skill..."
+                          className="h-10 rounded-xl border-border/60 bg-background/60"
                         />
 
                         <Button
@@ -2848,7 +2824,7 @@ function ProfileContent() {
                             )
                           }
                           size="icon"
-                          className="shrink-0"
+                          className="h-10 w-10 shrink-0 rounded-xl"
                         >
                           <Plus className="h-4 w-4" />
                         </Button>
@@ -2860,7 +2836,7 @@ function ProfileContent() {
                             <Badge
                               key={skill}
                               variant="secondary"
-                              className="gap-1.5 border-primary/20 bg-primary/10 px-3 py-1.5 text-primary"
+                              className="gap-1.5 rounded-xl border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary"
                             >
                               {skill}
 
@@ -2886,7 +2862,7 @@ function ProfileContent() {
                     {/* LANGUAGES */}
 
                     <div>
-                      <label className="text-xs font-medium text-muted-foreground">
+                      <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                         Languages
                       </label>
 
@@ -2915,6 +2891,7 @@ function ProfileContent() {
                             }
                           }}
                           placeholder="Add a language..."
+                          className="h-10 rounded-xl border-border/60 bg-background/60"
                         />
 
                         <Button
@@ -2927,7 +2904,7 @@ function ProfileContent() {
                             )
                           }
                           size="icon"
-                          className="shrink-0"
+                          className="h-10 w-10 shrink-0 rounded-xl"
                         >
                           <Plus className="h-4 w-4" />
                         </Button>
@@ -2939,7 +2916,7 @@ function ProfileContent() {
                             <Badge
                               key={language}
                               variant="outline"
-                              className="gap-1.5 px-3 py-1.5"
+                              className="gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
                             >
                               {language}
 
@@ -2964,7 +2941,7 @@ function ProfileContent() {
                     {/* INTERESTS */}
 
                     <div>
-                      <label className="text-xs font-medium text-muted-foreground">
+                      <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                         Interests
                       </label>
 
@@ -2993,6 +2970,7 @@ function ProfileContent() {
                             }
                           }}
                           placeholder="Add an interest..."
+                          className="h-10 rounded-xl border-border/60 bg-background/60"
                         />
 
                         <Button
@@ -3005,7 +2983,7 @@ function ProfileContent() {
                             )
                           }
                           size="icon"
-                          className="shrink-0"
+                          className="h-10 w-10 shrink-0 rounded-xl"
                         >
                           <Plus className="h-4 w-4" />
                         </Button>
@@ -3019,7 +2997,7 @@ function ProfileContent() {
                                 interest
                               }
                               variant="secondary"
-                              className="gap-1.5 bg-muted/60 px-3 py-1.5"
+                              className="gap-1.5 rounded-xl bg-muted/60 px-3 py-1.5 text-xs font-semibold"
                             >
                               {interest}
 
@@ -3042,9 +3020,9 @@ function ProfileContent() {
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-7">
+                  <div className="space-y-6">
                     <div>
-                      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <h3 className="mb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                         Core Skills
                       </h3>
 
@@ -3059,7 +3037,7 @@ function ProfileContent() {
                     <Separator />
 
                     <div>
-                      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <h3 className="mb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                         Languages
                       </h3>
 
@@ -3078,7 +3056,7 @@ function ProfileContent() {
                     <Separator />
 
                     <div>
-                      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <h3 className="mb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                         Interests
                       </h3>
 
@@ -3092,133 +3070,131 @@ function ProfileContent() {
                     </div>
                   </div>
                 )}
-              </Card>
-            )}
+              </div>
+            </Card>
+          )}
 
-            {/* =================================================
-                SETTINGS
-            ================================================= */}
+          {/* =================================================
+              SETTINGS
+          ================================================= */}
 
-            {activeTab ===
-              'settings' && (
-              <Card className="rounded-2xl border-border/50 bg-card/80 p-6 shadow-sm backdrop-blur-xl sm:p-8">
-                <SectionHeader
-                  icon={
-                    <Sliders className="h-5 w-5" />
-                  }
-                  title="Preferences & Privacy"
-                  description="Control how your profile and notifications work"
-                />
+          {activeTab ===
+            'settings' && (
+            <Card className="rounded-2xl border border-border/50 bg-background/60 p-5 shadow-sm sm:p-6">
+              <SectionHeader
+                icon={
+                  <Sliders className="h-4 w-4" />
+                }
+                title="Preferences &amp; Privacy"
+                description="Control profile visibility and notifications"
+              />
 
-                <Separator className="my-6" />
+              <div className="space-y-3 pt-5">
+                {[
+                  {
+                    key:
+                      'opt_in_talent_pool' as const,
+                    label:
+                      'Talent Pool Opt-In',
+                    description:
+                      'Allow recruiters to discover your profile for matching roles.',
+                    value:
+                      isEditing
+                        ? formData.opt_in_talent_pool
+                        : profile?.opt_in_talent_pool ===
+                          true,
+                  },
 
-                <div className="space-y-3">
-                  {[
-                    {
-                      key:
-                        'opt_in_talent_pool' as const,
-                      label:
-                        'Talent Pool Opt-In',
-                      description:
-                        'Allow recruiters to discover your profile for exclusive AI roles.',
-                      value:
-                        isEditing
-                          ? formData.opt_in_talent_pool
-                          : profile?.opt_in_talent_pool ===
-                            true,
-                    },
+                  {
+                    key:
+                      'email_notifications' as const,
+                    label:
+                      'Email Notifications',
+                    description:
+                      'Receive updates regarding application statuses.',
+                    value:
+                      isEditing
+                        ? formData.email_notifications
+                        : profile?.email_notifications !==
+                          false,
+                  },
 
-                    {
-                      key:
-                        'email_notifications' as const,
-                      label:
-                        'Email Notifications',
-                      description:
-                        'Receive important updates regarding application statuses.',
-                      value:
-                        isEditing
-                          ? formData.email_notifications
-                          : profile?.email_notifications !==
-                            false,
-                    },
+                  {
+                    key:
+                      'job_alerts' as const,
+                    label:
+                      'Job Alerts',
+                    description:
+                      'Get notified when new roles matching your skills are posted.',
+                    value:
+                      isEditing
+                        ? formData.job_alerts
+                        : profile?.job_alerts !==
+                          false,
+                  },
 
-                    {
-                      key:
-                        'job_alerts' as const,
-                      label:
-                        'Job Alerts',
-                      description:
-                        'Get notified when new positions matching your skills are posted.',
-                      value:
-                        isEditing
-                          ? formData.job_alerts
-                          : profile?.job_alerts !==
-                            false,
-                    },
+                  {
+                    key:
+                      'is_public' as const,
+                    label:
+                      'Public Profile',
+                    description:
+                      'Make your professional profile visible across the platform.',
+                    value:
+                      isEditing
+                        ? formData.is_public
+                        : profile?.is_public !==
+                          false,
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.key}
+                    className="flex items-center justify-between gap-4 rounded-2xl border border-border/40 bg-background/60 p-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold">
+                        {item.label}
+                      </p>
 
-                    {
-                      key:
-                        'is_public' as const,
-                      label:
-                        'Public Profile',
-                      description:
-                        'Make your professional profile visible across the platform.',
-                      value:
-                        isEditing
-                          ? formData.is_public
-                          : profile?.is_public !==
-                            false,
-                    },
-                  ].map((item) => (
-                    <div
-                      key={item.key}
-                      className="flex items-center justify-between gap-4 rounded-2xl border border-border/50 bg-background/40 p-4 sm:p-5"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">
-                          {item.label}
-                        </p>
-
-                        <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                          {
-                            item.description
-                          }
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={!isEditing}
-                        onClick={() =>
-                          handleInputChange(
-                            item.key,
-                            !item.value
-                          )
+                      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                        {
+                          item.description
                         }
-                        className={cn(
-                          'relative h-6 w-11 shrink-0 rounded-full transition-colors',
-                          item.value
-                            ? 'bg-primary'
-                            : 'bg-muted',
-                          !isEditing &&
-                            'cursor-not-allowed opacity-60'
-                        )}
-                        aria-label={`Toggle ${item.label}`}
-                      >
-                        <span
-                          className={cn(
-                            'absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
-                            item.value &&
-                              'translate-x-5'
-                          )}
-                        />
-                      </button>
+                      </p>
                     </div>
-                  ))}
-                </div>
+
+                    <button
+                      type="button"
+                      disabled={!isEditing}
+                      onClick={() =>
+                        handleInputChange(
+                          item.key,
+                          !item.value
+                        )
+                      }
+                      className={cn(
+                        'relative h-6 w-11 shrink-0 rounded-full transition-colors',
+                        item.value
+                          ? 'bg-primary'
+                          : 'bg-muted',
+                        !isEditing &&
+                          'cursor-not-allowed opacity-60'
+                      )}
+                      aria-label={`Toggle ${item.label}`}
+                    >
+                      <span
+                        className={cn(
+                          'absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
+                          item.value &&
+                            'translate-x-5'
+                        )}
+                      />
+                    </button>
+                  </div>
+                ))}
 
                 {!isEditing && (
-                  <div className="mt-6 rounded-2xl border border-border/50 bg-muted/40 p-5 text-center">
+                  <div className="mt-4 rounded-2xl border border-border/40 bg-background/60 p-4 text-center">
                     <p className="text-xs text-muted-foreground">
                       Click{' '}
                       <strong className="text-foreground">
@@ -3228,10 +3204,10 @@ function ProfileContent() {
                     </p>
                   </div>
                 )}
-              </Card>
-            )}
-          </section>
-        </div>
+              </div>
+            </Card>
+          )}
+        </section>
       </div>
 
       {/* =====================================================
@@ -3252,7 +3228,7 @@ function ProfileContent() {
             </DialogTitle>
 
             <DialogDescription>
-              Share your professional AI Seeker profile.
+              Share your professional profile link.
             </DialogDescription>
           </DialogHeader>
 
@@ -3283,7 +3259,7 @@ function ProfileContent() {
             <div className="space-y-2.5">
               <Button
                 variant="outline"
-                className="h-11 w-full justify-start gap-3"
+                className="h-11 w-full justify-start gap-3 rounded-xl"
                 onClick={() => {
                   const url =
                     getProfileUrl();
@@ -3303,14 +3279,14 @@ function ProfileContent() {
 
               <Button
                 variant="outline"
-                className="h-11 w-full justify-start gap-3"
+                className="h-11 w-full justify-start gap-3 rounded-xl"
                 onClick={() => {
                   const url =
                     getProfileUrl();
 
                   window.open(
                     `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-                      'Check out my professional profile on AI Seeker!'
+                      'Check out my professional profile!'
                     )}&url=${encodeURIComponent(
                       url
                     )}`,
@@ -3325,7 +3301,7 @@ function ProfileContent() {
 
               <Button
                 variant="outline"
-                className="h-11 w-full justify-start gap-3"
+                className="h-11 w-full justify-start gap-3 rounded-xl"
                 onClick={
                   copyProfileLink
                 }
@@ -3344,14 +3320,14 @@ function ProfileContent() {
                   false
                 )
               }
-              className="w-full sm:w-auto"
+              className="w-full rounded-xl sm:w-auto"
             >
               Close
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </main>
+    </div>
   );
 }
 
