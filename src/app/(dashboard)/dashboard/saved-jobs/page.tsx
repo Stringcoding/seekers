@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
+  Star,
   TrendingDown,
   Bookmark,
   Search,
