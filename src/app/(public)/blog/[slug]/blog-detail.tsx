@@ -478,7 +478,7 @@ export default function BlogDetail({
                   variant="outline"
                   className="border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary"
                 >
-                  <Sparkles className="mr-1.5 h-3 w-3" />
+                 
                   {post.category}
                 </Badge>
               </div>
