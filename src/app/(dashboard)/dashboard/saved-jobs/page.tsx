@@ -9,14 +9,10 @@ import {
   Search,
   Grid3x3,
   List,
-  Sparkles,
   Clock,
   Zap,
-  DollarSign,
-  Calendar,
   Loader2,
   ArrowRight,
-  Filter,
   TrendingUp,
   X,
   RefreshCw,
@@ -25,11 +21,9 @@ import {
   Briefcase,
   AlertCircle,
   Globe,
-  Building2,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -44,12 +38,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
@@ -57,7 +45,7 @@ import { createClient } from '@/lib/supabase/client';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 // 🟢 IMPORT YOUR JOB CARD
-import { JobCard, Job } from '@/components/jobs/job-card'; // Adjust path if necessary
+import { JobCard, Job } from '@/components/jobs/job-card';
 
 const supabase = createClient();
 
@@ -96,7 +84,7 @@ const SORT_OPTIONS = [
 ];
 
 // =============================================
-// SUB-COMPONENTS
+// SUB-COMPONENTS (DASHBOARD-ALIGNED)
 // =============================================
 
 interface StatsCardProps {
@@ -105,24 +93,49 @@ interface StatsCardProps {
   icon: React.ReactNode;
   color: string;
   trend?: number;
+  subValue?: string;
 }
 
-function StatsCard({ label, value, icon, color, trend }: StatsCardProps) {
+function StatsCard({ label, value, icon, color, trend, subValue }: StatsCardProps) {
   return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border border-border/40 transition-all duration-300 hover:border-primary/30 hover:shadow-xl hover:-translate-y-0.5 group relative overflow-hidden">
-      <div className="absolute -right-12 -top-12 w-32 h-32 bg-linear-to-br from-primary/5 to-transparent rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-      <div className="relative z-10 flex items-start justify-between">
-        <div>
-          <p className="text-xs text-muted-foreground font-medium">{label}</p>
-          <p className="text-2xl font-bold mt-1">{value}</p>
+    <Card
+      className={cn(
+        'group relative overflow-hidden rounded-2xl border border-border/50 bg-card/60 p-4 shadow-sm backdrop-blur-xl transition-all duration-300 sm:p-5',
+        'hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg'
+      )}
+    >
+      <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-linear-to-br from-primary/10 to-transparent blur-2xl transition-transform duration-700 group-hover:scale-150" />
+      <div className="relative z-10 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground sm:text-[11px]">
+            {label}
+          </p>
+          <p className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{value}</p>
+          {subValue && (
+            <p className="mt-1 truncate text-[11px] text-muted-foreground sm:text-xs">{subValue}</p>
+          )}
           {trend !== undefined && (
-            <div className={cn("flex items-center gap-0.5 text-xs mt-1", trend > 0 ? "text-emerald-500" : "text-rose-500")}>
-              {trend > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+            <div
+              className={cn(
+                'mt-1 flex items-center gap-0.5 text-xs font-semibold',
+                trend > 0 ? 'text-emerald-500' : 'text-rose-500'
+              )}
+            >
+              {trend > 0 ? (
+                <TrendingUp className="h-3.5 w-3.5" />
+              ) : (
+                <TrendingDown className="h-3.5 w-3.5" />
+              )}
               <span>{Math.abs(trend)}%</span>
             </div>
           )}
         </div>
-        <div className={cn("h-10 w-10 rounded-full flex items-center justify-center shrink-0", color)}>
+        <div
+          className={cn(
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-110',
+            color
+          )}
+        >
           {icon}
         </div>
       </div>
@@ -209,7 +222,8 @@ function SavedJobsContent() {
       const urgent = data?.filter((j: any) => j.jobs?.is_urgent).length || 0;
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-      const recentlySaved = data?.filter((j: any) => new Date(j.created_at) >= sevenDaysAgo).length || 0;
+      const recentlySaved =
+        data?.filter((j: any) => new Date(j.created_at) >= sevenDaysAgo).length || 0;
 
       setStats({ total, featured, remote, urgent, recentlySaved });
     } catch (error: any) {
@@ -246,13 +260,27 @@ function SavedJobsContent() {
     // Sort logic
     filtered.sort((a, b) => {
       switch (sortBy) {
-        case 'newest': return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-        case 'oldest': return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-        case 'salary-high': return (b.jobs?.salary_max || 0) - (a.jobs?.salary_max || 0);
-        case 'salary-low': return (a.jobs?.salary_min || 0) - (b.jobs?.salary_min || 0);
-        case 'company': return (a.jobs?.companies?.name || '').localeCompare(b.jobs?.companies?.name || '');
-        case 'deadline': return (a.jobs?.application_deadline ? new Date(a.jobs.application_deadline).getTime() : Infinity) - (b.jobs?.application_deadline ? new Date(b.jobs.application_deadline).getTime() : Infinity);
-        default: return 0;
+        case 'newest':
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        case 'oldest':
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        case 'salary-high':
+          return (b.jobs?.salary_max || 0) - (a.jobs?.salary_max || 0);
+        case 'salary-low':
+          return (a.jobs?.salary_min || 0) - (b.jobs?.salary_min || 0);
+        case 'company':
+          return (a.jobs?.companies?.name || '').localeCompare(b.jobs?.companies?.name || '');
+        case 'deadline':
+          return (
+            (a.jobs?.application_deadline
+              ? new Date(a.jobs.application_deadline).getTime()
+              : Infinity) -
+            (b.jobs?.application_deadline
+              ? new Date(b.jobs.application_deadline).getTime()
+              : Infinity)
+          );
+        default:
+          return 0;
       }
     });
 
@@ -305,7 +333,7 @@ function SavedJobsContent() {
     try {
       const { error } = await supabase.from('saved_jobs').delete().eq('id', jobToRemove);
       if (error) throw error;
-      setSavedJobs(prev => prev.filter((item) => item.id !== jobToRemove));
+      setSavedJobs((prev) => prev.filter((item) => item.id !== jobToRemove));
       addSuccess('Job removed from saved list');
       setIsRemoveDialogOpen(false);
       setJobToRemove(null);
@@ -334,8 +362,10 @@ function SavedJobsContent() {
         item.jobs?.title || 'Unknown',
         item.jobs?.companies?.name || 'Unknown',
         item.jobs?.location || 'N/A',
-        item.jobs?.salary_min && item.jobs?.salary_max 
-          ? `${item.jobs.salary_currency || '$'}${item.jobs.salary_min} - ${item.jobs.salary_currency || '$'}${item.jobs.salary_max}`
+        item.jobs?.salary_min && item.jobs?.salary_max
+          ? `${item.jobs.salary_currency || '$'}${item.jobs.salary_min} - ${
+              item.jobs.salary_currency || '$'
+            }${item.jobs.salary_max}`
           : 'Competitive',
         item.jobs?.project_type || 'N/A',
         item.jobs?.is_remote ? 'Yes' : 'No',
@@ -356,25 +386,23 @@ function SavedJobsContent() {
   };
 
   // ============================================
-  // LOADING STATE
+  // LOADING STATE (DASHBOARD-ALIGNED)
   // ============================================
 
   if (isLoading || authLoading) {
     return (
-      <div className="relative min-h-screen container mx-auto px-4 py-10 max-w-7xl space-y-8">
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-64 rounded-xl bg-card/40" />
-          <Skeleton className="h-5 w-48 rounded-lg bg-card/30" />
+      <div className="space-y-6 pb-12 animate-pulse">
+        <Skeleton className="h-12 w-64 rounded-xl" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-32 rounded-2xl" />
+          ))}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl bg-card/40" />)}
-        </div>
-        <div className="flex flex-col sm:flex-row gap-4">
-          <Skeleton className="h-12 flex-1 rounded-2xl bg-card/40" />
-          <Skeleton className="h-12 w-40 rounded-2xl bg-card/40" />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-64 rounded-3xl bg-card/40" />)}
+        <Skeleton className="h-20 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-64 rounded-2xl" />
+          ))}
         </div>
       </div>
     );
@@ -385,141 +413,193 @@ function SavedJobsContent() {
   // ============================================
 
   return (
-    <div className="relative min-h-screen py-8 md:py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      {/* Background Effects */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute top-10 left-1/4 w-96 h-96 bg-primary/15 rounded-full blur-[120px] dark:bg-primary/20" />
-        <div className="absolute top-1/3 right-10 w-80 h-80 bg-purple-500/10 rounded-full blur-[100px] dark:bg-purple-500/15" />
-        <div className="absolute bottom-10 left-1/3 w-125 h-125 bg-blue-500/10 rounded-full blur-[140px] dark:bg-blue-500/15" />
-      </div>
+    <div className="space-y-6 pb-12">
+      {/* HEADER */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
+            Saved{' '}
+            <span className="bg-linear-to-r from-primary to-purple-500 bg-clip-text text-transparent">
+              Jobs
+            </span>
+          </h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Track and organize bookmarked opportunities for your next move.
+          </p>
+        </div>
 
-      {/* Header */}
-      <div className="relative mb-8 p-6 md:p-8 rounded-3xl border border-border/40 bg-card/40 backdrop-blur-2xl shadow-xl shadow-black/5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20 backdrop-blur-md">
-              <Bookmark className="h-3.5 w-3.5 fill-primary/30" />
-              <span>Saved Opportunities</span>
-            </div>
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight bg-linear-to-r from-foreground via-foreground/90 to-foreground/70 bg-clip-text text-transparent">
-              Saved Jobs
-            </h1>
-            <p className="text-muted-foreground text-sm md:text-base max-w-md">
-              Manage and track jobs you&apos;ve bookmarked for your next career move.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="gap-2 rounded-xl bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
-            >
-              {isRefreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              Refresh
-            </Button>
-
-            {savedJobs.length > 0 && (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExport}
-                  className="gap-2 rounded-xl bg-card/50 border-border/40 hover:bg-card hover:border-primary/30 transition-all"
-                >
-                  <Download className="h-4 w-4" />
-                  Export
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsRemoveAllDialogOpen(true)}
-                  className="gap-2 rounded-xl text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 border-border/40"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Clear All
-                </Button>
-              </>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="h-10 gap-2 rounded-xl"
+          >
+            {isRefreshing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
             )}
+            <span className="hidden sm:inline">Refresh</span>
+          </Button>
 
-            <Link href="/jobs">
-              <Button className="gap-2 rounded-xl bg-linear-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
-                <Briefcase className="h-4 w-4" />
-                Explore Jobs
-                <ArrowRight className="h-4 w-4" />
+          {savedJobs.length > 0 && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExport}
+                className="h-10 gap-2 rounded-xl"
+              >
+                <Download className="h-4 w-4" />
+                <span className="hidden sm:inline">Export</span>
               </Button>
-            </Link>
-          </div>
-        </div>
-      </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsRemoveAllDialogOpen(true)}
+                className="h-10 gap-2 rounded-xl text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span className="hidden sm:inline">Clear All</span>
+              </Button>
+            </>
+          )}
 
-      {/* Stats Cards */}
-      {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-8">
-          <StatsCard label="Total Saved" value={stats.total} icon={<Bookmark className="h-5 w-5 text-blue-500" />} color="bg-blue-500/10" />
-          <StatsCard label="Featured" value={stats.featured} icon={<Star className="h-5 w-5 text-amber-500" />} color="bg-amber-500/10" />
-          <StatsCard label="Remote" value={stats.remote} icon={<Globe className="h-5 w-5 text-emerald-500" />} color="bg-emerald-500/10" />
-          <StatsCard label="Urgent" value={stats.urgent} icon={<Zap className="h-5 w-5 text-rose-500" />} color="bg-rose-500/10" />
-          <StatsCard label="Recent (7d)" value={stats.recentlySaved} icon={<Clock className="h-5 w-5 text-purple-500" />} color="bg-purple-500/10" />
+          <Link href="/jobs">
+            <Button className="h-10 gap-2 rounded-xl shadow-lg shadow-primary/20">
+              <Briefcase className="h-4 w-4" />
+              Explore Jobs
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
         </div>
+      </header>
+
+      {/* STATS CARDS */}
+      {stats && (
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <StatsCard
+            label="Saved Jobs"
+            value={stats.total}
+            icon={<Bookmark className="h-4 w-4 text-primary" />}
+            color="border-primary/20 bg-primary/10 text-primary"
+            subValue={`${stats.recentlySaved} saved in last 7d`}
+          />
+          <StatsCard
+            label="Featured"
+            value={stats.featured}
+            icon={<Star className="h-4 w-4 text-amber-400" />}
+            color="border-amber-500/20 bg-amber-500/10 text-amber-400"
+            subValue="Highlighted roles"
+          />
+          <StatsCard
+            label="Remote Roles"
+            value={stats.remote}
+            icon={<Globe className="h-4 w-4 text-emerald-400" />}
+            color="border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+            subValue="Work from anywhere"
+          />
+          <StatsCard
+            label="Urgent Hiring"
+            value={stats.urgent}
+            icon={<Zap className="h-4 w-4 text-rose-400" />}
+            color="border-rose-500/20 bg-rose-500/10 text-rose-400"
+            subValue="Fast-track openings"
+          />
+        </section>
       )}
 
-      {/* Filters */}
-      <div className="p-4 mb-8 rounded-2xl border border-border/40 bg-card/30 backdrop-blur-xl shadow-md">
-        <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+      {/* FILTER & VIEW CONTROLS */}
+      <Card className="rounded-2xl border border-border/50 bg-background/60 p-4 shadow-sm backdrop-blur-xl sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/80" />
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/80" />
             <Input
-              placeholder="Filter by title, skills, or company..."
+              placeholder="Filter by role title or company..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-11 rounded-xl bg-background/50 border-border/40 focus-visible:ring-2 focus-visible:ring-primary/30 transition-all"
+              className="h-10 rounded-xl border-border/60 bg-background/60 pl-10 focus-visible:ring-2 focus-visible:ring-primary/30"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
                 <X className="h-4 w-4" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-            <div className="w-40">
-              <ChoicesSelect value={sortBy} onChange={(value) => setSortBy(value)} options={SORT_OPTIONS} placeholder="Sort by" className="h-11 bg-background/50" />
+          <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
+            <div className="w-44">
+              <ChoicesSelect
+                value={sortBy}
+                onChange={(value) => setSortBy(value)}
+                options={SORT_OPTIONS}
+                placeholder="Sort by"
+                className="h-10 bg-background/60"
+              />
             </div>
-            <div className="flex items-center p-1 rounded-xl bg-background/50 border border-border/40">
-              <button onClick={() => setViewMode('grid')} className={cn('p-2 rounded-lg transition-all', viewMode === 'grid' ? 'bg-primary text-primary-foreground shadow-md' : 'hover:bg-muted/30 text-muted-foreground')}>
+
+            <div className="flex items-center rounded-xl border border-border/50 bg-background/60 p-1">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={cn(
+                  'rounded-lg p-2 transition-all',
+                  viewMode === 'grid'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+                )}
+                aria-label="Grid view"
+              >
                 <Grid3x3 className="h-4 w-4" />
               </button>
-              <button onClick={() => setViewMode('list')} className={cn('p-2 rounded-lg transition-all', viewMode === 'list' ? 'bg-primary text-primary-foreground shadow-md' : 'hover:bg-muted/30 text-muted-foreground')}>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={cn(
+                  'rounded-lg p-2 transition-all',
+                  viewMode === 'list'
+                    ? 'bg-primary text-primary-foreground shadow-sm'
+                    : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+                )}
+                aria-label="List view"
+              >
                 <List className="h-4 w-4" />
               </button>
             </div>
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* Results Counter */}
-      <div className="flex items-center justify-between mb-6 px-2">
-        <span className="text-sm font-medium text-muted-foreground">
-          Showing <span className="font-semibold text-foreground">{formattedJobs.length}</span> saved {formattedJobs.length === 1 ? 'job' : 'jobs'}
+      {/* RESULTS COUNTER */}
+      <div className="flex items-center justify-between px-1">
+        <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+          Showing{' '}
+          <span className="text-foreground">{formattedJobs.length}</span> saved{' '}
+          {formattedJobs.length === 1 ? 'job' : 'jobs'}
         </span>
       </div>
 
       {/* 🟢 SAVED JOBS GRID USING JOBCARD */}
       {formattedJobs.length > 0 ? (
-        <div className={cn(
-          'grid gap-6',
-          viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-        )}>
+        <div
+          className={cn(
+            'grid gap-6',
+            viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+          )}
+        >
           {formattedJobs.map((job) => (
             <JobCard
               key={job.savedRecordId}
               job={job}
               viewMode={viewMode}
               showSave={true}
-              showEligibility={false} // Hide eligibility on saved page
+              showEligibility={false}
               onSave={(isSaved) => {
                 if (!isSaved) {
                   setJobToRemove(job.savedRecordId);
@@ -531,29 +611,39 @@ function SavedJobsContent() {
         </div>
       ) : (
         /* Empty State */
-        <div className="relative p-12 text-center rounded-3xl border border-border/40 bg-card/30 backdrop-blur-2xl shadow-xl max-w-2xl mx-auto my-12">
-          <div className="w-20 h-20 mx-auto mb-6 rounded-3xl bg-primary/10 border border-primary/20 backdrop-blur-md flex items-center justify-center text-primary shadow-inner">
-            <Bookmark className="h-10 w-10 text-primary stroke-[1.5]" />
+        <Card className="mx-auto my-8 max-w-2xl rounded-2xl border border-border/50 bg-background/60 p-10 text-center shadow-sm backdrop-blur-xl sm:p-12">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+            <Bookmark className="h-8 w-8" />
           </div>
-          <h3 className="text-2xl font-bold text-foreground mb-2">No saved jobs found</h3>
-          <p className="text-muted-foreground text-sm max-w-sm mx-auto mb-8">
-            {searchQuery ? "No saved opportunities match your current filter criteria." : "You haven't bookmarked any jobs yet. Save jobs while browsing to keep track of top opportunities."}
+          <h3 className="text-xl font-bold tracking-tight">No saved jobs found</h3>
+          <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            {searchQuery
+              ? 'No saved opportunities match your current filter criteria.'
+              : "You haven't bookmarked any jobs yet. Save roles while browsing to keep track of them here."}
           </p>
-          {searchQuery ? (
-            <Button variant="outline" onClick={() => setSearchQuery('')} className="rounded-xl border-border/40">Clear Search</Button>
-          ) : (
-            <Link href="/jobs">
-              <Button className="rounded-xl px-6 bg-linear-to-r from-primary to-primary/80 shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
-                <Search className="h-4 w-4 mr-2" /> Browse Job Openings
+          <div className="mt-6">
+            {searchQuery ? (
+              <Button
+                variant="outline"
+                onClick={() => setSearchQuery('')}
+                className="h-10 rounded-xl"
+              >
+                Clear Search
               </Button>
-            </Link>
-          )}
-        </div>
+            ) : (
+              <Link href="/jobs">
+                <Button className="h-10 gap-2 rounded-xl px-6 shadow-lg shadow-primary/20">
+                  <Search className="h-4 w-4" /> Browse Job Openings
+                </Button>
+              </Link>
+            )}
+          </div>
+        </Card>
       )}
 
       {/* Remove Confirmation Dialog */}
       <AlertDialog open={isRemoveDialogOpen} onOpenChange={setIsRemoveDialogOpen}>
-        <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+        <AlertDialogContent className="rounded-3xl border border-border/40 bg-card/95 shadow-2xl backdrop-blur-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-rose-500" /> Remove Saved Job
@@ -561,19 +651,26 @@ function SavedJobsContent() {
             <AlertDialogDescription>
               Are you sure you want to remove this job from your saved list?
               <br />
-              <span className="text-muted-foreground text-sm">This action cannot be undone.</span>
+              <span className="text-sm text-muted-foreground">
+                This action cannot be undone.
+              </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRemove} className="bg-rose-500 text-white hover:bg-rose-600 rounded-xl">Remove</AlertDialogAction>
+            <AlertDialogAction
+              onClick={handleRemove}
+              className="rounded-xl bg-rose-500 text-white hover:bg-rose-600"
+            >
+              Remove
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       {/* Remove All Confirmation Dialog */}
       <AlertDialog open={isRemoveAllDialogOpen} onOpenChange={setIsRemoveAllDialogOpen}>
-        <AlertDialogContent className="rounded-3xl bg-card/95 backdrop-blur-2xl border-border/40 shadow-2xl">
+        <AlertDialogContent className="rounded-3xl border border-border/40 bg-card/95 shadow-2xl backdrop-blur-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-rose-500" /> Remove All Saved Jobs
@@ -581,12 +678,19 @@ function SavedJobsContent() {
             <AlertDialogDescription>
               Are you sure you want to remove all {savedJobs.length} jobs from your saved list?
               <br />
-              <span className="text-muted-foreground text-sm">This action cannot be undone.</span>
+              <span className="text-sm text-muted-foreground">
+                This action cannot be undone.
+              </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRemoveAll} className="bg-rose-500 text-white hover:bg-rose-600 rounded-xl">Remove All</AlertDialogAction>
+            <AlertDialogAction
+              onClick={handleRemoveAll}
+              className="rounded-xl bg-rose-500 text-white hover:bg-rose-600"
+            >
+              Remove All
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
