@@ -1006,7 +1006,7 @@ export default function SignUpPage() {
                     </>
                   ) : (
                     <>
-                      <Rocket className="h-4 w-4" />
+                     
                       Create Account
                       <ArrowRight className="h-4 w-4" />
                     </>
