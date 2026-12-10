@@ -1,57 +1,68 @@
 'use client';
 
-import Link from 'next/link';
 import Image from 'next/image';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 
 import {
-  Briefcase,
-  ContactRound,
-  Clock,
-  Building2,
-  GraduationCap,
-  Newspaper,
-  LogIn,
-  UserPlus,
-  ChevronRight,
   LayoutDashboard,
+  User,
+  Briefcase,
+  Bookmark,
+  Clock,
+  Users,
+  Settings,
+  HelpCircle,
   LogOut,
-  MapPin,
-  Crown,
+  ChevronLeft,
+  FileText,
+  X,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
-import { useCountry } from '@/providers/country-provider';
-import { CountrySelector } from '@/components/country/country-selector';
-import { formatCountryDisplay } from '@/lib/utils/country';
+import { createClient } from '@/lib/supabase/client';
 
-export const Header = () => {
+interface SidebarProps {
+  isMobile?: boolean;
+  isOpen?: boolean;
+  onClose?: () => void;
+}
+
+const supabase = createClient();
+
+export const Sidebar = ({
+  isMobile = false,
+  isOpen = true,
+  onClose,
+}: SidebarProps) => {
   const pathname = usePathname();
-  const { user, loading, signOut } = useAuth();
-  const { selectedCountry, isWorldwide } = useCountry();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const { user, signOut } = useAuth();
+  const [collapsed, setCollapsed] = useState(false);
+  const [isHovering, setIsHovering] = useState(false);
 
-  // Scroll detection for sticky header shadow and blur
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 12);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  // Real database counts
+  const [savedJobsCount, setSavedJobsCount] = useState<number>(0);
+  const [applicationsCount, setApplicationsCount] = useState<number>(0);
+  const [supportOpenCount, setSupportOpenCount] = useState<number>(0);
 
-  // Close mobile drawer on route change
+  // Load collapsed state
   useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
+    if (!isMobile) {
+      const saved = localStorage.getItem('sidebar-collapsed');
+      if (saved) {
+        try {
+          setCollapsed(JSON.parse(saved));
+        } catch (e) {}
+      }
+    }
+  }, [isMobile]);
 
-  // Lock body scroll when mobile menu is active
+  // Lock body scroll on mobile
   useEffect(() => {
-    if (mobileMenuOpen) {
+    if (isMobile && isOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -59,68 +70,132 @@ export const Header = () => {
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [mobileMenuOpen]);
+  }, [isMobile, isOpen]);
 
-  const navItems = [
+  // 🟢 FETCH REAL COUNTS FROM SUPABASE
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const fetchCounts = async () => {
+      const [savedRes, appsRes, supportRes] = await Promise.all([
+        supabase
+          .from('saved_jobs')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id),
+        supabase
+          .from('applications')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id),
+        supabase
+          .from('contact_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .is('deleted_at', null)
+          .in('status', ['pending', 'in_progress']),
+      ]);
+
+      if (savedRes.count !== null) setSavedJobsCount(savedRes.count);
+      if (appsRes.count !== null) setApplicationsCount(appsRes.count);
+      if (supportRes.count !== null) setSupportOpenCount(supportRes.count);
+    };
+
+    fetchCounts();
+  }, [user?.id]);
+
+  const toggleCollapse = () => {
+    const newState = !collapsed;
+    setCollapsed(newState);
+    localStorage.setItem('sidebar-collapsed', JSON.stringify(newState));
+  };
+
+  const mainNavItems = [
     {
-      href: '/contact',
-      label: 'contact',
-      icon: <ContactRound className="h-4 w-4" />,
-      description: 'contact us 24/7',
-      badge: null,
+      href: '/dashboard',
+      label: 'Dashboard',
+      icon: <LayoutDashboard className="h-4 w-4" />,
+      active: pathname === '/dashboard',
     },
     {
-      href: '/jobs',
-      label: 'Jobs',
-      icon: <Briefcase className="h-4 w-4" />,
-      description: 'Browse all AI training opportunities',
-      badge: null,
+      href: '/dashboard/profile',
+      label: 'Profile',
+      icon: <User className="h-4 w-4" />,
+      active: pathname?.startsWith('/dashboard/profile'),
     },
-
     {
-      href: '/companies',
-      label: 'Companies',
-      icon: <Building2 className="h-4 w-4" />,
-      description: 'Top AI labs & hiring platforms',
-      badge: null,
+      href: '/dashboard/saved-jobs',
+      label: 'Saved Jobs',
+      icon: <Bookmark className="h-4 w-4" />,
+      active: pathname === '/dashboard/saved-jobs',
+      badge: savedJobsCount > 0 ? savedJobsCount.toString() : undefined,
     },
-
-    
     {
-      href: '/blog',
-      label: 'Blog',
-      icon: <Newspaper className="h-4 w-4" />,
-      description: 'Latest insights & news',
-      badge: null,
+      href: '/dashboard/applications',
+      label: 'Applications',
+      icon: <FileText className="h-4 w-4" />,
+      active: pathname === '/dashboard/applications',
+      badge: applicationsCount > 0 ? applicationsCount.toString() : undefined,
+    },
+    {
+      href: '/dashboard/talent-pool',
+      label: 'Talent Pool',
+      icon: <Users className="h-4 w-4" />,
+      active: pathname === '/dashboard/talent-pool',
     },
   ];
 
-  const isActive = (href: string) => {
-    if (href === '/') return pathname === href;
-    return pathname?.startsWith(href);
-  };
+  const secondaryNavItems = [
+    {
+      href: '/jobs',
+      label: 'Browse Jobs',
+      icon: <Briefcase className="h-4 w-4" />,
+      active: pathname?.startsWith('/jobs'),
+    },
+    {
+      href: '/one-time-gigs',
+      label: 'One-time Gigs',
+      icon: <Clock className="h-4 w-4" />,
+      active: pathname?.startsWith('/one-time-gigs'),
+    },
+  ];
 
-  const handleSignOut = async () => {
-    await signOut();
-  };
+  const bottomNavItems = [
+    {
+      href: '/dashboard/settings',
+      label: 'Settings',
+      icon: <Settings className="h-4 w-4" />,
+      active: pathname === '/dashboard/settings',
+    },
+    {
+      href: '/dashboard/support',
+      label: 'Help & Support',
+      icon: <HelpCircle className="h-4 w-4" />,
+      active:
+        pathname === '/dashboard/support' ||
+        pathname?.startsWith('/dashboard/support/'),
+      badge: supportOpenCount > 0 ? supportOpenCount.toString() : undefined,
+    },
+  ];
 
-  return (
-    <>
-      <header
+  const showCollapsed = collapsed && !isHovering && !isMobile;
+
+  const SidebarContent = () => (
+    <div className="flex flex-col h-full relative select-none bg-background/80 backdrop-blur-2xl">
+      <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-primary/5 to-transparent pointer-events-none" />
+
+      {/* Sidebar Header */}
+      <div
         className={cn(
-          'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
-          scrolled
-            ? 'bg-background/80 backdrop-blur-2xl border-b border-white/10 dark:border-white/5 shadow-lg shadow-black/5 py-2 md:py-2.5'
-            : 'bg-background/40 backdrop-blur-md border-b border-transparent py-3.5 md:py-4'
+          'flex items-center h-16 px-4 border-b border-white/10 dark:border-white/5 flex-shrink-0 transition-all duration-200 relative z-10',
+          showCollapsed ? 'justify-center px-2' : 'justify-between',
         )}
       >
-        <div className="container mx-auto px-4 max-w-7xl">
-          <div className="flex items-center justify-between h-12 md:h-14">
-            {/* Brand Logo */}
+        {!showCollapsed ? (
+          <>
             <Link
-              href="/"
-              aria-label="AI Seeker — Home"
-              className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 shrink-0"
+              href="/dashboard"
+              onClick={isMobile ? onClose : undefined}
+              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group shrink-0 min-w-0"
+              aria-label="AI Seeker — Dashboard"
             >
               <Image
                 src="/logoseeker.png"
@@ -128,330 +203,258 @@ export const Header = () => {
                 width={120}
                 height={40}
                 priority
-                sizes="(max-width: 640px) 90px, (max-width: 1024px) 110px, 120px"
-                className="h-8 w-auto sm:h-9 md:h-10 max-w-[90px] sm:max-w-[110px] md:max-w-[120px] object-contain transition-transform duration-200 group-hover:scale-105 will-change-transform"
+                sizes="(max-width: 640px) 90px, (max-width: 1024px) 100px, 120px"
+                className="h-8 w-auto max-w-[90px] sm:max-w-[110px] object-contain transition-transform duration-200 group-hover:scale-105 will-change-transform"
               />
             </Link>
 
-            {/* Desktop Navigation Links */}
-            <nav
-              className="hidden lg:flex items-center gap-1 bg-muted/40 border border-white/10 dark:border-white/5 p-1.5 rounded-full backdrop-blur-xl shadow-inner"
-              aria-label="Main navigation"
-            >
-              {navItems.map((item) => {
-                const active = isActive(item.href);
-                const isSubscriptions = item.href === '/academy/subscriptions';
+            {isMobile ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onClose}
+                className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shrink-0"
+                aria-label="Close sidebar"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            ) : (
+              <button
+                onClick={toggleCollapse}
+                className="absolute right-0 translate-x-1/2 top-6 z-50 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm hover:text-primary transition-all"
+                aria-label="Collapse sidebar"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </>
+        ) : (
+          <Link
+            href="/dashboard"
+            className="flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl p-1 group"
+            aria-label="AI Seeker — Dashboard"
+          >
+            <Image
+              src="/logoseeker.png"
+              alt="AI Seeker"
+              width={40}
+              height={40}
+              priority
+              sizes="40px"
+              className="h-8 w-8 object-contain transition-transform duration-200 group-hover:scale-105 will-change-transform"
+            />
+          </Link>
+        )}
+      </div>
 
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={cn(
-                      'relative px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200 group flex items-center gap-2',
-                      active
-                        ? isSubscriptions
-                          ? 'text-amber-500 bg-amber-500/10 shadow-md shadow-amber-500/20 font-semibold border border-amber-500/30'
-                          : 'text-primary bg-background shadow-md shadow-primary/10 font-semibold border border-primary/20'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'transition-colors',
-                        active
-                          ? isSubscriptions
-                            ? 'text-amber-500'
-                            : 'text-primary'
-                          : 'text-muted-foreground group-hover:text-foreground'
-                      )}
-                    >
-                      {item.icon}
-                    </span>
-                    <span>{item.label}</span>
+      {/* User Info */}
+      <div
+        className={cn(
+          'p-3.5 border-b border-white/10 dark:border-white/5 bg-muted/20 backdrop-blur-md transition-all duration-200 mx-2 my-2 rounded-2xl',
+          showCollapsed ? 'flex justify-center p-2' : 'flex items-center gap-3',
+        )}
+      >
+        <div className="relative flex-shrink-0">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-primary to-blue-600 flex items-center justify-center text-primary-foreground font-bold text-xs shadow-md shadow-primary/20 border-2 border-background">
+            {user?.email?.[0]?.toUpperCase() || 'U'}
+          </div>
+          <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-background rounded-full ring-1 ring-emerald-500/30 animate-pulse" />
+        </div>
+        {!showCollapsed && (
+          <div className="flex-1 min-w-0">
+            <div className="text-xs font-bold text-foreground truncate tracking-tight">
+              {user?.user_metadata?.full_name ||
+                user?.email?.split('@')[0] ||
+                'User Profile'}
+            </div>
+            <div className="text-[10px] text-muted-foreground truncate font-medium">
+              {user?.email || 'user@example.com'}
+            </div>
+          </div>
+        )}
+      </div>
 
+      {/* Navigation */}
+      <div className="flex-1 overflow-y-auto py-3 px-3 space-y-6 scrollbar-thin scrollbar-thumb-muted">
+        {/* Main Section */}
+        <div>
+          {!showCollapsed && (
+            <div className="text-[10px] font-bold text-muted-foreground/70 uppercase tracking-widest px-3 mb-2">
+              Main Menu
+            </div>
+          )}
+          <nav className="space-y-1.5">
+            {mainNavItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={isMobile ? onClose : undefined}
+                className={cn(
+                  'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 group relative',
+                  item.active
+                    ? 'bg-primary/12 text-primary font-semibold shadow-sm shadow-primary/5'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+                  showCollapsed && 'justify-center px-0 py-3',
+                )}
+              >
+                {item.active && !showCollapsed && (
+                  <span className="absolute left-0 top-2 bottom-2 w-1 bg-primary rounded-r-full shadow-sm shadow-primary" />
+                )}
+                <span
+                  className={cn(
+                    'p-1.5 rounded-xl transition-all duration-200 flex-shrink-0',
+                    item.active
+                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105'
+                      : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted group-hover:scale-105',
+                  )}
+                >
+                  {item.icon}
+                </span>
+                {!showCollapsed && (
+                  <>
+                    <span className="flex-1 truncate">{item.label}</span>
                     {item.badge && (
-                      <Badge
-                        className={cn(
-                          'text-[9px] px-1.5 py-0.2 font-semibold h-4 border',
-                          isSubscriptions
-                            ? 'bg-amber-500/20 text-amber-500 border-amber-500/30'
-                            : 'bg-primary/15 text-primary border-primary/20'
-                        )}
-                      >
+                      <Badge className="text-[10px] px-2 py-0.5 h-5 border-none font-semibold transition-transform group-hover:scale-105 bg-primary/15 text-primary border border-primary/20">
                         {item.badge}
                       </Badge>
                     )}
-
-                    {/* Active Bottom Dot */}
-                    {active && (
-                      <span
-                        className={cn(
-                          'absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full animate-pulse shadow-sm',
-                          isSubscriptions
-                            ? 'bg-amber-500 shadow-amber-500'
-                            : 'bg-primary shadow-primary'
-                        )}
-                      />
-                    )}
-
-                    {/* Tooltip on Hover */}
-                    <span className="absolute top-full left-1/2 -translate-x-1/2 mt-2.5 opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none text-[11px] font-medium text-foreground bg-popover/90 backdrop-blur-xl border border-white/10 px-3 py-1.5 rounded-xl shadow-xl whitespace-nowrap z-50 translate-y-1 group-hover:translate-y-0">
-                      {item.description}
-                    </span>
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {/* Desktop Actions */}
-            <div className="flex items-center gap-2.5 md:gap-3">
-              {/* Country Selector - Desktop */}
-              <div className="hidden md:block">
-                <CountrySelector />
-              </div>
-
-              <div className="hidden md:flex items-center gap-2.5 pl-3 border-l border-white/10 dark:border-white/5">
-                {loading ? (
-                  <div className="h-9 w-24 animate-pulse bg-muted/60 rounded-xl" />
-                ) : user ? (
-                  <>
-                    <Button
-                      asChild
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-md shadow-primary/25 h-9 font-semibold gap-1.5 transition-all"
-                    >
-                      <Link href="/dashboard">
-                        <LayoutDashboard className="h-3.5 w-3.5" />
-                        Dashboard
-                      </Link>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleSignOut}
-                      className="text-xs h-9 border-border/80 text-muted-foreground hover:text-destructive hover:border-destructive/30 hover:bg-destructive/10 gap-1.5 transition-colors"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      Sign Out
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      asChild
-                      className="text-xs text-muted-foreground hover:text-foreground h-9 gap-1.5 hover:bg-muted/60"
-                    >
-                      <Link href="/sign-in">
-                        <LogIn className="h-3.5 w-3.5" />
-                        Sign In
-                      </Link>
-                    </Button>
-                    <Button
-                      size="sm"
-                      asChild
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-md shadow-primary/25 h-9 font-semibold gap-1.5 transition-all"
-                    >
-                      <Link href="/sign-up">
-                        <UserPlus className="h-3.5 w-3.5" />
-                        Get Started
-                      </Link>
-                    </Button>
                   </>
                 )}
-              </div>
-
-              {/* Hamburger Button for Mobile */}
-              <button
-                type="button"
-                className="lg:hidden p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary transition-colors"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-expanded={mobileMenuOpen}
-                aria-label={mobileMenuOpen ? 'Close main menu' : 'Open main menu'}
-              >
-                <div className="w-5 h-5 flex flex-col justify-center items-center relative">
-                  <span
-                    className={cn(
-                      'block h-0.5 w-5 bg-current rounded-full transition-all duration-300 transform',
-                      mobileMenuOpen ? 'rotate-45 absolute' : '-translate-y-1.5'
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      'block h-0.5 w-5 bg-current rounded-full transition-all duration-300',
-                      mobileMenuOpen ? 'opacity-0' : 'opacity-100'
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      'block h-0.5 w-5 bg-current rounded-full transition-all duration-300 transform',
-                      mobileMenuOpen ? '-rotate-45 absolute' : 'translate-y-1.5'
-                    )}
-                  />
-                </div>
-              </button>
-            </div>
-          </div>
+              </Link>
+            ))}
+          </nav>
         </div>
-      </header>
 
-      {/* Mobile Drawer Backdrop */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-background/80 backdrop-blur-md z-40 lg:hidden transition-opacity duration-300"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Mobile Drawer Content Panel */}
-      <div
-        className={cn(
-          'fixed top-[56px] sm:top-[60px] md:top-[68px] left-0 right-0 z-40 bg-background/95 backdrop-blur-2xl border-b border-white/10 dark:border-white/5 shadow-2xl lg:hidden transition-all duration-300 ease-in-out overflow-hidden rounded-b-3xl',
-          mobileMenuOpen
-            ? 'max-h-[85vh] opacity-100 py-5'
-            : 'max-h-0 opacity-0 py-0 border-none'
-        )}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Mobile navigation menu"
-      >
-        <div className="container mx-auto px-4 space-y-4 max-h-[75vh] overflow-y-auto scrollbar-thin scrollbar-thumb-muted">
-          {/* Mobile Country Selector */}
-          <div className="border-b border-white/10 dark:border-white/5 pb-4 mb-1">
-            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
-              <MapPin className="h-3 w-3" />
-              Browse by Country
-            </p>
-            <CountrySelector />
-          </div>
-
-          <div className="grid gap-1.5">
-            {navItems.map((item) => {
-              const active = isActive(item.href);
-              const isSubscriptions = item.href === '/academy/subscriptions';
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
+        {/* Explore Platform */}
+        <div>
+          {!showCollapsed && (
+            <div className="text-[10px] font-bold text-muted-foreground/70 uppercase tracking-widest px-3 mb-2">
+              Explore Platform
+            </div>
+          )}
+          <nav className="space-y-1.5">
+            {secondaryNavItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={isMobile ? onClose : undefined}
+                className={cn(
+                  'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 group relative',
+                  item.active
+                    ? 'bg-primary/12 text-primary font-semibold shadow-sm shadow-primary/5'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+                  showCollapsed && 'justify-center px-0 py-3',
+                )}
+              >
+                <span
                   className={cn(
-                    'flex items-center justify-between p-3 rounded-2xl transition-all duration-200 text-xs font-medium group',
-                    active
-                      ? isSubscriptions
-                        ? 'bg-amber-500/15 text-amber-500 font-semibold shadow-sm shadow-amber-500/10 border border-amber-500/20'
-                        : 'bg-primary/12 text-primary font-semibold shadow-sm shadow-primary/5'
-                      : 'text-foreground hover:bg-muted/60'
+                    'p-1.5 rounded-xl transition-all duration-200 flex-shrink-0',
+                    item.active
+                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105'
+                      : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted group-hover:scale-105',
                   )}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={cn(
-                        'p-2 rounded-xl transition-all duration-200 flex-shrink-0',
-                        active
-                          ? isSubscriptions
-                            ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30 scale-105'
-                            : 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105'
-                          : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted'
-                      )}
-                    >
-                      {item.icon}
-                    </div>
-                    <div className="truncate">
-                      <div className="flex items-center gap-2 font-semibold">
-                        <span
-                          className={cn(
-                            'truncate',
-                            active && isSubscriptions ? 'text-amber-500' : ''
-                          )}
-                        >
-                          {item.label}
-                        </span>
-                        {item.badge && (
-                          <Badge
-                            className={cn(
-                              'text-[9px] px-1.5 py-0.5 font-semibold h-4',
-                              isSubscriptions
-                                ? 'bg-amber-500/20 text-amber-500 border-amber-500/30'
-                                : 'bg-primary/15 text-primary border-primary/20'
-                            )}
-                          >
-                            {item.badge}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-muted-foreground font-medium truncate mt-0.5">
-                        {item.description}
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight
-                    className={cn(
-                      'h-4 w-4 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5',
-                      active && isSubscriptions
-                        ? 'text-amber-500'
-                        : active
-                          ? 'text-primary'
-                          : ''
-                    )}
-                  />
-                </Link>
-              );
-            })}
-          </div>
-
-          {/* Mobile Auth Actions */}
-          <div className="pt-3 border-t border-white/10 dark:border-white/5 space-y-2.5">
-            {loading ? (
-              <div className="h-10 w-full animate-pulse bg-muted/60 rounded-xl" />
-            ) : user ? (
-              <>
-                <Button
-                  asChild
-                  className="w-full justify-center h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs gap-2 shadow-md shadow-primary/25"
-                >
-                  <Link href="/dashboard">
-                    <LayoutDashboard className="h-4 w-4" />
-                    Dashboard Workspace
-                  </Link>
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleSignOut}
-                  className="w-full justify-center h-10 border-border text-xs text-muted-foreground hover:text-destructive hover:border-destructive/30 hover:bg-destructive/10 gap-2 transition-colors"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sign Out
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  variant="outline"
-                  asChild
-                  className="w-full justify-center h-10 border-border font-medium text-xs gap-2 hover:bg-muted/60 transition-colors"
-                >
-                  <Link href="/sign-in">
-                    <LogIn className="h-4 w-4" />
-                    Sign In
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  className="w-full justify-center h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs gap-2 shadow-md shadow-primary/25"
-                >
-                  <Link href="/sign-up">
-                    <UserPlus className="h-4 w-4" />
-                    Get Started Free
-                  </Link>
-                </Button>
-              </>
-            )}
-          </div>
+                  {item.icon}
+                </span>
+                {!showCollapsed && <span className="truncate">{item.label}</span>}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
-    </>
+
+      {/* Bottom Nav */}
+      <div className="p-3 border-t border-white/10 dark:border-white/5 bg-background/90 backdrop-blur-xl space-y-1.5 flex-shrink-0 relative z-10">
+        {bottomNavItems.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={isMobile ? onClose : undefined}
+            className={cn(
+              'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 group',
+              item.active
+                ? 'bg-primary/12 text-primary font-semibold'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+              showCollapsed && 'justify-center px-0 py-3',
+            )}
+          >
+            <span
+              className={cn(
+                'p-1.5 rounded-xl transition-all duration-200 flex-shrink-0',
+                item.active
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted',
+              )}
+            >
+              {item.icon}
+            </span>
+            {!showCollapsed && (
+              <>
+                <span className="flex-1 truncate">{item.label}</span>
+                {item.badge && (
+                  <Badge className="text-[10px] px-2 py-0.5 h-5 border-none font-semibold transition-transform group-hover:scale-105 bg-primary/15 text-primary border border-primary/20">
+                    {item.badge}
+                  </Badge>
+                )}
+              </>
+            )}
+          </Link>
+        ))}
+
+        <button
+          onClick={signOut}
+          className={cn(
+            'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 text-muted-foreground hover:text-destructive hover:bg-destructive/10 group',
+            showCollapsed && 'justify-center px-0 py-3',
+          )}
+        >
+          <span className="p-1.5 rounded-xl bg-muted/60 text-muted-foreground group-hover:bg-destructive/20 group-hover:text-destructive transition-colors flex-shrink-0">
+            <LogOut className="h-4 w-4" />
+          </span>
+          {!showCollapsed && <span className="truncate">Sign Out</span>}
+        </button>
+      </div>
+    </div>
+  );
+
+  // Mobile Drawer
+  if (isMobile) {
+    return (
+      <>
+        <div
+          className={cn(
+            'fixed inset-0 bg-background/80 backdrop-blur-md z-40 transition-opacity duration-300 lg:hidden',
+            isOpen
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-0 pointer-events-none',
+          )}
+          onClick={onClose}
+        />
+        <div
+          className={cn(
+            'fixed top-0 left-0 h-full w-[280px] bg-background border-r border-white/10 dark:border-white/5 z-50 shadow-2xl transition-transform duration-300 ease-in-out lg:hidden',
+            isOpen ? 'translate-x-0' : '-translate-x-full',
+          )}
+        >
+          <SidebarContent />
+        </div>
+      </>
+    );
+  }
+
+  // Desktop
+  return (
+    <aside
+      className={cn(
+        'sticky top-0 h-screen bg-background border-r border-white/10 dark:border-white/5 transition-all duration-300 ease-in-out flex-shrink-0 z-20 shadow-xl shadow-black/5 hidden lg:flex',
+        collapsed && !isHovering ? 'w-[76px]' : 'w-[260px]',
+      )}
+      onMouseEnter={() => setIsHovering(true)}
+      onMouseLeave={() => setIsHovering(false)}
+    >
+      <SidebarContent />
+    </aside>
   );
 };
 
-export default Header;
+export default Sidebar;
