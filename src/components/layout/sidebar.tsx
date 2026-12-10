@@ -156,29 +156,7 @@ export const Sidebar = ({
     },
   ];
 
-  const academySubItems = [
-    {
-      href: '/dashboard/academy',
-      label: 'Overview',
-      icon: <Target className="h-3.5 w-3.5" />,
-      exact: true,
-    },
-    {
-      href: '/dashboard/academy/assessments',
-      label: 'Assessments',
-      icon: <FileText className="h-3.5 w-3.5" />,
-    },
-    {
-      href: '/dashboard/academy/results',
-      label: 'Results',
-      icon: <BarChart3 className="h-3.5 w-3.5" />,
-    },
-    {
-      href: '/dashboard/academy/credentials',
-      label: 'Credentials',
-      icon: <Award className="h-3.5 w-3.5" />,
-    },
-  ];
+  
 
   const secondaryNavItems = [
     {
