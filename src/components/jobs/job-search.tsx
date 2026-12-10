@@ -7,19 +7,15 @@ import { useRouter } from 'next/navigation';
 import {
   Search,
   X,
-  TrendingUp,
   Clock,
   Briefcase,
   Sparkles,
   Mic,
   Loader2,
   Hash,
-  Zap,
   Building2,
   Star,
-  Globe,
   BadgeCheck,
-  ArrowUp,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +31,7 @@ import { ErrorBoundary } from '@/components/shared/error-boundary';
 
 interface SearchSuggestion {
   id: string;
-  type: 'job' | 'category' | 'company' | 'skill' | 'trending' | 'location';
+  type: 'job' | 'category' | 'company' | 'skill' | 'location';
   label: string;
   icon?: React.ReactNode;
   count?: number;
@@ -51,7 +47,6 @@ interface JobSearchProps {
   autoFocus?: boolean;
   variant?: 'default' | 'hero' | 'compact';
   suggestions?: SearchSuggestion[];
-  trendingSearches?: string[];
   recentSearches?: string[];
   showCategories?: boolean;
   showCompanies?: boolean;
@@ -71,16 +66,6 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
   onSearch,
   autoFocus = false,
   variant = 'default',
-  trendingSearches: initialTrending = [
-    'AI Training',
-    'Data Annotation',
-    'Prompt Engineering',
-    'LLM Evaluation',
-    'Python Coding',
-    'Alignerr',
-    'Outlier',
-    'Mercor'
-  ],
   recentSearches: initialRecent = [],
   showCategories = true,
   showCompanies = true,
@@ -98,10 +83,8 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
-  const [trendingSearches] = useState(initialTrending);
   const [recentSearches, setRecentSearches] = useState<string[]>(initialRecent);
   const [selectedIndex, setSelectedIndex] = useState(-1);
-  const [showTrending, setShowTrending] = useState(true);
   const [isFocused, setIsFocused] = useState(false);
 
   const internalRef = useRef<HTMLInputElement>(null);
@@ -148,7 +131,6 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
 
   useEffect(() => {
     if (!debouncedQuery.trim()) {
-      setShowTrending(true);
       setSuggestions([]);
       setIsLoading(false);
       return;
@@ -156,7 +138,6 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
 
     const fetchSuggestions = async () => {
       setIsLoading(true);
-      setShowTrending(false);
 
       try {
         const queryLower = debouncedQuery.toLowerCase();
@@ -269,10 +250,8 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
   }, []);
 
   const displayItems = useMemo(() => {
-    if (suggestions.length > 0) return suggestions;
-    if (showTrending) return trendingSearches;
-    return [];
-  }, [suggestions, showTrending, trendingSearches]);
+    return suggestions;
+  }, [suggestions]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const items = displayItems;
@@ -291,11 +270,7 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
         e.preventDefault();
         if (selectedIndex >= 0 && selectedIndex < items.length) {
           const selected = items[selectedIndex];
-          if (typeof selected === 'object' && 'label' in selected) {
-            handleSuggestionClick(selected);
-          } else {
-            handleSearch(selected as string);
-          }
+          handleSuggestionClick(selected);
         } else if (query.trim()) {
           handleSearch(query);
         }
@@ -324,12 +299,7 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
     }
   };
 
-  const handleSuggestionClick = (suggestion: SearchSuggestion | string) => {
-    if (typeof suggestion === 'string') {
-      handleSearch(suggestion);
-      return;
-    }
-
+  const handleSuggestionClick = (suggestion: SearchSuggestion) => {
     if (suggestion.type === 'job' && suggestion.slug) {
       router.push(`/jobs/${suggestion.slug}`);
       setIsOpen(false);
@@ -382,37 +352,12 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
   const clearSearch = () => {
     setQuery('');
     setSuggestions([]);
-    setShowTrending(true);
     internalRef.current?.focus();
     if (onSearch) onSearch('');
   };
 
-  const renderSuggestion = (item: SearchSuggestion | string, index: number) => {
+  const renderSuggestion = (item: SearchSuggestion, index: number) => {
     const isSelected = selectedIndex === index;
-
-    if (typeof item === 'string') {
-      return (
-        <div
-          key={`trending-${index}`}
-          className={cn(
-            'flex items-center justify-between px-4 py-3 mx-2 rounded-xl cursor-pointer transition-all',
-            isSelected ? 'bg-blue-600 text-white shadow-sm font-semibold' : 'hover:bg-blue-50 text-gray-700'
-          )}
-          onClick={() => handleSearch(item)}
-          onMouseEnter={() => setSelectedIndex(index)}
-        >
-          <div className="flex items-center gap-3">
-            <div className={cn('p-2 rounded-lg transition-colors', isSelected ? 'bg-blue-700 text-white' : 'bg-blue-50 text-blue-600')}>
-              <TrendingUp className="h-4 w-4" />
-            </div>
-            <span className="text-sm font-medium">{item}</span>
-          </div>
-          <Badge className="text-[10px] bg-amber-50 text-amber-700 border-amber-200 font-bold px-2 py-0.5">
-            Trending
-          </Badge>
-        </div>
-      );
-    }
 
     return (
       <div
@@ -442,7 +387,7 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
     );
   };
 
-  const showRecent = !query && recentSearches.length > 0 && !showTrending;
+  const showRecent = !query && recentSearches.length > 0;
 
   return (
     <div
@@ -461,11 +406,11 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
           isOpen || isFocused
             ? 'border-blue-600 ring-4 ring-blue-600/10 shadow-md'
             : 'border-blue-200 hover:border-blue-400 hover:shadow-md',
-          variant === 'hero' && 'p-1.5 sm:p-2'
+          variant === 'hero' && 'p-1 sm:p-1.5'
         )}
       >
-        <div className="shrink-0 pl-4 pr-2">
-          <Search className={cn('h-5 w-5 transition-colors', isOpen || isFocused ? 'text-blue-600' : 'text-gray-400')} />
+        <div className="shrink-0 pl-3 sm:pl-4 pr-1 sm:pr-2">
+          <Search className={cn('h-4 w-4 sm:h-5 sm:w-5 transition-colors', isOpen || isFocused ? 'text-blue-600' : 'text-gray-400')} />
         </div>
 
         <input
@@ -486,21 +431,21 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
           onKeyDown={handleKeyDown}
           autoFocus={autoFocus}
           className={cn(
-            'flex-1 min-w-0 bg-transparent px-2 text-gray-900 outline-none border-none focus:ring-0',
+            'flex-1 min-w-0 bg-transparent px-1.5 sm:px-2 text-gray-900 outline-none border-none focus:ring-0',
             'placeholder:text-gray-400 text-sm sm:text-base font-medium tracking-tight',
-            variant === 'hero' && 'py-3 sm:py-3.5'
+            variant === 'hero' && 'py-2.5 sm:py-3.5'
           )}
           aria-label="Search for AI jobs"
           aria-expanded={isOpen}
           role="combobox"
         />
 
-        <div className="flex items-center gap-1 shrink-0 pr-1">
+        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 pr-1">
           <button
             type="button"
             onClick={handleVoiceSearch}
             className={cn(
-              'p-2.5 rounded-xl transition-all',
+              'p-1.5 sm:p-2.5 rounded-xl transition-all hidden xs:block', // Hide voice search on tiny screens to save space
               isListening ? 'text-blue-600 bg-blue-50 animate-pulse' : 'text-gray-400 hover:text-gray-900 hover:bg-blue-50'
             )}
             title="Voice Search"
@@ -512,7 +457,7 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
             <button
               type="button"
               onClick={clearSearch}
-              className="p-2.5 rounded-xl text-gray-400 hover:text-gray-900 hover:bg-blue-50 transition-all"
+              className="p-1.5 sm:p-2.5 rounded-xl text-gray-400 hover:text-gray-900 hover:bg-blue-50 transition-all"
             >
               <X className="h-4 w-4" />
             </button>
@@ -521,12 +466,12 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
           <Button
             onClick={() => handleSearch(query)}
             className={cn(
-              'rounded-xl font-bold transition-all shrink-0 bg-blue-600 hover:bg-blue-700 text-white shadow-sm',
-              variant === 'hero' ? 'h-10 px-5 sm:h-12 sm:px-7 text-sm sm:text-base' : 'h-9 px-4 text-xs'
+              'rounded-xl font-bold transition-all shrink-0 bg-blue-600 hover:bg-blue-700 text-white shadow-sm px-3 sm:px-5',
+              variant === 'hero' ? 'h-9 sm:h-12 text-sm sm:text-base' : 'h-8 sm:h-9 text-xs'
             )}
           >
-            <Search className="h-4 w-4 mr-1.5 hidden sm:inline" />
-            <span>Search</span>
+            <Search className="h-4 w-4 sm:mr-1.5" />
+            <span className="hidden sm:inline">Search</span>
           </Button>
         </div>
       </div>
@@ -566,10 +511,10 @@ const JobSearchContent = forwardRef<HTMLInputElement, JobSearchProps>(({
 
           {displayItems.length > 0 && (
             <div className="py-2">
-              {!query && showTrending && (
+              {!query && (
                 <div className="px-5 pb-2 pt-1">
                   <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-blue-600" /> Trending Searches
+                    <Sparkles className="h-3.5 w-3.5 text-blue-600" /> Suggested
                   </span>
                 </div>
               )}
