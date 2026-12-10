@@ -547,25 +547,6 @@ function SignInContent() {
             )}
           </form>
 
-          {/* Trust Indicators */}
-          <div className="mt-8 p-3.5 rounded-2xl bg-muted/20 border border-white/5 backdrop-blur-sm">
-            <div className="flex items-center justify-around text-[11px] text-muted-foreground font-medium">
-              <span className="flex items-center gap-1.5">
-                <Shield className="h-3.5 w-3.5 text-primary" />
-                Encrypted
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5 text-primary" />
-                10K+ Members
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Briefcase className="h-3.5 w-3.5 text-primary" />
-                1,622+ Jobs
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
 
       {/* Right Side - Immersive Glassmorphic Branding */}
       <div className="hidden lg:flex flex-1 bg-gradient-to-br from-primary via-primary-700 to-indigo-950 text-white relative overflow-hidden items-center justify-center p-16">
