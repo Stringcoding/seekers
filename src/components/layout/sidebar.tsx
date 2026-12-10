@@ -16,13 +16,8 @@ import {
   HelpCircle,
   LogOut,
   ChevronLeft,
-  ChevronDown,
   FileText,
   X,
-  GraduationCap,
-  Target,
-  Award,
-  BarChart3,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -47,7 +42,6 @@ export const Sidebar = ({
   const { user, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
-  const [academyExpanded, setAcademyExpanded] = useState(false);
 
   // Real database counts
   const [savedJobsCount, setSavedJobsCount] = useState<number>(0);
@@ -65,13 +59,6 @@ export const Sidebar = ({
       }
     }
   }, [isMobile]);
-
-  // Auto-expand academy if we are on an academy route
-  useEffect(() => {
-    if (pathname?.startsWith('/dashboard/academy')) {
-      setAcademyExpanded(true);
-    }
-  }, [pathname]);
 
   // Lock body scroll on mobile
   useEffect(() => {
@@ -156,8 +143,6 @@ export const Sidebar = ({
     },
   ];
 
-  
-
   const secondaryNavItems = [
     {
       href: '/jobs',
@@ -192,7 +177,6 @@ export const Sidebar = ({
   ];
 
   const showCollapsed = collapsed && !isHovering && !isMobile;
-  const isAcademyActive = pathname?.startsWith('/dashboard/academy');
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full relative select-none bg-background/80 backdrop-blur-2xl">
@@ -338,74 +322,6 @@ export const Sidebar = ({
                 )}
               </Link>
             ))}
-
-            {/* ACADEMY ACCORDION */}
-            <div>
-              <button
-                onClick={() => setAcademyExpanded(!academyExpanded)}
-                className={cn(
-                  'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 group relative',
-                  isAcademyActive
-                    ? 'bg-primary/12 text-primary font-semibold shadow-sm shadow-primary/5'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
-                  showCollapsed && 'justify-center px-0 py-3',
-                )}
-              >
-                {isAcademyActive && !showCollapsed && (
-                  <span className="absolute left-0 top-2 bottom-2 w-1 bg-primary rounded-r-full shadow-sm shadow-primary" />
-                )}
-                <span
-                  className={cn(
-                    'p-1.5 rounded-xl transition-all duration-200 flex-shrink-0',
-                    isAcademyActive
-                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 scale-105'
-                      : 'bg-muted/60 text-muted-foreground group-hover:text-foreground group-hover:bg-muted group-hover:scale-105',
-                  )}
-                >
-                  <GraduationCap className="h-4 w-4" />
-                </span>
-                {!showCollapsed && (
-                  <>
-                    <span className="flex-1 truncate text-left">My Academy</span>
-                    <ChevronDown
-                      className={cn(
-                        'h-3.5 w-3.5 text-muted-foreground transition-transform duration-200',
-                        academyExpanded && 'rotate-180',
-                      )}
-                    />
-                  </>
-                )}
-              </button>
-
-              {/* Sub Items */}
-              {!showCollapsed && academyExpanded && (
-                <div className="ml-5 pl-3 mt-1 space-y-1 border-l border-border/50">
-                  {academySubItems.map((sub) => {
-                    const isSubActive = sub.exact
-                      ? pathname === sub.href
-                      : pathname === sub.href ||
-                        pathname?.startsWith(`${sub.href}/`);
-
-                    return (
-                      <Link
-                        key={sub.href}
-                        href={sub.href}
-                        onClick={isMobile ? onClose : undefined}
-                        className={cn(
-                          'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all',
-                          isSubActive
-                            ? 'bg-primary/10 text-primary'
-                            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-                        )}
-                      >
-                        {sub.icon}
-                        <span className="truncate">{sub.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           </nav>
         </div>
 
