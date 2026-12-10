@@ -68,7 +68,6 @@ import {
   DollarSign as DollarSignIcon,
   Globe as GlobeIcon,
   Layers as LayersIcon,
-  // Eye as EyeIcon, // 🟢 REMOVED
   Percent as PercentIcon,
   Filter,
   ArrowUpRight,
@@ -1456,44 +1455,7 @@ function CompaniesContent() {
           </div>
         </section>
 
-        {/* Bento Quick-Stats Summary */}
-        <section className="py-12 border-t border-border/40 bg-card/20">
-          <div className="container mx-auto px-4 max-w-6xl">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-              <div className="p-6 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 text-center hover:border-primary/40 hover:shadow-xl transition-all">
-                <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mx-auto mb-3 shadow-inner">
-                  <Building2Icon className="h-5 w-5" />
-                </div>
-                <div className="text-3xl font-extrabold tracking-tight">{stats?.total || 0}</div>
-                <div className="text-xs font-semibold text-muted-foreground mt-1">Total Platforms</div>
-              </div>
-
-              <div className="p-6 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 text-center hover:border-emerald-500/40 hover:shadow-xl transition-all">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center justify-center mx-auto mb-3 shadow-inner">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <div className="text-3xl font-extrabold tracking-tight">{stats?.verified || 0}</div>
-                <div className="text-xs font-semibold text-muted-foreground mt-1">Verified Labs</div>
-              </div>
-
-              <div className="p-6 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 text-center hover:border-amber-500/40 hover:shadow-xl transition-all">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mx-auto mb-3 shadow-inner">
-                  <BriefcaseIcon className="h-5 w-5" />
-                </div>
-                <div className="text-3xl font-extrabold tracking-tight">{stats?.totalJobs || 0}</div>
-                <div className="text-xs font-semibold text-muted-foreground mt-1">Active Job Openings</div>
-              </div>
-
-              <div className="p-6 rounded-2xl bg-card/70 backdrop-blur-xl border border-border/60 text-center hover:border-sky-500/40 hover:shadow-xl transition-all">
-                <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-500 flex items-center justify-center mx-auto mb-3 shadow-inner">
-                  <TrendingUp className="h-5 w-5" />
-                </div>
-                <div className="text-3xl font-extrabold tracking-tight">{stats?.hiring || 0}</div>
-                <div className="text-xs font-semibold text-muted-foreground mt-1">Actively Recruiting</div>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* 🟢 REMOVED: Bento Quick-Stats Summary */}
 
         {/* Company Preview Dialog */}
         <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
