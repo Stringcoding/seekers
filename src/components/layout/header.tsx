@@ -84,13 +84,6 @@ export const Header = () => {
       description: 'Top AI labs & hiring platforms',
       badge: null,
     },
-    {
-      href: '/academy',
-      label: 'Academy',
-      icon: <GraduationCap className="h-4 w-4" />,
-      description: 'Guides & prompt training courses',
-      badge: 'Free',
-    },
     
     {
       href: '/blog',
