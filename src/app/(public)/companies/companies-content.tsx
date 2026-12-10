@@ -67,7 +67,7 @@ import {
   DollarSign as DollarSignIcon,
   Globe as GlobeIcon,
   Layers as LayersIcon,
-  Eye as EyeIcon,
+  // Eye as EyeIcon, // 🟢 REMOVED
   Percent as PercentIcon,
   Filter,
   ArrowUpRight,
@@ -849,7 +849,7 @@ function CompaniesContent() {
         {stats && showStats && (
           <section className="border-b border-border/40 bg-card/30 backdrop-blur-md">
             <div className="container mx-auto px-4 py-4 max-w-6xl">
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="p-3 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 text-center hover:border-primary/30 transition-all shadow-xs">
                   <div className="text-base font-extrabold text-foreground flex items-center justify-center gap-1.5">
                     <Building2Icon className="h-4 w-4 text-primary" />
@@ -877,13 +877,6 @@ function CompaniesContent() {
                     {stats.totalJobs}
                   </div>
                   <div className="text-[11px] text-muted-foreground font-medium mt-0.5">Open Roles</div>
-                </div>
-                <div className="col-span-2 md:col-span-1 p-3 rounded-xl bg-card/60 backdrop-blur-md border border-border/50 text-center hover:border-purple-500/30 transition-all shadow-xs">
-                  <div className="text-base font-extrabold text-purple-500 flex items-center justify-center gap-1.5">
-                    <EyeIcon className="h-4 w-4" />
-                    {stats.totalViews.toLocaleString()}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground font-medium mt-0.5">Total Views</div>
                 </div>
               </div>
             </div>
