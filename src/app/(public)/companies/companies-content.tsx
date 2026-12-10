@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { ComingSoonWrapper } from '@/components/shared/coming-soon';
 
 import {
+  EyeIcon,
   Building2,
   RotateCcw,
   Sparkles,
