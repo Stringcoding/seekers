@@ -994,10 +994,7 @@ export default async function HomePage({ searchParams }: PageProps) {
           <div className="mb-8 rounded-2xl border border-blue-100 bg-blue-50/20 p-5 shadow-sm sm:p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-blue-600">
-                  <Layers3 className="h-3.5 w-3.5" />
-                  BROWSE BY TYPE
-                </div>
+                
                 <h2 className="mt-2 text-2xl font-black tracking-tight text-gray-900">
                   Latest opportunities
                 </h2>
