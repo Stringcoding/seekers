@@ -546,7 +546,8 @@ function SignInContent() {
               </p>
             )}
           </form>
-
+        </div>
+      </div>
 
       {/* Right Side - Immersive Glassmorphic Branding */}
       <div className="hidden lg:flex flex-1 bg-gradient-to-br from-primary via-primary-700 to-indigo-950 text-white relative overflow-hidden items-center justify-center p-16">
