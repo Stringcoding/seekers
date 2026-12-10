@@ -827,7 +827,7 @@ export default async function HomePage({ searchParams }: PageProps) {
           <span className="text-xs font-medium text-gray-600">
             {stats.new_jobs_today > 0
               ? `${stats.new_jobs_today} new AI opportunities added today`
-              : 'Discover verified AI opportunities'}
+              : 'Discover verified AI Job opportunities'}
           </span>
           <Link href="/jobs" className="hidden text-xs font-bold text-blue-600 hover:underline sm:block">
             Explore
