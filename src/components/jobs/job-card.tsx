@@ -55,6 +55,7 @@ export interface Job {
   salaryType?: 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task';
   postedAt: string;
   postedTime: string;
+  savedAt?: string; // 🟢 ADDED: Saved date tracking
   type: 'contract' | 'full-time' | 'one-time-gig' | 'part-time' | 'freelance';
   category: string[];
   isFeatured?: boolean;
@@ -444,7 +445,6 @@ export const JobCard = ({
     }
   }, [user, job.id, isSaved, isSaving, addSuccess, addError, router, onSave]);
 
-  // 🟢 FIXED: Working Share Button
   const handleShare = async (event: React.MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -471,7 +471,6 @@ export const JobCard = ({
     } catch (error: any) {
       if (error.name !== 'AbortError') {
         console.error('Share error:', error);
-        // Fallback to copy if native share fails
         try {
           await navigator.clipboard.writeText(url);
           addSuccess('Job link copied to clipboard');
@@ -497,7 +496,6 @@ export const JobCard = ({
   };
 
   const ApplyButton = ({ compact = false }: { compact?: boolean }) => {
-    // 🟢 FIXED: Redirects to the job page, no toast
     return (
       <Link
         href={`/jobs/${job.slug}`}
@@ -551,10 +549,22 @@ export const JobCard = ({
                 </span>
                 {job.companyVerified && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
               </div>
-              <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-gray-400">
-                <Clock3 className="h-3 w-3" />
-                {getTimeAgo(job.postedAt)}
-              </p>
+              {/* 🟢 UPDATED: POSTED & SAVED DATES */}
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold text-gray-400">
+                <span className="flex items-center gap-1">
+                  <Clock3 className="h-3 w-3" />
+                  Posted {getTimeAgo(job.postedAt)}
+                </span>
+                {job.savedAt && (
+                  <>
+                    <span className="hidden text-blue-200 sm:inline">•</span>
+                    <span className="flex items-center gap-1 text-blue-500">
+                      <Bookmark className="h-3 w-3" />
+                      Saved {getTimeAgo(job.savedAt)}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
@@ -696,10 +706,23 @@ export const JobCard = ({
                   Verified
                 </span>
               )}
+              
+              {/* 🟢 UPDATED: POSTED & SAVED DATES (LIST VIEW) */}
               <span className="hidden text-blue-200 sm:inline">•</span>
-              <span className="flex items-center gap-1 text-[10px] font-semibold text-gray-400">
-                <Clock3 className="h-3 w-3" />
-                {getTimeAgo(job.postedAt)}
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold text-gray-400">
+                <span className="flex items-center gap-1">
+                  <Clock3 className="h-3 w-3" />
+                  Posted {getTimeAgo(job.postedAt)}
+                </span>
+                {job.savedAt && (
+                  <>
+                    <span className="hidden text-blue-200 sm:inline">•</span>
+                    <span className="flex items-center gap-1 text-blue-500">
+                      <Bookmark className="h-3 w-3" />
+                      Saved {getTimeAgo(job.savedAt)}
+                    </span>
+                  </>
+                )}
               </span>
             </div>
 
