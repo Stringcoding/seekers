@@ -690,8 +690,7 @@ function FullTimeRolesContent() {
           <div className="container mx-auto px-4 relative z-10">
             <div className="max-w-3xl mx-auto text-center">
               <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/25 text-xs font-semibold mb-6 shadow-sm backdrop-blur-xl animate-fade-in">
-                <Sparkles className="h-4 w-4 text-primary animate-pulse" />
-                <span>{jobs.length}+ Verified Full-Time Opportunities</span>
+                
                 {stats?.urgent > 0 && (
                   <Badge className="bg-rose-500/20 text-rose-500 border-rose-500/30 text-[10px] px-2 py-0.5 ml-1">
                     {stats.urgent} urgent
