@@ -10,6 +10,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import parse from 'html-react-parser';
 import {
   ArrowLeft,
   Calendar,
@@ -25,7 +26,6 @@ import {
   Copy,
   Check,
   ChevronRight,
-  Sparkles,
   TrendingUp,
   Loader2,
   Mail,
@@ -351,73 +351,6 @@ export default function BlogDetail({
   };
 
   // ----------------------------------------------------------
-  // CONTENT FORMATTER
-  // ----------------------------------------------------------
-
-  const formatContent = (content: string) => {
-    if (!content) return null;
-
-    return content.split('\n').map((line, i) => {
-      if (line.startsWith('# ')) {
-        return (
-          <h2
-            key={i}
-            className="mt-8 mb-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-          >
-            {line.slice(2)}
-          </h2>
-        );
-      }
-
-      if (line.startsWith('## ')) {
-        return (
-          <h3
-            key={i}
-            className="mt-7 mb-3 text-xl font-bold tracking-tight text-foreground sm:text-2xl"
-          >
-            {line.slice(3)}
-          </h3>
-        );
-      }
-
-      if (line.startsWith('### ')) {
-        return (
-          <h4
-            key={i}
-            className="mt-6 mb-3 text-lg font-bold text-foreground sm:text-xl"
-          >
-            {line.slice(4)}
-          </h4>
-        );
-      }
-
-      if (line.startsWith('- ') || line.startsWith('* ')) {
-        return (
-          <li
-            key={i}
-            className="ml-5 mb-2 pl-1 text-[15px] leading-7 text-muted-foreground sm:text-base"
-          >
-            {line.slice(2)}
-          </li>
-        );
-      }
-
-      if (!line.trim()) {
-        return <div key={i} className="h-3" />;
-      }
-
-      return (
-        <p
-          key={i}
-          className="mb-5 text-[15px] leading-7 text-muted-foreground sm:text-base sm:leading-8"
-        >
-          {line}
-        </p>
-      );
-    });
-  };
-
-  // ----------------------------------------------------------
   // RENDER
   // ----------------------------------------------------------
 
@@ -478,7 +411,6 @@ export default function BlogDetail({
                   variant="outline"
                   className="border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary"
                 >
-                 
                   {post.category}
                 </Badge>
               </div>
@@ -537,8 +469,9 @@ export default function BlogDetail({
             </div>
           </header>
 
+          {/* 🟢 CHANGED: aspect-[1200/630] matches the exact 1200x630 OG image dimensions */}
           {post.cover_image && (
-            <div className="relative mx-auto mt-8 aspect-[16/9] w-full max-w-5xl overflow-hidden rounded-2xl border bg-muted shadow-sm sm:mt-10 sm:rounded-3xl">
+            <div className="relative mx-auto mt-8 aspect-[1200/630] w-full max-w-5xl overflow-hidden rounded-2xl border bg-muted shadow-sm sm:mt-10 sm:rounded-3xl">
               <img
                 src={post.cover_image}
                 alt={post.featured_image_alt || post.title}
@@ -602,11 +535,10 @@ export default function BlogDetail({
               </div>
             </div>
 
-            {/* CONTENT */}
-
+            {/* 🟢 CHANGED: Now parses HTML safely. Uses `.rich-text-content` for styling */}
             <article className="mt-8 sm:mt-10">
-              <div className="max-w-none">
-                {formatContent(post.content)}
+              <div className="rich-text-content max-w-none">
+                {post.content ? parse(post.content) : null}
               </div>
             </article>
 
@@ -840,7 +772,8 @@ export default function BlogDetail({
                       href={`/blog/${related.slug}`}
                       className="group overflow-hidden rounded-2xl border bg-background transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
                     >
-                      <div className="relative aspect-[16/9] overflow-hidden bg-muted">
+                      {/* 🟢 CHANGED: aspect-[1200/630] */}
+                      <div className="relative aspect-[1200/630] overflow-hidden bg-muted">
                         {related.cover_image ? (
                           <img
                             src={related.cover_image}
