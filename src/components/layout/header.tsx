@@ -77,7 +77,7 @@ export const Header = () => {
       description: 'Browse all AI training opportunities',
       badge: null,
     },
-        {    {
+     {
       href: '/one-time-gigs',
       label: 'Gigs',
       icon: <Clock className="h-4 w-4" />,
