@@ -5,7 +5,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   // Header & Hero
-  Sparkles,
   Flame,
   Clock,
   Globe,
@@ -17,7 +16,6 @@ import {
   ChevronDown,
   RotateCcw,
   RefreshCw,
-  Filter,
   
   // Job Card & Listings
   Briefcase,
@@ -26,35 +24,20 @@ import {
   Star,
   Users,
   Award,
-  TrendingUp,
   BadgeCheck,
   
-  // Dialogs & Actions
-  Share2,
-  Copy,
-  Mail,
-  Bell,
-  Gift,
+  // Actions
   ExternalLink,
   Bookmark,
   CheckCircle2,
   Loader2,
   
   // Misc
-  Zap,
   Tag,
-  Check,
-  ChevronUp,
-  ArrowUp,
-  ArrowDown,
   AlertCircle,
-  Info,
-  HelpCircle,
   MapPin,
-  Hash,
 } from 'lucide-react';
 
-import { FaTwitter, FaLinkedin } from 'react-icons/fa';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -78,14 +61,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import { ErrorBoundary } from '@/components/shared/error-boundary';
 
@@ -252,12 +227,7 @@ function FullTimeRolesContent() {
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
   const [isSaving, setIsSaving] = useState(false);
-  const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
-  const [selectedJobForAlert, setSelectedJobForAlert] = useState<Job | null>(null);
-  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
-  const [shareJob, setShareJob] = useState<Job | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [showStats, setShowStats] = useState(true);
   const [selectedSalaryRange, setSelectedSalaryRange] = useState<[number, number]>([0, 250000]);
   const [totalCount, setTotalCount] = useState(0);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
@@ -470,37 +440,6 @@ function FullTimeRolesContent() {
     } catch (error) { console.error('Error applying to job:', error); addError('Failed to open application'); }
   };
 
-  const handleShare = async (job: Job) => {
-    const url = `${window.location.origin}/jobs/${job.slug}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: job.title, text: `Check out this ${job.type} role: ${job.title} at ${job.company}`, url });
-      } else { setShareJob(job); setIsShareDialogOpen(true); }
-    } catch (error: any) {
-      if (error.name !== 'AbortError') {
-        console.error('Error sharing:', error);
-        await navigator.clipboard.writeText(url);
-        addSuccess('Job link copied to clipboard');
-      }
-    }
-  };
-
-  const createJobAlert = async (job: Job) => {
-    if (!user) { addError('Please sign in to create job alerts'); return; }
-    try {
-      const { error } = await supabase.from('job_alerts').insert({
-        user_id: user.id, keywords: [job.title, ...job.category, ...(job.requiredSkills || [])],
-        categories: job.category, countries: job.countries || [], employment_types: [job.type],
-        experience_levels: job.experienceLevel ? [job.experienceLevel] : [],
-        salary_min: job.salaryMin || undefined, salary_max: job.salaryMax || undefined,
-        salary_currency: job.salaryCurrency || 'USD', frequency: 'daily', is_active: true,
-      });
-      if (error) throw error;
-      addSuccess(`Job alert created for "${job.title}"`);
-      setIsAlertDialogOpen(false);
-    } catch (error: any) { console.error('Error creating job alert:', error); addError('Failed to create job alert'); }
-  };
-
   const toggleSaveJob = async (jobId: string) => {
     if (!user) { addError('Please sign in to save jobs'); return; }
     const isSaved = savedJobs.has(jobId);
@@ -593,8 +532,6 @@ function FullTimeRolesContent() {
           <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
           <div className="container mx-auto px-4 relative z-10">
             <div className="max-w-3xl mx-auto text-center">
-             
-
               <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight mb-6 font-heading leading-tight">
                 Full-Time <span className="bg-gradient-to-r from-primary via-primary/80 to-blue-600 bg-clip-text text-transparent">AI Careers</span>
               </h1>
@@ -618,7 +555,7 @@ function FullTimeRolesContent() {
           </div>
         </section>
 
-        {stats && showStats && (
+        {stats && (
           <section className="border-b border-border/40 bg-card/40 backdrop-blur-xl">
             <div className="container mx-auto px-4 py-4">
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 text-center divide-x-0 md:divide-x divide-border/50">
@@ -781,7 +718,7 @@ function FullTimeRolesContent() {
             <div className="grid grid-cols-1 gap-6">
               {jobs.map((job) => (
                 <div key={job.id} className="transition-all duration-300 hover:-translate-y-0.5">
-                  <JobCard job={transformJobForCard(job)} viewMode="list" onSave={() => toggleSaveJob(job.id)} onShare={() => handleShare(job)} onApply={() => handleApply(job)} onAlert={() => { setSelectedJobForAlert(job); setIsAlertDialogOpen(true); }} />
+                  <JobCard job={transformJobForCard(job)} viewMode="list" onSave={() => toggleSaveJob(job.id)} onApply={() => handleApply(job)} />
                 </div>
               ))}
             </div>
@@ -812,35 +749,7 @@ function FullTimeRolesContent() {
               </div>
             </div>
           )}
-
-          <section className="mt-20 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-            <div className="p-6 rounded-2xl bg-card/60 backdrop-blur-xl border border-border/70 text-center hover:border-primary/50 transition-all duration-300 hover:shadow-xl group">
-              <div className="w-12 h-12 rounded-xl bg-primary/15 text-primary flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner"><DollarSign className="h-6 w-6" /></div>
-              <div className="text-3xl font-extrabold tracking-tight font-heading">${stats?.avgSalary?.toLocaleString() || 0}+</div>
-              <div className="text-xs text-muted-foreground mt-1 font-medium">Average Annual Compensation</div>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-card/60 backdrop-blur-xl border border-border/70 text-center hover:border-emerald-500/50 transition-all duration-300 hover:shadow-xl group">
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner"><Users className="h-6 w-6" /></div>
-              <div className="text-3xl font-extrabold tracking-tight font-heading">{stats?.remote || 0}%</div>
-              <div className="text-xs text-muted-foreground mt-1 font-medium">Remote Flexibility</div>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-card/60 backdrop-blur-xl border border-border/70 text-center hover:border-amber-500/50 transition-all duration-300 hover:shadow-xl group">
-              <div className="w-12 h-12 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner"><Building2 className="h-6 w-6" /></div>
-              <div className="text-3xl font-extrabold tracking-tight font-heading">Top Tier</div>
-              <div className="text-xs text-muted-foreground mt-1 font-medium">Vetted AI Enterprises</div>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-card/60 backdrop-blur-xl border border-border/70 text-center hover:border-sky-500/50 transition-all duration-300 hover:shadow-xl group">
-              <div className="w-12 h-12 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300 shadow-inner"><Award className="h-6 w-6" /></div>
-              <div className="text-3xl font-extrabold tracking-tight font-heading">Direct</div>
-              <div className="text-xs text-muted-foreground mt-1 font-medium">Fast-track Applications</div>
-            </div>
-          </section>
         </main>
-
-
 
         {isMobileFilterOpen && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs transition-opacity animate-fade-in" onClick={() => setIsMobileFilterOpen(false)}>
