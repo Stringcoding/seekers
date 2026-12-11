@@ -5,11 +5,77 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
-  Clock, Search, RefreshCw, ChevronDown, Zap, X, SlidersHorizontal,
-  DollarSign, Layers, RotateCcw, CheckCircle2, Globe, Loader2, Star,
-  Flame, Bookmark, Tag, ChevronUp, ExternalLink, Copy, Share2, Mail,
-  Bell, Gift, Building2, Briefcase as BriefcaseIcon, Globe as GlobeIcon,
-  Layers as LayersIcon, DollarSign as DollarSignIcon,
+  Clock,
+  Search,
+  RefreshCw,
+  ChevronDown,
+  Zap,
+  X,
+  SlidersHorizontal,
+  DollarSign,
+  Briefcase,
+  Layers,
+  RotateCcw,
+  CheckCircle2,
+  TrendingUp,
+  Globe,
+  Loader2,
+  Star,
+  Award,
+  Target,
+  Flame,
+  Crown,
+  BadgeCheck,
+  Rocket,
+  Wand2,
+  Sparkle,
+  ZapIcon,
+  Settings,
+  Bookmark,
+  Tag,
+  AlertCircle,
+  HelpCircle,
+  Info,
+  PlusCircle,
+  MinusCircle,
+  ChevronUp,
+  ExternalLink,
+  MoreVertical,
+  Copy,
+  ArrowUp,
+  ArrowDown,
+  TrendingDown,
+  BarChart3,
+  LineChart,
+  PieChart as PieChartIcon,
+  Radar,
+  Activity as ActivityIcon,
+  Calendar as CalendarIcon,
+  Clock as ClockIcon,
+  Users as UsersIcon,
+  Briefcase as BriefcaseIcon,
+  Building2 as Building2Icon,
+  DollarSign as DollarSignIcon,
+  Globe as GlobeIcon,
+  Layers as LayersIcon,
+  Percent as PercentIcon,
+  Filter,
+  ArrowUpRight,
+  CalendarDays,
+  Hourglass,
+  Sparkle as SparkleIcon,
+  Crown as CrownIcon,
+  Flame as FlameIcon,
+  Target as TargetIcon,
+  Award as AwardIcon,
+  Bell,
+  Share2,
+  Mail,
+  Gift,
+  Hash,
+  User,
+  Building2,
+  MapPin,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -22,10 +88,26 @@ import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from '@/components/ui/select';
+// 🟢 FIX: Added TooltipProvider back to the imports
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from '@/components/ui/dialog';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 
@@ -508,8 +590,6 @@ function OneTimeGigsContent() {
     }
   }, [fetchSavedJobs]);
 
-  // ... (rest of the action handlers: trackView, handleApply, handleShare, createJobAlert, toggleSaveJob, toggleFilter, clearFilters, filteredGigs, sortedGigs, activeFiltersCount, transformGigForCard) ...
-
   const trackView = async (gig: OneTimeGig) => {
     if (recentlyViewed.includes(gig.id)) return;
     try {
@@ -861,7 +941,7 @@ function OneTimeGigsContent() {
           )}
         </section>
 
-        {/* ... (Dialogs: Mobile Filter Drawer, Share, Alert) ... */}
+        {/* Mobile Filter Drawer */}
         {isMobileFilterOpen && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end md:hidden animate-in fade-in-50">
             <div className="w-full max-w-xs bg-background h-full shadow-2xl flex flex-col p-6 overflow-y-auto">
