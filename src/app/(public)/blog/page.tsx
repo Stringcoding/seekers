@@ -425,7 +425,7 @@ function BlogContent() {
         <div className="relative mx-auto max-w-6xl px-4 py-9 sm:px-6 sm:py-12 lg:px-8">
           <div className="max-w-3xl">
             <Badge variant="outline" className="mb-4 gap-1.5 rounded-full border-primary/20 bg-primary/[0.07] px-3 py-1 text-primary">
-              <Sparkles className="h-3.5 w-3.5" /> AI Seeker Blog
+               AI Seeker Blog
             </Badge>
             <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
               Insights & Guides for{' '}
