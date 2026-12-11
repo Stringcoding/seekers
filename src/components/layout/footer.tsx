@@ -6,14 +6,11 @@ import Image from 'next/image';
 import {
   ChevronRight,
   Shield,
-  Zap,
   Users,
-  Award,
   BookOpen,
   Briefcase,
-  Heart,
 } from 'lucide-react';
-import { FaGithub, FaSquareXTwitter, FaLinkedinIn, FaYoutube } from 'react-icons/fa6';
+import { FaSquareXTwitter } from 'react-icons/fa6';
 
 export const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -61,12 +58,7 @@ export const Footer = () => {
       icon: <FaSquareXTwitter className="h-4 w-4" />,
       label: 'Twitter/X',
     },
-    
-    
-    
   ];
-
-  
 
   return (
     <footer className="relative bg-background border-t border-border/50 pt-16 pb-8 overflow-hidden">
@@ -98,10 +90,8 @@ export const Footer = () => {
               Connecting remote AI trainers, data annotators, and machine learning engineers with top global platforms and companies.
             </p>
 
-
-
-            {/* Social Links */}
-            <div className="space-y-2 pt-2">
+            {/* Social Links — inline with heading */}
+            <div className="flex items-center gap-3 pt-2">
               <span className="text-xs font-semibold text-foreground uppercase tracking-wider">
                 Connect with us
               </span>
@@ -152,30 +142,21 @@ export const Footer = () => {
 
         {/* Bottom Bar & Legal Details */}
         <div className="pt-8 space-y-4">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>© {currentYear} AI Seeker Inc. All rights reserved.</span>
-              <span className="hidden sm:inline text-border">•</span>
-              <span className="inline-flex items-center gap-1">
-                Made with <Heart className="h-3 w-3 text-red-500 fill-red-500 inline" /> for the global AI talent pool
+          {/* Copyright centered */}
+          <div className="flex flex-col items-center gap-3 text-xs text-muted-foreground">
+            <span>© {currentYear} AI Seeker Inc. All rights reserved.</span>
+            <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-medium text-[11px]">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-            </div>
-
-            <div className="flex items-center gap-4">
-              {/* System Status Indicator */}
-              <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-medium text-[11px]">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-                Systems Operational
-              </div>
+              Systems Operational
             </div>
           </div>
 
-          {/* Platform Disclaimer */}
-          <p className="text-[11px] text-muted-foreground/60 leading-relaxed text-center md:text-left">
-            <strong>Disclaimer:</strong> AI Seeker is an independent job discovery platform connecting professionals with remote artificial intelligence opportunities. We are not directly affiliated with or endorsed by third-party platforms listed unless explicitly stated. All trademarks and logos belong to their respective owners.
+          {/* Disclaimer — improved readability */}
+          <p className="text-xs text-muted-foreground/90 leading-relaxed text-center max-w-4xl mx-auto">
+            <strong className="text-foreground font-semibold">Disclaimer:</strong> AI Seeker is an independent job discovery platform connecting professionals with remote artificial intelligence opportunities. We are not directly affiliated with or endorsed by third-party platforms listed unless explicitly stated. All trademarks and logos belong to their respective owners.
           </p>
         </div>
       </div>
