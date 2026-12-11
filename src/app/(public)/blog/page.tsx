@@ -680,40 +680,7 @@ function BlogContent() {
         )}
       </section>
 
-      {/* SHARE DIALOG */}
-      <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl p-5 sm:p-6">
-          <DialogHeader>
-            <DialogTitle className="text-lg">Share article</DialogTitle>
-            <DialogDescription className="line-clamp-2 text-sm">
-              Share "{selectedPost?.title}" with your network.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="mt-2 space-y-4">
-            <div className="flex gap-2">
-              <Input
-                value={selectedPost ? `${window.location.origin}/blog/${selectedPost.slug}` : ''}
-                readOnly
-                className="h-10 min-w-0 rounded-xl bg-muted/30 text-xs"
-              />
-              <Button variant="outline" size="icon" onClick={handleCopyLink} className="h-10 w-10 shrink-0 rounded-xl">
-                {isCopied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
-              </Button>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <Button variant="outline" className="h-10 gap-1.5 rounded-xl text-xs" onClick={() => window.open(`https://twitter.com/intent/tweet?text=${selectedPost?.title}&url=${window.location.origin}/blog/${selectedPost?.slug}`, '_blank')}>
-                <FaTwitter className="h-3.5 w-3.5" /> Twitter
-              </Button>
-              <Button variant="outline" className="h-10 gap-1.5 rounded-xl text-xs" onClick={() => window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/blog/${selectedPost?.slug}`, '_blank')}>
-                <FaLinkedin className="h-3.5 w-3.5" /> LinkedIn
-              </Button>
-              <Button variant="outline" className="h-10 gap-1.5 rounded-xl text-xs" onClick={() => window.open(`mailto:?subject=${selectedPost?.title}&body=Check out this article: ${window.location.origin}/blog/${selectedPost?.slug}`, '_blank')}>
-                <Mail className="h-3.5 w-3.5" /> Email
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+     
     </div>
   );
 }
