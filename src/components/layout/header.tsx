@@ -21,6 +21,7 @@ import {
   LogOut,
   MapPin,
   Crown,
+  PartyPopper,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/providers/auth-provider';
@@ -73,6 +74,13 @@ export const Header = () => {
       href: '/jobs',
       label: 'Jobs',
       icon: <Briefcase className="h-4 w-4" />,
+      description: 'Browse all AI training opportunities',
+      badge: null,
+    },
+        {
+      href: '/one-time-gigs',
+      label: 'GIG',
+      icon: <PartyPopper className="h-4 w-4" />,
       description: 'Browse all AI training opportunities',
       badge: null,
     },
