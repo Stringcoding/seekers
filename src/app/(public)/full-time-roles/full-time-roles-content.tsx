@@ -1096,49 +1096,8 @@ function FullTimeRolesContent() {
 
         {/* Job Preview Dialog - REMOVED */}
 
-        {/* Share Dialog */}
-        <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-          <DialogContent className="rounded-3xl border border-border/80 bg-card/95 backdrop-blur-2xl shadow-2xl p-6">
-            <DialogHeader className="space-y-1.5">
-              <DialogTitle className="text-lg font-bold font-heading">Share this role</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">Share {shareJob?.title} at {shareJob?.company} with your professional network</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 pt-2">
-              <div className="flex gap-2">
-                <Input value={`${window.location.origin}/jobs/${shareJob?.slug}`} readOnly className="flex-1 rounded-xl h-10 text-xs bg-muted/50 font-mono" />
-                <Button variant="outline" className="rounded-xl h-10 px-4" onClick={async () => { await navigator.clipboard.writeText(`${window.location.origin}/jobs/${shareJob?.slug}`); addSuccess('Link copied to clipboard'); setIsShareDialogOpen(false); }}><Copy className="h-4 w-4" /></Button>
-              </div>
-              <div className="flex gap-2 pt-2">
-                <Button variant="outline" className="flex-1 gap-2 rounded-xl h-10 text-xs bg-background/60" onClick={() => { window.open(`https://twitter.com/intent/tweet?text=Check out this ${shareJob?.type} role: ${shareJob?.title} at ${shareJob?.company}&url=${window.location.origin}/jobs/${shareJob?.slug}`, '_blank'); }}><FaTwitter className="h-4 w-4 text-sky-500" /> Twitter</Button>
-                <Button variant="outline" className="flex-1 gap-2 rounded-xl h-10 text-xs bg-background/60" onClick={() => { window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/jobs/${shareJob?.slug}`, '_blank'); }}><FaLinkedin className="h-4 w-4 text-blue-600" /> LinkedIn</Button>
-                <Button variant="outline" className="flex-1 gap-2 rounded-xl h-10 text-xs bg-background/60" onClick={() => { window.open(`mailto:?subject=${shareJob?.title} at ${shareJob?.company}&body=Check out this job: ${window.location.origin}/jobs/${shareJob?.slug}`, '_blank'); }}><Mail className="h-4 w-4 text-primary" /> Email</Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* Job Alert Dialog */}
-        <Dialog open={isAlertDialogOpen} onOpenChange={setIsAlertDialogOpen}>
-          <DialogContent className="rounded-3xl border border-border/80 bg-card/95 backdrop-blur-2xl shadow-2xl p-6">
-            <DialogHeader className="space-y-1.5">
-              <DialogTitle className="text-lg font-bold font-heading">Create Job Alert</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">Get instant notifications when new roles matching &quot;{selectedJobForAlert?.title}&quot; are published.</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 pt-2">
-              <div className="p-4 bg-muted/40 rounded-2xl border border-border/60">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0"><Bell className="h-5 w-5" /></div>
-                  <div className="overflow-hidden"><p className="font-semibold text-sm truncate">{selectedJobForAlert?.title}</p><p className="text-xs text-muted-foreground truncate">{selectedJobForAlert?.company}</p></div>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">We will send you instant email updates whenever similar full-time opportunities open up.</p>
-            </div>
-            <DialogFooter className="gap-2 pt-4 border-t border-border/60">
-              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)} className="rounded-xl h-10 px-5">Cancel</Button>
-              <Button className="rounded-xl h-10 px-6 font-bold shadow-md" onClick={() => { if (selectedJobForAlert) { createJobAlert(selectedJobForAlert); } }}>Create Alert</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+       
+        
 
         {/* Mobile Filter Drawer */}
         {isMobileFilterOpen && (
