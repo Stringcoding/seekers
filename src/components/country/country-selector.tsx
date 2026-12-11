@@ -536,7 +536,7 @@ export const CountrySelector = ({
         {/* FOOTER */}
         <div className="flex flex-col items-center justify-between gap-2 border-t border-zinc-200/60 bg-white/40 p-2 backdrop-blur-xl dark:border-zinc-800/60 dark:bg-zinc-900/40 sm:flex-row sm:gap-0 sm:p-3.5">
           <div className="flex items-center gap-1 text-center text-[8px] font-semibold text-muted-foreground sm:gap-1.5 sm:text-left sm:text-xs">
-            <Sparkles className="h-3 w-3 text-rose-500 sm:h-3.5 sm:w-3.5" />
+            
             <span>Jobs tailored to location</span>
           </div>
 
