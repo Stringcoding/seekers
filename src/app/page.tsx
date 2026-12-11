@@ -425,7 +425,6 @@ async function JobFeed({
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          {/* 🟢 REMOVED: Live marketplace label */}
           <h2 className="mt-2 text-2xl font-black tracking-[-0.03em] text-gray-900 sm:text-3xl">
             Explore AI opportunities
           </h2>
@@ -688,8 +687,17 @@ export default async function HomePage({ searchParams }: PageProps) {
   };
 
   try {
+    // 🟢 FIXED: Apply country filter to total jobs so "Available Jobs" is dynamic
+    let totalJobsQuery = supabase
+      .from('jobs')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_active', true)
+      .eq('status', 'published');
+
+    totalJobsQuery = applyCountryFilter(totalJobsQuery, userCountryCode);
+    const { count: totalJobsCount } = await totalJobsQuery;
+
     const [
-      totalJobsResult,
       featuredJobsResult,
       urgentJobsResult,
       remoteJobsResult,
@@ -700,7 +708,6 @@ export default async function HomePage({ searchParams }: PageProps) {
       talentPoolResult,
       newJobsResult,
     ] = await Promise.all([
-      supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published'),
       supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published').eq('is_featured', true),
       supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published').eq('is_urgent', true),
       supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('is_active', true).eq('status', 'published').eq('is_remote', true),
@@ -713,18 +720,21 @@ export default async function HomePage({ searchParams }: PageProps) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
-        return supabase
+        let newJobsQuery = supabase
           .from('jobs')
           .select('*', { count: 'exact', head: true })
           .eq('is_active', true)
           .eq('status', 'published')
           .gte('posted_at', today.toISOString());
+        
+        newJobsQuery = applyCountryFilter(newJobsQuery, userCountryCode);
+        return newJobsQuery;
       })(),
     ]);
 
     stats = {
-      total_jobs: totalJobsResult.count || 0,
-      active_jobs: totalJobsResult.count || 0,
+      total_jobs: totalJobsCount || 0,
+      active_jobs: totalJobsCount || 0,
       featured_jobs: featuredJobsResult.count || 0,
       urgent_jobs: urgentJobsResult.count || 0,
       total_companies: companiesResult.count || 0,
