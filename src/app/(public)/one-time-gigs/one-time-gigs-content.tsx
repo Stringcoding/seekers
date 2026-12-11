@@ -942,41 +942,9 @@ function OneTimeGigsContent() {
           </div>
         )}
 
-        <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Share this gig</DialogTitle><DialogDescription>Share {shareGig?.title} at {shareGig?.company} with your network</DialogDescription></DialogHeader>
-            <div className="space-y-4">
-              <div className="flex gap-2">
-                <Input value={`${window.location.origin}/jobs/${shareGig?.slug}`} readOnly className="flex-1" />
-                <Button variant="outline" onClick={async () => { await navigator.clipboard.writeText(`${window.location.origin}/jobs/${shareGig?.slug}`); addSuccess('Link copied to clipboard'); setIsShareDialogOpen(false); }}><Copy className="h-4 w-4" /></Button>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1 gap-2" onClick={() => { window.open(`https://twitter.com/intent/tweet?text=Check out this ${shareGig?.projectType} gig: ${shareGig?.title} at ${shareGig?.company}&url=${window.location.origin}/jobs/${shareGig?.slug}`, '_blank'); }}><Share2 className="h-4 w-4" /> Twitter</Button>
-                <Button variant="outline" className="flex-1 gap-2" onClick={() => { window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/jobs/${shareGig?.slug}`, '_blank'); }}><Share2 className="h-4 w-4" /> LinkedIn</Button>
-                <Button variant="outline" className="flex-1 gap-2" onClick={() => { window.open(`mailto:?subject=${shareGig?.title} at ${shareGig?.company}&body=Check out this gig: ${window.location.origin}/jobs/${shareGig?.slug}`, '_blank'); }}><Mail className="h-4 w-4" /> Email</Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
+        
 
-        <Dialog open={isAlertDialogOpen} onOpenChange={setIsAlertDialogOpen}>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Create Job Alert</DialogTitle><DialogDescription>Get notified when new gigs matching &quot;{selectedGigForAlert?.title}&quot; are posted.</DialogDescription></DialogHeader>
-            <div className="space-y-4">
-              <div className="p-4 bg-muted/30 rounded-lg border border-border/50">
-                <div className="flex items-center gap-3">
-                  <Bell className="h-5 w-5 text-primary" />
-                  <div><p className="font-medium">{selectedGigForAlert?.title}</p><p className="text-sm text-muted-foreground">{selectedGigForAlert?.company}</p></div>
-                </div>
-              </div>
-              <p className="text-sm text-muted-foreground">We&apos;ll send you an email when new gigs match these criteria.</p>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)}>Cancel</Button>
-              <Button onClick={() => { if (selectedGigForAlert) { createJobAlert(selectedGigForAlert); } }}>Create Alert</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        
       </div>
     </TooltipProvider>
   );
