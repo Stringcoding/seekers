@@ -593,12 +593,7 @@ function FullTimeRolesContent() {
           <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none" />
           <div className="container mx-auto px-4 relative z-10">
             <div className="max-w-3xl mx-auto text-center">
-              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/25 text-xs font-semibold mb-6 shadow-sm backdrop-blur-xl animate-fade-in">
-                <Sparkles className="h-4 w-4 text-primary animate-pulse" />
-                <span>{jobs.length}+ Verified Full-Time Opportunities</span>
-                {stats?.urgent > 0 && (<Badge className="bg-rose-500/20 text-rose-500 border-rose-500/30 text-[10px] px-2 py-0.5 ml-1">{stats.urgent} urgent</Badge>)}
-                {stats?.newToday > 0 && (<Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] px-2 py-0.5">+{stats.newToday} today</Badge>)}
-              </div>
+             
 
               <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight mb-6 font-heading leading-tight">
                 Full-Time <span className="bg-gradient-to-r from-primary via-primary/80 to-blue-600 bg-clip-text text-transparent">AI Careers</span>
