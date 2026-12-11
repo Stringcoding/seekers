@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Newspaper,
   MessageCircle,
   NotebookPen,
   LayoutDashboard,
@@ -63,6 +64,11 @@ const NAV_ITEMS: NavEntry[] = [
     label: 'Academy',
     href: '/admin/academy',
     icon: <NotebookPen className="h-4 w-4" />,
+  },
+  {
+    label: 'Blog',
+    href: '/admin/blog',
+    icon: <Newspaper className="h-4 w-4" />,
   },
   {
     label: 'Users',
