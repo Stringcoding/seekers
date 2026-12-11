@@ -8,8 +8,6 @@ import {
   Clock,
   Search,
   RefreshCw,
-  Grid3x3,
-  List,
   ChevronDown,
   Sparkles,
   Zap,
@@ -61,7 +59,6 @@ import {
   DollarSign as DollarSignIcon,
   Globe as GlobeIcon,
   Layers as LayersIcon,
-  Eye as EyeIcon,
   Percent as PercentIcon,
   Filter,
   ArrowUpRight,
@@ -297,13 +294,10 @@ function OneTimeGigsContent() {
   const [stats, setStats] = useState<GigStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [filterOpen, setFilterOpen] = useState(false);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
   const [isSaving, setIsSaving] = useState(false);
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [previewGig, setPreviewGig] = useState<OneTimeGig | null>(null);
   const [isAlertDialogOpen, setIsAlertDialogOpen] = useState(false);
   const [selectedGigForAlert, setSelectedGigForAlert] = useState<OneTimeGig | null>(null);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
@@ -993,7 +987,7 @@ function OneTimeGigsContent() {
           </div>
         </section>
         <section className="container mx-auto px-4 py-8 max-w-6xl">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4">
             {[...Array(6)].map((_, i) => (
               <Skeleton key={i} className="h-64 rounded-2xl" />
             ))}
@@ -1014,21 +1008,6 @@ function OneTimeGigsContent() {
 
           <div className="container relative mx-auto px-4 max-w-6xl">
             <div className="flex flex-col items-start gap-4 max-w-3xl">
-              <Badge variant="outline" className="gap-1.5 py-1.5 px-4 text-sm font-medium rounded-full bg-primary/10 text-primary border-primary/20 backdrop-blur-sm">
-                <Zap className="h-3.5 w-3.5 fill-primary" />
-                <span>Paid Research &amp; AI Training Micro-Tasks</span>
-                {stats && stats.urgentCount > 0 && (
-                  <Badge className="bg-rose-500/20 text-rose-500 border-rose-500/30 text-[9px]">
-                    {stats.urgentCount} urgent
-                  </Badge>
-                )}
-                {stats && stats.newToday > 0 && (
-                  <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[9px]">
-                    +{stats.newToday} new
-                  </Badge>
-                )}
-              </Badge>
-
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight font-heading">
                 One-Time <span className="bg-gradient-to-r from-primary via-indigo-500 to-blue-600 bg-clip-text text-transparent">Gigs &amp; Studies</span>
               </h1>
@@ -1173,29 +1152,6 @@ function OneTimeGigsContent() {
                       <RefreshCw className="h-3.5 w-3.5" />
                     )}
                   </Button>
-
-                  <div className="flex items-center p-1 bg-muted/50 rounded-xl border">
-                    <button
-                      onClick={() => setViewMode('grid')}
-                      className={cn(
-                        'p-1.5 rounded-lg transition-all',
-                        viewMode === 'grid' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                      )}
-                      aria-label="Grid view"
-                    >
-                      <Grid3x3 className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setViewMode('list')}
-                      className={cn(
-                        'p-1.5 rounded-lg transition-all',
-                        viewMode === 'list' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                      )}
-                      aria-label="List view"
-                    >
-                      <List className="h-4 w-4" />
-                    </button>
-                  </div>
 
                   <Select value={sortBy} onValueChange={setSortBy}>
                     <SelectTrigger className="w-[140px] h-10 rounded-xl bg-muted/50 border-muted-foreground/20">
@@ -1492,20 +1448,15 @@ function OneTimeGigsContent() {
           </div>
 
           {sortedGigs.length > 0 ? (
-            <div className={cn('grid gap-4', viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1')}>
+            <div className="grid grid-cols-1 gap-4">
               {sortedGigs.map((gig) => (
                 <JobCard
                   key={gig.id}
                   job={transformGigForCard(gig)}
-                  viewMode={viewMode}
+                  viewMode="list"
                   onSave={() => toggleSaveJob(gig.id)}
                   onShare={() => handleShare(gig)}
                   onApply={() => handleApply(gig)}
-                  onPreview={() => {
-                    setPreviewGig(gig);
-                    setIsPreviewOpen(true);
-                    trackView(gig);
-                  }}
                   onAlert={() => {
                     setSelectedGigForAlert(gig);
                     setIsAlertDialogOpen(true);
@@ -1675,143 +1626,6 @@ function OneTimeGigsContent() {
             </div>
           </div>
         )}
-
-        {/* Gig Preview Dialog */}
-        <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-            {previewGig && (
-              <>
-                <DialogHeader>
-                  <DialogTitle>{previewGig.title}</DialogTitle>
-                  <DialogDescription>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Building2 className="h-4 w-4" />
-                      {previewGig.company}
-                      {previewGig.companyVerified && <BadgeCheck className="h-4 w-4 text-blue-500" />}
-                    </div>
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <p className="text-muted-foreground">Project Type</p>
-                      <p>{previewGig.projectType || 'Not specified'}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Duration</p>
-                      <p>{previewGig.duration || 'Not specified'}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Location</p>
-                      <p>{previewGig.isRemote ? 'Remote' : previewGig.location || 'N/A'}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Payment</p>
-                      <p className="font-medium text-emerald-600 dark:text-emerald-400">{previewGig.salary}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Posted</p>
-                      <p>{previewGig.postedTime}</p>
-                    </div>
-                    {previewGig.estimatedTime && (
-                      <div>
-                        <p className="text-muted-foreground">Est. Time</p>
-                        <p>~{previewGig.estimatedTime} minutes</p>
-                      </div>
-                    )}
-                    {previewGig.description && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">Description</p>
-                        <p className="text-sm line-clamp-3">{previewGig.description}</p>
-                      </div>
-                    )}
-                    {previewGig.countries && previewGig.countries.length > 0 && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">Available In</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {previewGig.countries.map((country) => (
-                            <Badge
-                              key={country}
-                              variant={countryCode && country.toLowerCase() === countryCode.toLowerCase() ? 'default' : 'outline'}
-                            >
-                              {country}
-                              {countryCode && country.toLowerCase() === countryCode.toLowerCase() && (
-                                <CheckCircle2 className="h-3 w-3 ml-1" />
-                              )}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {previewGig.requiredSkills && previewGig.requiredSkills.length > 0 && (
-                      <div className="col-span-2">
-                        <p className="text-muted-foreground">Required Skills</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {previewGig.requiredSkills.map((skill) => (
-                            <Badge key={skill} variant="secondary">
-                              {skill}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {previewGig.referralUrl && (
-                      <div className="col-span-2 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
-                        <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-                          <Gift className="h-4 w-4" />
-                          Applying through this link helps support our platform at no additional cost to you.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex gap-2 pt-4 border-t">
-                    <Button
-                      className="flex-1 gap-2"
-                      onClick={() => {
-                        handleApply(previewGig);
-                        setIsPreviewOpen(false);
-                      }}
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                      Apply Now
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => toggleSaveJob(previewGig.id)}
-                      disabled={isSaving}
-                    >
-                      {savedJobs.has(previewGig.id) ? (
-                        <>
-                          <Bookmark className="h-4 w-4 fill-primary text-primary mr-2" />
-                          Saved
-                        </>
-                      ) : (
-                        <>
-                          <Bookmark className="h-4 w-4 mr-2" />
-                          Save
-                        </>
-                      )}
-                    </Button>
-                    <Button variant="outline" onClick={() => handleShare(previewGig)}>
-                      <Share2 className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setSelectedGigForAlert(previewGig);
-                        setIsAlertDialogOpen(true);
-                        setIsPreviewOpen(false);
-                      }}
-                    >
-                      <Bell className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </>
-            )}
-          </DialogContent>
-        </Dialog>
 
         {/* Share Dialog */}
         <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
