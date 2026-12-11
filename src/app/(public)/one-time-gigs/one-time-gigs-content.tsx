@@ -329,127 +329,148 @@ function OneTimeGigsContent() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [searchQuery]);
 
-  // Fetch gigs
+  // Fetch gigs with Global Shuffle Integration
   const fetchGigs = useCallback(async () => {
     setIsLoading(true);
 
     try {
-      let query = supabase
-        .from('jobs')
-        .select(`
-          id,
-          title,
-          slug,
-          company_id,
-          location,
-          description,
-          salary_min,
-          salary_max,
-          salary_currency,
-          salary_type,
-          posted_at,
-          employment_type,
-          is_featured,
-          is_remote,
-          is_urgent,
-          experience_level,
-          views_count,
-          applications_count,
-          countries,
-          required_skills,
-          referral_url,
-          application_url,
-          expires_at,
-          payment_type,
-          estimated_application_time,
-          project_type,
-          duration,
-          application_deadline,
-          posted_by,
-          reference_id,
-          category,
-          status,
-          companies (
-            id,
-            name,
-            slug,
-            logo_url,
-            is_verified,
-            countries_accepted,
-            referral_program,
-            headquarters,
-            description
-          )
-        `)
-        .eq('project_type', 'one-time')
-        .eq('status', 'published')
-        .eq('is_active', true)
-        .is('deleted_at', null)
-        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-        .order('posted_at', { ascending: false });
+      // 1. Fetch global settings for shuffle
+      const { data: settings } = await supabase
+        .from('site_settings')
+        .select('job_arrangement, shuffle_seed')
+        .eq('id', 1)
+        .single();
 
-      if (debouncedSearch) {
-        const searchTerm = debouncedSearch.trim();
-        query = query.or(
-          `title.ilike.%${searchTerm}%,` +
-          `description.ilike.%${searchTerm}%,` +
-          `companies.name.ilike.%${searchTerm}%,` +
-          `required_skills.cs.{${searchTerm}}`
-        );
-      }
+      const globalArrangement = settings?.job_arrangement || 'latest';
+      const shuffleSeed = settings?.shuffle_seed || 1;
 
-      if (selectedProjectTypes.length > 0) {
-        query = query.in('project_type', selectedProjectTypes);
-      }
-
-      if (selectedExperience.length > 0) {
-        query = query.in('experience_level', selectedExperience);
-      }
-
-      if (isRemoteOnly) query = query.eq('is_remote', true);
-      if (isUrgentOnly) query = query.eq('is_urgent', true);
-      if (isFeaturedOnly) query = query.eq('is_featured', true);
-
-      switch (sortBy) {
-        case 'newest':
-          query = query.order('posted_at', { ascending: false });
-          break;
-        case 'salary-high':
-          query = query.order('salary_max', { ascending: false, nullsFirst: false });
-          break;
-        case 'salary-low':
-          query = query.order('salary_min', { ascending: true, nullsFirst: false });
-          break;
-        case 'popular':
-          query = query.order('views_count', { ascending: false });
-          break;
-        case 'urgent':
-          query = query.order('is_urgent', { ascending: false });
-          break;
-        case 'featured':
-          query = query.order('is_featured', { ascending: false });
-          break;
-        case 'expiring':
-          query = query.order('expires_at', { ascending: true, nullsFirst: false });
-          break;
-        default:
-          query = query.order('posted_at', { ascending: false });
-      }
-
+      // 2. Build RPC parameters
+      const hasFilters = debouncedSearch || selectedCategories.length > 0 || selectedProjectTypes.length > 0 || selectedExperience.length > 0 || selectedDuration.length > 0 || isRemoteOnly || isUrgentOnly || isFeaturedOnly;
+      
+      let jobsList: any[] = [];
+      let count = 0;
+      
       const ITEMS_PER_PAGE = 12;
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
-      const to = from + ITEMS_PER_PAGE - 1;
-      query = query.range(from, to);
 
-      const { data, error, count } = await query;
-      if (error) throw error;
+      if (hasFilters) {
+        // Fallback to standard query if complex filters are applied
+        let query = supabase
+          .from('jobs')
+          .select(`
+            id,
+            title,
+            slug,
+            company_id,
+            location,
+            description,
+            salary_min,
+            salary_max,
+            salary_currency,
+            salary_type,
+            posted_at,
+            employment_type,
+            is_featured,
+            is_remote,
+            is_urgent,
+            experience_level,
+            views_count,
+            applications_count,
+            countries,
+            required_skills,
+            referral_url,
+            application_url,
+            expires_at,
+            payment_type,
+            estimated_application_time,
+            project_type,
+            duration,
+            application_deadline,
+            posted_by,
+            reference_id,
+            category,
+            status,
+            companies (
+              id, name, slug, logo_url, is_verified, countries_accepted, referral_program, headquarters, description
+            )
+          `, { count: 'exact' })
+          .eq('project_type', 'one-time')
+          .eq('status', 'published')
+          .eq('is_active', true)
+          .is('deleted_at', null)
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
-      if (count !== undefined && count !== null) {
-        setTotalCount(count);
+        if (debouncedSearch) {
+          const searchTerm = debouncedSearch.trim();
+          query = query.or(`title.ilike.%${searchTerm}%,description.ilike.%${searchTerm}%,companies.name.ilike.%${searchTerm}%,required_skills.cs.{${searchTerm}}`);
+        }
+        if (selectedProjectTypes.length > 0) query = query.in('project_type', selectedProjectTypes);
+        if (selectedExperience.length > 0) query = query.in('experience_level', selectedExperience);
+        if (isRemoteOnly) query = query.eq('is_remote', true);
+        if (isUrgentOnly) query = query.eq('is_urgent', true);
+        if (isFeaturedOnly) query = query.eq('is_featured', true);
+
+        // Apply sorting
+        switch (sortBy) {
+          case 'salary-high': query = query.order('salary_max', { ascending: false, nullsFirst: false }); break;
+          case 'salary-low': query = query.order('salary_min', { ascending: true, nullsFirst: false }); break;
+          case 'popular': query = query.order('views_count', { ascending: false }); break;
+          case 'urgent': query = query.order('is_urgent', { ascending: false }); break;
+          case 'featured': query = query.order('is_featured', { ascending: false }); break;
+          case 'expiring': query = query.order('expires_at', { ascending: true, nullsFirst: false }); break;
+          default: query = query.order('posted_at', { ascending: false });
+        }
+
+        const to = from + ITEMS_PER_PAGE - 1;
+        const { data, count: totalCount, error } = await query.range(from, to);
+        if (error) throw error;
+        
+        jobsList = data || [];
+        count = totalCount || 0;
+      } else {
+        // 🟢 NEW: Use the RPC for shuffle/sorting when no complex filters are active
+        const { data: rpcData, error: rpcError } = await supabase.rpc('get_sorted_jobs', {
+          p_arrangement: sortBy === 'latest' ? 'latest' : globalArrangement,
+          p_seed: shuffleSeed,
+          p_offset: from,
+          p_limit: ITEMS_PER_PAGE,
+          p_country: countryCode || null,
+          p_category_id: null,
+          p_employment_type: 'one-time-gig', // Force one-time gigs
+          p_remote: isRemoteOnly ? true : null,
+          p_search: null,
+          p_featured: isFeaturedOnly ? true : null,
+        });
+
+        if (rpcError) throw rpcError;
+
+        // Fetch count for pagination
+        const { count: totalCount } = await supabase
+          .from('jobs')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_type', 'one-time')
+          .eq('status', 'published')
+          .eq('is_active', true)
+          .is('deleted_at', null)
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
+        
+        count = totalCount || 0;
+
+        // Fetch companies to attach to jobs
+        const jobIds = rpcData?.map((j: any) => j.id) || [];
+        const { data: companiesData } = await supabase.from('jobs').select('id, companies(id, name, slug, logo_url, is_verified, countries_accepted, referral_program, headquarters, description)').in('id', jobIds);
+        const companyMap = new Map(companiesData?.map((c: any) => [c.id, c.companies]));
+
+        jobsList = (rpcData || []).map((job: any) => ({
+          ...job,
+          companies: companyMap.get(job.id) || null
+        }));
       }
 
+      setTotalCount(count);
+
       const gigsWithDetails = await Promise.all(
-        (data || []).map(async (job: any) => {
+        (jobsList || []).map(async (job: any) => {
           const { data: catData } = await supabase
             .from('job_categories')
             .select(`categories ( name )`)
@@ -458,18 +479,6 @@ function OneTimeGigsContent() {
 
           const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
           const categoryArray = job.category || [];
-
-          const { count: appCount } = await supabase
-            .from('applications')
-            .select('*', { count: 'exact', head: true })
-            .eq('job_id', job.id);
-
-          const { count: viewCount } = await supabase
-            .from('user_activity')
-            .select('*', { count: 'exact', head: true })
-            .eq('entity_id', job.id)
-            .eq('entity_type', 'job')
-            .eq('action_type', 'view');
 
           const company = job.companies || {};
           const postedDate = new Date(job.posted_at);
@@ -539,8 +548,8 @@ function OneTimeGigsContent() {
             isRemote: job.is_remote || false,
             isUrgent: job.is_urgent || false,
             experienceLevel,
-            views: viewCount || 0,
-            applicationCount: appCount || 0,
+            views: job.views_count || 0,
+            applicationCount: job.applications_count || 0,
             description:
               job.description ||
               `Participate in a ${projectType.toLowerCase()} project with ${company.name || 'a leading AI company'}.`,
@@ -563,6 +572,7 @@ function OneTimeGigsContent() {
 
       setGigs(gigsWithDetails);
 
+      // Calculate Stats from the current fetch (Note: this is just for the visible page, ideally you'd run a separate count query for accurate stats)
       const total = gigsWithDetails.length;
       const salaries = gigsWithDetails.map((g) => g.salaryMin).filter((s) => s > 0);
       const avgPayout = salaries.length > 0 ? Math.round(salaries.reduce((a, b) => a + b, 0) / salaries.length) : 0;
@@ -587,7 +597,7 @@ function OneTimeGigsContent() {
       const newToday = gigsWithDetails.filter((g) => new Date(g.postedAt) >= today).length;
 
       setStats({
-        total,
+        total: count,
         avgPayout,
         maxPayout,
         minPayout,
@@ -960,8 +970,8 @@ function OneTimeGigsContent() {
       isRemote: gig.isRemote,
       isUrgent: gig.isUrgent,
       experienceLevel: gig.experienceLevel,
-      views: gig.views,
-      applicationCount: gig.applicationCount,
+      views: undefined, // 🟢 REMOVED: Set to undefined to hide view count
+      applicationCount: undefined, // 🟢 REMOVED: Set to undefined to hide apply count
       requiredSkills: gig.requiredSkills,
       countries: gig.countries,
       referralUrl: gig.referralUrl,
