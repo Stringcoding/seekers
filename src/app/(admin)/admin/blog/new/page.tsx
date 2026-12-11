@@ -1,32 +1,36 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
+import parse from 'html-react-parser';
 import {
   ArrowLeft,
   Save,
   Eye,
-  EyeOff,
-  Plus,
-  X,
   Loader2,
-  Image as ImageIcon,
   Calendar,
-  Tag,
   User,
-  Clock,
   AlertCircle,
-  Check,
-  Upload,
-  FileImage,
-  Trash2,
   Sparkles,
   RefreshCw,
   Globe,
   Info,
-  HelpCircle,
+  X,
+  FileImage,
+  Trash2,
+  Bold,
+  Italic,
+  Underline,
+  Link as LinkIcon,
+  Highlighter,
+  List,
+  Heading1,
+  Heading2,
+  Quote,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -34,14 +38,6 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { cn } from '@/lib/utils/cn';
 import { createClient } from '@/lib/supabase/client';
 import { useToast } from '@/providers/toast-provider';
@@ -55,7 +51,7 @@ import ErrorBoundary from '@/components/shared/error-boundary';
 const supabase = createClient();
 
 // =============================================
-// TYPES
+// TYPES & CONSTANTS
 // =============================================
 
 interface FormData {
@@ -72,11 +68,6 @@ interface FormData {
   published_at: string | null;
 }
 
-interface TagOption {
-  value: string;
-  label: string;
-}
-
 interface BlogCategory {
   id: string;
   name: string;
@@ -84,11 +75,7 @@ interface BlogCategory {
   is_active: boolean;
 }
 
-// =============================================
-// CONSTANTS
-// =============================================
-
-const TAG_OPTIONS: TagOption[] = [
+const TAG_OPTIONS = [
   { value: 'AI Training', label: 'AI Training' },
   { value: 'RLHF', label: 'RLHF' },
   { value: 'Prompt Engineering', label: 'Prompt Engineering' },
@@ -105,14 +92,201 @@ const TAG_OPTIONS: TagOption[] = [
   { value: 'Company Spotlight', label: 'Company Spotlight' },
 ];
 
-// Image upload constants
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 const ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'];
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_TAGS = 10;
 
 // =============================================
-// COMPONENT
+// CUSTOM RICH TEXT EDITOR COMPONENT
+// =============================================
+
+interface RichTextEditorProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  error?: boolean;
+}
+
+const RichTextEditor = ({ value, onChange, placeholder, disabled, error }: RichTextEditorProps) => {
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [isFocused, setIsFocused] = useState(false);
+
+  // Keep contentEditable synced with form state
+  useEffect(() => {
+    if (editorRef.current && editorRef.current.innerHTML !== value) {
+      editorRef.current.innerHTML = value;
+    }
+  }, [value]);
+
+  const handleInput = () => {
+    if (editorRef.current) {
+      const html = editorRef.current.innerHTML;
+      // If empty, send empty string instead of <br> tags
+      onChange(html === '<br>' || html === '<p><br></p>' ? '' : html);
+    }
+  };
+
+  const executeCommand = (command: string, value?: string) => {
+    document.execCommand(command, false, value);
+    editorRef.current?.focus();
+    handleInput();
+  };
+
+  const handleLink = () => {
+    const url = prompt('Enter link URL:');
+    if (url) {
+      // Basic formatting check
+      const formattedUrl = url.startsWith('http') ? url : `https://${url}`;
+      executeCommand('createLink', formattedUrl);
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    e.preventDefault();
+    // Strip formatting on paste for safety and cleanliness
+    const text = e.clipboardData.getData('text/plain');
+    document.execCommand('insertText', false, text);
+  };
+
+  return (
+    <div
+      className={cn(
+        'rounded-xl border overflow-hidden bg-background transition-all duration-200',
+        isFocused ? 'ring-2 ring-primary/50 border-primary' : 'border-border/50',
+        error && 'border-destructive'
+      )}
+    >
+      {/* TOOLBAR */}
+      <div className="flex flex-wrap items-center gap-1 p-2 bg-muted/30 border-b border-border/50 sticky top-0 z-10">
+        <button
+          type="button"
+          onClick={() => executeCommand('bold')}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Bold"
+        >
+          <Bold className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => executeCommand('italic')}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Italic"
+        >
+          <Italic className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => executeCommand('underline')}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Underline"
+        >
+          <Underline className="h-4 w-4" />
+        </button>
+        <div className="w-px h-5 bg-border mx-1" />
+        <button
+          type="button"
+          onClick={() => executeCommand('formatBlock', 'h1')}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Heading 1"
+        >
+          <Heading1 className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => executeCommand('formatBlock', 'h2')}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Heading 2"
+        >
+          <Heading2 className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => executeCommand('formatBlock', 'blockquote')}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Quote"
+        >
+          <Quote className="h-4 w-4" />
+        </button>
+        <div className="w-px h-5 bg-border mx-1" />
+        <button
+          type="button"
+          onClick={() => executeCommand('insertUnorderedList')}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Bullet List"
+        >
+          <List className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={handleLink}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Insert Link"
+        >
+          <LinkIcon className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => executeCommand('hiliteColor', '#fef08a')} // Tailwind yellow-200
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Highlight Text"
+        >
+          <Highlighter className="h-4 w-4" />
+        </button>
+        <div className="w-px h-5 bg-border mx-1" />
+        <button
+          type="button"
+          onClick={() => executeCommand('undo')}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Undo"
+        >
+          <Undo2 className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => executeCommand('redo')}
+          disabled={disabled}
+          className="p-2 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all"
+          title="Redo"
+        >
+          <Redo2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* EDITABLE AREA */}
+      <div
+        ref={editorRef}
+        contentEditable={!disabled}
+        onInput={handleInput}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
+        onPaste={handlePaste}
+        dangerouslySetInnerHTML={{ __html: value }}
+        className={cn(
+          'p-4 min-h-[300px] outline-none prose prose-sm sm:prose-base dark:prose-invert max-w-none',
+          'focus:ring-0 disabled:opacity-50',
+          !value && 'before:content-[attr(data-placeholder)] before:text-muted-foreground before:pointer-events-none'
+        )}
+        data-placeholder={placeholder}
+        style={{ whiteSpace: 'pre-wrap' }}
+      />
+    </div>
+  );
+};
+
+// =============================================
+// MAIN COMPONENT
 // =============================================
 
 function AdminCreateBlogPostContent() {
@@ -139,7 +313,6 @@ function AdminCreateBlogPostContent() {
   const [blogCategories, setBlogCategories] = useState<BlogCategory[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(true);
 
-  const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isGeneratingSlug, setIsGeneratingSlug] = useState(false);
@@ -148,12 +321,11 @@ function AdminCreateBlogPostContent() {
   const [showTagSuggestions, setShowTagSuggestions] = useState(false);
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
-  const [contentLength, setContentLength] = useState(0);
   const [showPreview, setShowPreview] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   // ============================================
-  // FETCH CATEGORIES (Defined with useCallback)
+  // FETCH CATEGORIES
   // ============================================
 
   const fetchCategories = useCallback(async () => {
@@ -175,20 +347,18 @@ function AdminCreateBlogPostContent() {
       if (data && data.length > 0 && !formData.category) {
         setFormData(prev => ({ ...prev, category: data[0].name }));
       }
-
     } catch (error: any) {
       console.error('Error fetching blog categories:', error);
       addError('Failed to load categories');
     } finally {
       setIsLoadingCategories(false);
     }
-  }, [isAdmin, addError, formData.category]);
+  }, [isAdmin, addError]); // Removed formData.category to prevent infinite loop
 
   // ============================================
   // EFFECTS
   // ============================================
 
-  // Check admin access
   useEffect(() => {
     if (!authLoading && !isAdmin) {
       router.push('/');
@@ -196,7 +366,6 @@ function AdminCreateBlogPostContent() {
     }
   }, [user, authLoading, isAdmin, router, addError]);
 
-  // ✅ FIXED: Use ref to track initial load for categories
   const hasLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -207,7 +376,7 @@ function AdminCreateBlogPostContent() {
   }, [isAdmin, fetchCategories]);
 
   // ============================================
-  // GENERATE SLUG
+  // SLUG GENERATION
   // ============================================
 
   const generateSlug = useCallback(() => {
@@ -226,7 +395,6 @@ function AdminCreateBlogPostContent() {
     setIsGeneratingSlug(false);
   }, [formData.title]);
 
-  // Auto-generate slug when title changes (with debounce)
   useEffect(() => {
     if (!formData.slug && formData.title && !isGeneratingSlug) {
       const debounced = setTimeout(() => {
@@ -237,7 +405,7 @@ function AdminCreateBlogPostContent() {
   }, [formData.title, formData.slug, isGeneratingSlug, generateSlug]);
 
   // ============================================
-  // HANDLE FORM CHANGES
+  // FORM HANDLERS
   // ============================================
 
   const handleChange = (
@@ -250,19 +418,18 @@ function AdminCreateBlogPostContent() {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }
 
-    if (name === 'content') {
-      setContentLength(value.length);
-    }
-
-    if (name === 'title') {
-      if (!formData.slug || formData.slug === '') {
-        generateSlug();
-      }
+    if (name === 'title' && (!formData.slug || formData.slug === '')) {
+      generateSlug();
     }
   };
 
+  const handleRichTextChange = (html: string) => {
+    setFormData(prev => ({ ...prev, content: html }));
+    if (errors.content) setErrors(prev => ({ ...prev, content: '' }));
+  };
+
   // ============================================
-  // HANDLE TAG INPUT
+  // TAGS
   // ============================================
 
   const handleTagInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -270,10 +437,7 @@ function AdminCreateBlogPostContent() {
       e.preventDefault();
       const tag = tagInput.trim().toLowerCase();
       if (tag && !formData.tags.includes(tag) && formData.tags.length < MAX_TAGS) {
-        setFormData(prev => ({
-          ...prev,
-          tags: [...prev.tags, tag],
-        }));
+        setFormData(prev => ({ ...prev, tags: [...prev.tags, tag] }));
         setTagInput('');
         setShowTagSuggestions(false);
       }
@@ -282,31 +446,24 @@ function AdminCreateBlogPostContent() {
 
   const addTag = (tag: string) => {
     if (!formData.tags.includes(tag) && formData.tags.length < MAX_TAGS) {
-      setFormData(prev => ({
-        ...prev,
-        tags: [...prev.tags, tag],
-      }));
+      setFormData(prev => ({ ...prev, tags: [...prev.tags, tag] }));
       setTagInput('');
       setShowTagSuggestions(false);
     }
   };
 
   const removeTag = (tagToRemove: string) => {
-    setFormData(prev => ({
-      ...prev,
-      tags: prev.tags.filter(tag => tag !== tagToRemove),
-    }));
+    setFormData(prev => ({ ...prev, tags: prev.tags.filter(tag => tag !== tagToRemove) }));
   };
 
-  const filteredTagSuggestions = TAG_OPTIONS
-    .filter(option =>
+  const filteredTagSuggestions = TAG_OPTIONS.filter(
+    option =>
       option.value.toLowerCase().includes(tagInput.toLowerCase()) &&
       !formData.tags.includes(option.value)
-    )
-    .slice(0, 5);
+  ).slice(0, 5);
 
   // ============================================
-  // HANDLE COVER IMAGE UPLOAD
+  // IMAGE UPLOAD
   // ============================================
 
   const handleCoverImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -337,9 +494,7 @@ function AdminCreateBlogPostContent() {
 
     setCoverImageFile(sanitizedFile);
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setCoverImagePreview(reader.result as string);
-    };
+    reader.onloadend = () => setCoverImagePreview(reader.result as string);
     reader.readAsDataURL(sanitizedFile);
   };
 
@@ -347,21 +502,17 @@ function AdminCreateBlogPostContent() {
     setCoverImageFile(null);
     setCoverImagePreview(null);
     setFormData(prev => ({ ...prev, cover_image: null }));
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   // ============================================
-  // VALIDATE FORM
+  // VALIDATION
   // ============================================
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
-    if (!formData.title.trim()) {
-      newErrors.title = 'Title is required';
-    }
+    if (!formData.title.trim()) newErrors.title = 'Title is required';
     if (!formData.slug.trim()) {
       newErrors.slug = 'Slug is required';
     } else if (!/^[a-z0-9-]+$/.test(formData.slug)) {
@@ -372,14 +523,16 @@ function AdminCreateBlogPostContent() {
     } else if (formData.excerpt.length < 50) {
       newErrors.excerpt = 'Excerpt should be at least 50 characters';
     }
-    if (!formData.content.trim()) {
+    
+    // Strip HTML tags for content length validation
+    const strippedContent = formData.content.replace(/<[^>]*>?/gm, '').trim();
+    if (!strippedContent) {
       newErrors.content = 'Content is required';
-    } else if (formData.content.length < 100) {
+    } else if (strippedContent.length < 100) {
       newErrors.content = 'Content should be at least 100 characters';
     }
-    if (!formData.category) {
-      newErrors.category = 'Please select a category';
-    }
+    
+    if (!formData.category) newErrors.category = 'Please select a category';
     if (formData.meta_description.length > 160) {
       newErrors.meta_description = 'Meta description must be less than 160 characters';
     }
@@ -393,16 +546,8 @@ function AdminCreateBlogPostContent() {
   // ============================================
 
   const savePost = async (publish: boolean = false) => {
-    if (!user?.id) {
-      addError('You must be logged in to create a post.');
-      return;
-    }
-
-    if (!isAdmin) {
-      addError('You do not have permission to create posts.');
-      return;
-    }
-
+    if (!user?.id) return addError('You must be logged in to create a post.');
+    if (!isAdmin) return addError('You do not have permission to create posts.');
     if (!validateForm()) return;
 
     setIsSaving(true);
@@ -425,9 +570,7 @@ function AdminCreateBlogPostContent() {
 
         if (uploadError) throw uploadError;
 
-        const { data: urlData } = supabase.storage
-          .from('blog-images')
-          .getPublicUrl(filePath);
+        const { data: urlData } = supabase.storage.from('blog-images').getPublicUrl(filePath);
         coverImageUrl = urlData.publicUrl;
         setIsUploadingImage(false);
       }
@@ -440,9 +583,7 @@ function AdminCreateBlogPostContent() {
 
       if (existingPost) {
         addError('A post with this slug already exists. Please change the slug.');
-        if (uploadedFilePath) {
-          await supabase.storage.from('blog-images').remove([uploadedFilePath]);
-        }
+        if (uploadedFilePath) await supabase.storage.from('blog-images').remove([uploadedFilePath]);
         setIsSaving(false);
         setIsPublishing(false);
         return;
@@ -452,7 +593,7 @@ function AdminCreateBlogPostContent() {
         title: formData.title,
         slug: formData.slug,
         excerpt: formData.excerpt,
-        content: formData.content,
+        content: formData.content, // Stores HTML
         cover_image: coverImageUrl,
         tags: formData.tags,
         category: formData.category,
@@ -463,33 +604,19 @@ function AdminCreateBlogPostContent() {
         published_at: publish ? new Date().toISOString() : null,
       };
 
-      const { data, error } = await supabase
-        .from('blog_posts')
-        .insert(postData)
-        .select()
-        .single();
+      const { error } = await supabase.from('blog_posts').insert(postData).select().single();
 
       if (error) {
-        if (uploadedFilePath) {
-          await supabase.storage.from('blog-images').remove([uploadedFilePath]);
-        }
+        if (uploadedFilePath) await supabase.storage.from('blog-images').remove([uploadedFilePath]);
         throw error;
       }
 
-      addSuccess(
-        publish
-          ? `Post published successfully! View it at /blog/${formData.slug}`
-          : 'Post saved as draft successfully!'
-      );
-
+      addSuccess(publish ? 'Post published successfully!' : 'Post saved as draft!');
       router.push('/admin/blog');
-
     } catch (error: any) {
       console.error('Error saving post:', error);
       addError(error.message || 'Failed to save post');
-      if (uploadedFilePath) {
-        await supabase.storage.from('blog-images').remove([uploadedFilePath]);
-      }
+      if (uploadedFilePath) await supabase.storage.from('blog-images').remove([uploadedFilePath]);
     } finally {
       setIsSaving(false);
       setIsPublishing(false);
@@ -498,7 +625,7 @@ function AdminCreateBlogPostContent() {
   };
 
   // ============================================
-  // LOADING STATE
+  // RENDER
   // ============================================
 
   if (authLoading || isLoadingCategories) {
@@ -518,13 +645,7 @@ function AdminCreateBlogPostContent() {
     );
   }
 
-  if (!isAdmin) {
-    return null;
-  }
-
-  // ============================================
-  // MAIN RENDER
-  // ============================================
+  if (!isAdmin) return null;
 
   const isFormDisabled = isUploadingImage || isSaving || isPublishing;
 
@@ -570,11 +691,7 @@ function AdminCreateBlogPostContent() {
             )}
             Save Draft
           </Button>
-          <Button
-            onClick={() => savePost(true)}
-            disabled={isFormDisabled}
-            className="gap-2"
-          >
+          <Button onClick={() => savePost(true)} disabled={isFormDisabled} className="gap-2">
             {isPublishing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -588,10 +705,10 @@ function AdminCreateBlogPostContent() {
       {/* Main Form */}
       {showPreview ? (
         <Card className="p-6 bg-background/60 backdrop-blur-xl border border-border/50">
-          <div className="prose prose-sm sm:prose-base max-w-none">
+          <div className="prose prose-sm sm:prose-base max-w-none dark:prose-invert">
             <h1>{formData.title || 'Untitled Post'}</h1>
             {coverImagePreview && (
-              <div className="relative w-full h-64 rounded-xl overflow-hidden">
+              <div className="relative w-full h-64 rounded-xl overflow-hidden my-4">
                 <Image
                   src={coverImagePreview}
                   alt={formData.title || 'Cover image'}
@@ -600,13 +717,21 @@ function AdminCreateBlogPostContent() {
                 />
               </div>
             )}
-            <div className="flex gap-4 text-sm text-muted-foreground">
+            <div className="flex gap-4 text-sm text-muted-foreground mb-4">
               <span>By {user?.email?.split('@')[0] || 'Admin'}</span>
               <span>{formData.read_time || 5} min read</span>
               {formData.category && <span>Category: {formData.category}</span>}
             </div>
-            <p className="text-lg font-medium">{formData.excerpt}</p>
-            <div className="whitespace-pre-wrap">{formData.content || 'No content yet...'}</div>
+            <p className="text-lg font-medium leading-relaxed">{formData.excerpt}</p>
+            <hr />
+            {/* RENDER HTML PREVIEW */}
+            <div className="rich-text-preview">
+              {formData.content ? (
+                parse(formData.content)
+              ) : (
+                <p className="text-muted-foreground italic">No content yet...</p>
+              )}
+            </div>
           </div>
         </Card>
       ) : (
@@ -624,7 +749,7 @@ function AdminCreateBlogPostContent() {
                 value={formData.title}
                 onChange={handleChange}
                 disabled={isFormDisabled}
-                className={cn(errors.title && 'border-destructive')}
+                className={cn('text-lg font-medium', errors.title && 'border-destructive')}
               />
               {errors.title && (
                 <p className="text-xs text-destructive mt-1 flex items-center gap-1">
@@ -700,34 +825,31 @@ function AdminCreateBlogPostContent() {
               )}
             </Card>
 
-            {/* Content */}
+            {/* Rich Content Editor */}
             <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-sm font-semibold">
                   Content <span className="text-destructive">*</span>
                 </label>
                 <span className="text-xs text-muted-foreground">
-                  {contentLength} characters
+                  {formData.content.replace(/<[^>]*>?/gm, '').length} characters
                 </span>
               </div>
-              <Textarea
-                name="content"
-                placeholder="Write your post content here. Use # for headings..."
+              
+              <RichTextEditor
                 value={formData.content}
-                onChange={handleChange}
-                rows={12}
+                onChange={handleRichTextChange}
+                placeholder="Write your amazing post here. Select text to add formatting..."
                 disabled={isFormDisabled}
-                className={cn('resize-none font-mono text-sm', errors.content && 'border-destructive')}
+                error={!!errors.content}
               />
+
               {errors.content && (
-                <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                <p className="text-xs text-destructive mt-2 flex items-center gap-1">
                   <AlertCircle className="h-3 w-3" />
                   {errors.content}
                 </p>
               )}
-              <div className="mt-2 text-xs text-muted-foreground">
-                <span className="font-medium">Tip:</span> Use # for headings, ## for subheadings, and - for lists.
-              </div>
             </Card>
 
             {/* Tags */}
@@ -777,9 +899,6 @@ function AdminCreateBlogPostContent() {
                   </div>
                 )}
               </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {formData.tags.length}/{MAX_TAGS} tags used
-              </div>
             </Card>
           </div>
 
@@ -789,7 +908,6 @@ function AdminCreateBlogPostContent() {
             <Card className="p-4 bg-background/60 backdrop-blur-xl border border-border/50">
               <h3 className="font-semibold text-sm mb-3">Publish Settings</h3>
               <div className="space-y-3">
-                {/* Status */}
                 <div>
                   <label className="text-xs font-medium text-muted-foreground block mb-1">
                     Status
@@ -812,7 +930,6 @@ function AdminCreateBlogPostContent() {
                   </select>
                 </div>
 
-                {/* Category dropdown from database */}
                 <div>
                   <label className="text-xs font-medium text-muted-foreground block mb-1">
                     Category <span className="text-destructive">*</span>
@@ -838,12 +955,6 @@ function AdminCreateBlogPostContent() {
                     <p className="text-xs text-destructive mt-1 flex items-center gap-1">
                       <AlertCircle className="h-3 w-3" />
                       {errors.category}
-                    </p>
-                  )}
-                  {blogCategories.length === 0 && (
-                    <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
-                      <AlertCircle className="h-3 w-3" />
-                      No categories found. Please create a category first.
                     </p>
                   )}
                 </div>
@@ -916,12 +1027,6 @@ function AdminCreateBlogPostContent() {
                   </div>
                 )}
               </div>
-              {isUploadingImage && (
-                <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Uploading image...
-                </div>
-              )}
             </Card>
 
             {/* SEO */}
@@ -946,9 +1051,6 @@ function AdminCreateBlogPostContent() {
                   />
                   <div className="flex justify-between text-xs text-muted-foreground mt-1">
                     <span>{formData.meta_description.length} / 160 characters</span>
-                    {errors.meta_description && (
-                      <span className="text-destructive">{errors.meta_description}</span>
-                    )}
                   </div>
                 </div>
                 <div className="text-xs text-muted-foreground bg-muted/30 p-2 rounded-lg">
@@ -973,13 +1075,6 @@ function AdminCreateBlogPostContent() {
               <span>Published: {new Date(formData.published_at).toLocaleDateString()}</span>
             </>
           )}
-          {isUploadingImage && (
-            <>
-              <span className="w-px h-4 bg-border" />
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Uploading image...</span>
-            </>
-          )}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -996,11 +1091,7 @@ function AdminCreateBlogPostContent() {
             )}
             Save Draft
           </Button>
-          <Button
-            onClick={() => savePost(true)}
-            disabled={isFormDisabled}
-            className="gap-2"
-          >
+          <Button onClick={() => savePost(true)} disabled={isFormDisabled} className="gap-2">
             {isPublishing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
