@@ -5,78 +5,11 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
-  Clock,
-  Search,
-  RefreshCw,
-  ChevronDown,
-  Sparkles,
-  Zap,
-  X,
-  SlidersHorizontal,
-  DollarSign,
-  Briefcase,
-  Layers,
-  RotateCcw,
-  CheckCircle2,
-  TrendingUp,
-  Globe,
-  Loader2,
-  Star,
-  Award,
-  Target,
-  Flame,
-  Crown,
-  BadgeCheck,
-  Rocket,
-  Wand2,
-  Sparkle,
-  ZapIcon,
-  Settings,
-  Bookmark,
-  Tag,
-  AlertCircle,
-  HelpCircle,
-  Info,
-  PlusCircle,
-  MinusCircle,
-  ChevronUp,
-  ExternalLink,
-  MoreVertical,
-  Copy,
-  ArrowUp,
-  ArrowDown,
-  TrendingDown,
-  BarChart3,
-  LineChart,
-  PieChart as PieChartIcon,
-  Radar,
-  Activity as ActivityIcon,
-  Calendar as CalendarIcon,
-  Clock as ClockIcon,
-  Users as UsersIcon,
-  Briefcase as BriefcaseIcon,
-  Building2 as Building2Icon,
-  DollarSign as DollarSignIcon,
-  Globe as GlobeIcon,
-  Layers as LayersIcon,
-  Percent as PercentIcon,
-  Filter,
-  ArrowUpRight,
-  CalendarDays,
-  Hourglass,
-  Sparkle as SparkleIcon,
-  Crown as CrownIcon,
-  Flame as FlameIcon,
-  Target as TargetIcon,
-  Award as AwardIcon,
-  Bell,
-  Share2,
-  Mail,
-  Gift,
-  Hash,
-  User,
-  Building2,
-  MapPin,
+  Clock, Search, RefreshCw, ChevronDown, Zap, X, SlidersHorizontal,
+  DollarSign, Layers, RotateCcw, CheckCircle2, Globe, Loader2, Star,
+  Flame, Bookmark, Tag, ChevronUp, ExternalLink, Copy, Share2, Mail,
+  Bell, Gift, Building2, Briefcase as BriefcaseIcon, Globe as GlobeIcon,
+  Layers as LayersIcon, DollarSign as DollarSignIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -89,25 +22,10 @@ import { useToast } from '@/providers/toast-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useCountry } from '@/providers/country-provider';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 
@@ -269,6 +187,19 @@ const formatSalaryDisplay = (min: number | null, max: number | null, currency: s
 };
 
 // =============================================
+// LOCAL SEEDED SHUFFLE
+// =============================================
+
+function seededHash(value: string, seed: number): number {
+  let hash = (2166136261 ^ seed) >>> 0;
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+// =============================================
 // CONTENT COMPONENT
 // =============================================
 
@@ -329,7 +260,7 @@ function OneTimeGigsContent() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [searchQuery]);
 
-  // Fetch gigs with Global Shuffle Integration
+  // Fetch gigs
   const fetchGigs = useCallback(async () => {
     setIsLoading(true);
 
@@ -344,133 +275,91 @@ function OneTimeGigsContent() {
       const globalArrangement = settings?.job_arrangement || 'latest';
       const shuffleSeed = settings?.shuffle_seed || 1;
 
-      // 2. Build RPC parameters
-      const hasFilters = debouncedSearch || selectedCategories.length > 0 || selectedProjectTypes.length > 0 || selectedExperience.length > 0 || selectedDuration.length > 0 || isRemoteOnly || isUrgentOnly || isFeaturedOnly;
-      
-      let jobsList: any[] = [];
-      let count = 0;
-      
-      const ITEMS_PER_PAGE = 12;
-      const from = (currentPage - 1) * ITEMS_PER_PAGE;
+      // 2. Build Query
+      let query = supabase
+        .from('jobs')
+        .select(`
+          id,
+          title,
+          slug,
+          company_id,
+          location,
+          description,
+          salary_min,
+          salary_max,
+          salary_currency,
+          salary_type,
+          posted_at,
+          employment_type,
+          is_featured,
+          is_remote,
+          is_urgent,
+          experience_level,
+          views_count,
+          applications_count,
+          countries,
+          required_skills,
+          referral_url,
+          application_url,
+          expires_at,
+          payment_type,
+          estimated_application_time,
+          project_type,
+          duration,
+          application_deadline,
+          posted_by,
+          reference_id,
+          category,
+          status,
+          companies (
+            id, name, slug, logo_url, is_verified, countries_accepted, referral_program, headquarters, description
+          )
+        `, { count: 'exact' })
+        .eq('project_type', 'one-time')
+        .eq('status', 'published')
+        .eq('is_active', true)
+        .is('deleted_at', null)
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
 
-      if (hasFilters) {
-        // Fallback to standard query if complex filters are applied
-        let query = supabase
-          .from('jobs')
-          .select(`
-            id,
-            title,
-            slug,
-            company_id,
-            location,
-            description,
-            salary_min,
-            salary_max,
-            salary_currency,
-            salary_type,
-            posted_at,
-            employment_type,
-            is_featured,
-            is_remote,
-            is_urgent,
-            experience_level,
-            views_count,
-            applications_count,
-            countries,
-            required_skills,
-            referral_url,
-            application_url,
-            expires_at,
-            payment_type,
-            estimated_application_time,
-            project_type,
-            duration,
-            application_deadline,
-            posted_by,
-            reference_id,
-            category,
-            status,
-            companies (
-              id, name, slug, logo_url, is_verified, countries_accepted, referral_program, headquarters, description
-            )
-          `, { count: 'exact' })
-          .eq('project_type', 'one-time')
-          .eq('status', 'published')
-          .eq('is_active', true)
-          .is('deleted_at', null)
-          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
+      if (debouncedSearch) {
+        const searchTerm = debouncedSearch.trim();
+        query = query.or(`title.ilike.%${searchTerm}%,description.ilike.%${searchTerm}%,companies.name.ilike.%${searchTerm}%,required_skills.cs.{${searchTerm}}`);
+      }
+      if (selectedProjectTypes.length > 0) query = query.in('project_type', selectedProjectTypes);
+      if (selectedExperience.length > 0) query = query.in('experience_level', selectedExperience);
+      if (isRemoteOnly) query = query.eq('is_remote', true);
+      if (isUrgentOnly) query = query.eq('is_urgent', true);
+      if (isFeaturedOnly) query = query.eq('is_featured', true);
 
-        if (debouncedSearch) {
-          const searchTerm = debouncedSearch.trim();
-          query = query.or(`title.ilike.%${searchTerm}%,description.ilike.%${searchTerm}%,companies.name.ilike.%${searchTerm}%,required_skills.cs.{${searchTerm}}`);
-        }
-        if (selectedProjectTypes.length > 0) query = query.in('project_type', selectedProjectTypes);
-        if (selectedExperience.length > 0) query = query.in('experience_level', selectedExperience);
-        if (isRemoteOnly) query = query.eq('is_remote', true);
-        if (isUrgentOnly) query = query.eq('is_urgent', true);
-        if (isFeaturedOnly) query = query.eq('is_featured', true);
+      // Apply local sorting (We fetch ALL matching gigs to shuffle/paginate locally)
+      // If there are too many gigs, you'd want to do this in Postgres, but for gigs it's usually small enough.
+      const { data, count, error } = await query;
+      if (error) throw error;
 
-        // Apply sorting
-        switch (sortBy) {
-          case 'salary-high': query = query.order('salary_max', { ascending: false, nullsFirst: false }); break;
-          case 'salary-low': query = query.order('salary_min', { ascending: true, nullsFirst: false }); break;
-          case 'popular': query = query.order('views_count', { ascending: false }); break;
-          case 'urgent': query = query.order('is_urgent', { ascending: false }); break;
-          case 'featured': query = query.order('is_featured', { ascending: false }); break;
-          case 'expiring': query = query.order('expires_at', { ascending: true, nullsFirst: false }); break;
-          default: query = query.order('posted_at', { ascending: false });
-        }
+      let jobsList = data || [];
+      setTotalCount(count || 0);
 
-        const to = from + ITEMS_PER_PAGE - 1;
-        const { data, count: totalCount, error } = await query.range(from, to);
-        if (error) throw error;
-        
-        jobsList = data || [];
-        count = totalCount || 0;
+      // 3. Apply Local Shuffle/Sort
+      if (globalArrangement === 'random') {
+        jobsList.sort((a, b) => seededHash(a.id, shuffleSeed) - seededHash(b.id, shuffleSeed));
       } else {
-        // 🟢 NEW: Use the RPC for shuffle/sorting when no complex filters are active
-        const { data: rpcData, error: rpcError } = await supabase.rpc('get_sorted_jobs', {
-          p_arrangement: sortBy === 'latest' ? 'latest' : globalArrangement,
-          p_seed: shuffleSeed,
-          p_offset: from,
-          p_limit: ITEMS_PER_PAGE,
-          p_country: countryCode || null,
-          p_category_id: null,
-          p_employment_type: 'one-time-gig', // Force one-time gigs
-          p_remote: isRemoteOnly ? true : null,
-          p_search: null,
-          p_featured: isFeaturedOnly ? true : null,
-        });
-
-        if (rpcError) throw rpcError;
-
-        // Fetch count for pagination
-        const { count: totalCount } = await supabase
-          .from('jobs')
-          .select('*', { count: 'exact', head: true })
-          .eq('project_type', 'one-time')
-          .eq('status', 'published')
-          .eq('is_active', true)
-          .is('deleted_at', null)
-          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
-        
-        count = totalCount || 0;
-
-        // Fetch companies to attach to jobs
-        const jobIds = rpcData?.map((j: any) => j.id) || [];
-        const { data: companiesData } = await supabase.from('jobs').select('id, companies(id, name, slug, logo_url, is_verified, countries_accepted, referral_program, headquarters, description)').in('id', jobIds);
-        const companyMap = new Map(companiesData?.map((c: any) => [c.id, c.companies]));
-
-        jobsList = (rpcData || []).map((job: any) => ({
-          ...job,
-          companies: companyMap.get(job.id) || null
-        }));
+        switch (sortBy) {
+          case 'salary-high': jobsList.sort((a, b) => (b.salary_max || 0) - (a.salary_max || 0)); break;
+          case 'salary-low': jobsList.sort((a, b) => (a.salary_min || 0) - (b.salary_min || 0)); break;
+          case 'popular': jobsList.sort((a, b) => (b.views_count || 0) - (a.views_count || 0)); break;
+          case 'urgent': jobsList.sort((a, b) => (b.is_urgent ? 1 : 0) - (a.is_urgent ? 1 : 0)); break;
+          case 'featured': jobsList.sort((a, b) => (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0)); break;
+          case 'expiring': jobsList.sort((a, b) => new Date(a.expires_at || Infinity).getTime() - new Date(b.expires_at || Infinity).getTime()); break;
+          default: jobsList.sort((a, b) => new Date(b.posted_at).getTime() - new Date(a.posted_at).getTime());
+        }
       }
 
-      setTotalCount(count);
+      // Apply Pagination
+      const from = (currentPage - 1) * 12;
+      const paginatedJobs = jobsList.slice(from, from + 12);
 
       const gigsWithDetails = await Promise.all(
-        (jobsList || []).map(async (job: any) => {
+        paginatedJobs.map(async (job: any) => {
           const { data: catData } = await supabase
             .from('job_categories')
             .select(`categories ( name )`)
@@ -479,50 +368,28 @@ function OneTimeGigsContent() {
 
           const categories = catData?.map((item: any) => item.categories?.name).filter(Boolean) || [];
           const categoryArray = job.category || [];
-
           const company = job.companies || {};
+
           const postedDate = new Date(job.posted_at);
           const now = new Date();
-          const diffMs = now.getTime() - postedDate.getTime();
-          const diffMins = Math.floor(diffMs / 60000);
+          const diffMins = Math.floor((now.getTime() - postedDate.getTime()) / 60000);
           let postedTime = 'Just now';
           if (diffMins >= 60) {
             const hours = Math.floor(diffMins / 60);
             postedTime = `${hours}h ago`;
-            if (hours >= 24) {
-              const days = Math.floor(hours / 24);
-              postedTime = `${days}d ago`;
-            }
+            if (hours >= 24) postedTime = `${Math.floor(hours / 24)}d ago`;
           } else if (diffMins > 0) {
             postedTime = `${diffMins}m ago`;
           }
 
-          const salaryDisplay = formatSalaryDisplay(
-            job.salary_min,
-            job.salary_max,
-            job.salary_currency || '$',
-            job.salary_type || 'per-project'
-          );
-
+          const salaryDisplay = formatSalaryDisplay(job.salary_min, job.salary_max, job.salary_currency || '$', job.salary_type);
           const projectType = job.project_type || 'Project';
-          const duration = job.duration || 'Not specified';
-
-          const expMap: Record<string, 'entry' | 'mid' | 'senior' | 'lead' | 'director' | undefined> = {
-            entry: 'entry',
-            mid: 'mid',
-            senior: 'senior',
-            lead: 'lead',
-            director: 'director',
-          };
-
+          
+          const expMap: Record<string, any> = { entry: 'entry', mid: 'mid', senior: 'senior', lead: 'lead', director: 'director' };
           const experienceLevel = job.experience_level ? expMap[job.experience_level] : undefined;
 
           const isAvailableInCountry = countryCode
-            ? job.countries?.some(
-                (c: string) =>
-                  c.toLowerCase() === countryCode.toLowerCase() ||
-                  c.toLowerCase().includes(countryCode.toLowerCase()),
-              ) || false
+            ? job.countries?.some((c: string) => c.toLowerCase() === countryCode.toLowerCase()) || false
             : false;
 
           return {
@@ -550,10 +417,8 @@ function OneTimeGigsContent() {
             experienceLevel,
             views: job.views_count || 0,
             applicationCount: job.applications_count || 0,
-            description:
-              job.description ||
-              `Participate in a ${projectType.toLowerCase()} project with ${company.name || 'a leading AI company'}.`,
-            duration,
+            description: job.description || `Participate in a ${projectType.toLowerCase()} project.`,
+            duration: job.duration || 'Not specified',
             projectType,
             requiredSkills: job.required_skills || [],
             countries: job.countries || [],
@@ -567,49 +432,43 @@ function OneTimeGigsContent() {
             referenceId: job.reference_id,
             isAvailableInCountry,
           };
-        }),
+        })
       );
 
       setGigs(gigsWithDetails);
 
-      // Calculate Stats from the current fetch (Note: this is just for the visible page, ideally you'd run a separate count query for accurate stats)
-      const total = gigsWithDetails.length;
-      const salaries = gigsWithDetails.map((g) => g.salaryMin).filter((s) => s > 0);
+      // 4. Stats Calculation (Using the full `jobsList` for accurate stats)
+      const salaries = jobsList.map((j) => j.salary_min || 0).filter((s) => s > 0);
       const avgPayout = salaries.length > 0 ? Math.round(salaries.reduce((a, b) => a + b, 0) / salaries.length) : 0;
-      const maxPayout = salaries.length > 0 ? Math.max(...salaries) : 0;
-      const minPayout = salaries.length > 0 ? Math.min(...salaries) : 0;
-      const uniqueTypes = new Set(gigsWithDetails.map((g) => g.projectType)).size;
-      const remoteCount = gigsWithDetails.filter((g) => g.isRemote).length;
-      const featuredCount = gigsWithDetails.filter((g) => g.isFeatured).length;
-      const urgentCount = gigsWithDetails.filter((g) => g.isUrgent).length;
-      const totalViews = gigsWithDetails.reduce((sum, g) => sum + g.views, 0);
-      const totalApplications = gigsWithDetails.reduce((sum, g) => sum + g.applicationCount, 0);
-
+      const uniqueTypes = new Set(jobsList.map((j) => j.project_type)).size;
+      const remoteCount = jobsList.filter((j) => j.is_remote).length;
+      
       const now = new Date();
-      const expiringSoon = gigsWithDetails.filter((g) => {
-        if (!g.expiresAt) return false;
-        const diff = Math.floor((new Date(g.expiresAt).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      const expiringSoon = jobsList.filter((j) => {
+        if (!j.expires_at) return false;
+        const diff = Math.floor((new Date(j.expires_at).getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
         return diff <= 7 && diff >= 0;
       }).length;
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const newToday = gigsWithDetails.filter((g) => new Date(g.postedAt) >= today).length;
+      const newToday = jobsList.filter((j) => new Date(j.posted_at) >= today).length;
 
       setStats({
-        total: count,
+        total: count || 0,
         avgPayout,
-        maxPayout,
-        minPayout,
+        maxPayout: salaries.length > 0 ? Math.max(...salaries) : 0,
+        minPayout: salaries.length > 0 ? Math.min(...salaries) : 0,
         projectTypesCount: uniqueTypes,
         remoteCount,
-        featuredCount,
-        urgentCount,
-        totalViews,
-        totalApplications,
+        featuredCount: jobsList.filter((j) => j.is_featured).length,
+        urgentCount: jobsList.filter((j) => j.is_urgent).length,
+        totalViews: jobsList.reduce((sum, j) => sum + (j.views_count || 0), 0),
+        totalApplications: jobsList.reduce((sum, j) => sum + (j.applications_count || 0), 0),
         expiringSoon,
         newToday,
       });
+
     } catch (error: any) {
       console.error('Error fetching one-time gigs:', error);
       addError(`Failed to load gigs: ${error.message || 'Unknown error'}`);
@@ -618,29 +477,14 @@ function OneTimeGigsContent() {
       setIsRefreshing(false);
     }
   }, [
-    supabase,
-    addError,
-    debouncedSearch,
-    selectedCategories,
-    selectedProjectTypes,
-    selectedExperience,
-    selectedDuration,
-    isRemoteOnly,
-    isUrgentOnly,
-    isFeaturedOnly,
-    sortBy,
-    currentPage,
-    countryCode,
+    supabase, addError, debouncedSearch, selectedProjectTypes, selectedExperience,
+    isRemoteOnly, isUrgentOnly, isFeaturedOnly, sortBy, currentPage, countryCode,
   ]);
 
   const fetchSavedJobs = useCallback(async () => {
     if (!user) return;
     try {
-      const { data, error } = await supabase
-        .from('saved_jobs')
-        .select('job_id')
-        .eq('user_id', user.id);
-
+      const { data, error } = await supabase.from('saved_jobs').select('job_id').eq('user_id', user.id);
       if (error) throw error;
       setSavedJobs(new Set(data?.map((item) => item.job_id) || []));
     } catch (error) {
@@ -664,82 +508,51 @@ function OneTimeGigsContent() {
     }
   }, [fetchSavedJobs]);
 
+  // ... (rest of the action handlers: trackView, handleApply, handleShare, createJobAlert, toggleSaveJob, toggleFilter, clearFilters, filteredGigs, sortedGigs, activeFiltersCount, transformGigForCard) ...
+
   const trackView = async (gig: OneTimeGig) => {
     if (recentlyViewed.includes(gig.id)) return;
     try {
       await supabase.from('user_activity').insert({
-        user_id: user?.id || null,
-        action_type: 'view',
-        entity_type: 'job',
-        entity_id: gig.id,
+        user_id: user?.id || null, action_type: 'view', entity_type: 'job', entity_id: gig.id,
         metadata: { source: 'one-time-gigs', timestamp: new Date().toISOString(), country: countryCode },
       });
       setRecentlyViewed([gig.id, ...recentlyViewed.filter((id) => id !== gig.id)].slice(0, 10));
-    } catch (error) {
-      console.warn('Failed to track view:', error);
-    }
+    } catch (error) { console.warn('Failed to track view:', error); }
   };
 
   const trackReferralClick = async (gig: OneTimeGig) => {
     if (!gig.referralUrl) return;
     try {
       await supabase.from('referral_clicks').insert({
-        job_id: gig.id,
-        user_id: user?.id || null,
-        country: countryCode || null,
-        user_agent: navigator.userAgent,
-        clicked_at: new Date().toISOString(),
+        job_id: gig.id, user_id: user?.id || null, country: countryCode || null,
+        user_agent: navigator.userAgent, clicked_at: new Date().toISOString(),
       });
       addInfo('Applying via referral link - supports this platform');
-    } catch (error) {
-      console.warn('Failed to track referral click:', error);
-    }
+    } catch (error) { console.warn('Failed to track referral click:', error); }
   };
 
   const handleApply = async (gig: OneTimeGig) => {
     try {
       await supabase.from('user_activity').insert({
-        user_id: user?.id || null,
-        action_type: 'application_click',
-        entity_type: 'job',
-        entity_id: gig.id,
-        metadata: {
-          has_referral: !!gig.referralUrl,
-          url: gig.referralUrl || gig.applicationUrl,
-          source: 'one-time-gigs',
-          timestamp: new Date().toISOString(),
-          country: countryCode,
-        },
+        user_id: user?.id || null, action_type: 'application_click', entity_type: 'job', entity_id: gig.id,
+        metadata: { has_referral: !!gig.referralUrl, url: gig.referralUrl || gig.applicationUrl, source: 'one-time-gigs', timestamp: new Date().toISOString(), country: countryCode },
       });
-
       if (gig.referralUrl) await trackReferralClick(gig);
-
       const targetUrl = gig.referralUrl || gig.applicationUrl;
       if (targetUrl) {
         window.open(targetUrl, '_blank', 'noopener,noreferrer');
         addSuccess(`Opening application for ${gig.title}`);
-      } else {
-        addError('No application URL available');
-      }
-    } catch (error) {
-      console.error('Error applying to gig:', error);
-      addError('Failed to open application');
-    }
+      } else { addError('No application URL available'); }
+    } catch (error) { console.error('Error applying to gig:', error); addError('Failed to open application'); }
   };
 
   const handleShare = async (gig: OneTimeGig) => {
     const url = `${window.location.origin}/jobs/${gig.slug}`;
     try {
       if (navigator.share) {
-        await navigator.share({
-          title: gig.title,
-          text: `Check out this ${gig.projectType} gig: ${gig.title} at ${gig.company}`,
-          url,
-        });
-      } else {
-        setShareGig(gig);
-        setIsShareDialogOpen(true);
-      }
+        await navigator.share({ title: gig.title, text: `Check out this ${gig.projectType} gig: ${gig.title} at ${gig.company}`, url });
+      } else { setShareGig(gig); setIsShareDialogOpen(true); }
     } catch (error: any) {
       if (error.name !== 'AbortError') {
         console.error('Error sharing:', error);
@@ -750,236 +563,70 @@ function OneTimeGigsContent() {
   };
 
   const createJobAlert = async (gig: OneTimeGig) => {
-    if (!user) {
-      addError('Please sign in to create job alerts');
-      return;
-    }
+    if (!user) { addError('Please sign in to create job alerts'); return; }
     try {
       const { error } = await supabase.from('job_alerts').insert({
-        user_id: user.id,
-        keywords: [gig.title, ...gig.category, ...(gig.requiredSkills || [])],
-        categories: gig.category,
-        countries: gig.countries || [],
-        employment_types: ['one-time-gig'],
+        user_id: user.id, keywords: [gig.title, ...gig.category, ...(gig.requiredSkills || [])],
+        categories: gig.category, countries: gig.countries || [], employment_types: ['one-time-gig'],
         experience_levels: gig.experienceLevel ? [gig.experienceLevel] : [],
-        salary_min: gig.salaryMin || undefined,
-        salary_max: gig.salaryMax || undefined,
-        salary_currency: gig.salaryCurrency || 'USD',
-        frequency: 'daily',
-        is_active: true,
+        salary_min: gig.salaryMin || undefined, salary_max: gig.salaryMax || undefined,
+        salary_currency: gig.salaryCurrency || 'USD', frequency: 'daily', is_active: true,
       });
       if (error) throw error;
       addSuccess(`Job alert created for "${gig.title}"`);
       setIsAlertDialogOpen(false);
-    } catch (error: any) {
-      console.error('Error creating job alert:', error);
-      addError('Failed to create job alert');
-    }
+    } catch (error: any) { console.error('Error creating job alert:', error); addError('Failed to create job alert'); }
   };
 
   const toggleSaveJob = async (jobId: string) => {
-    if (!user) {
-      addError('Please sign in to save gigs');
-      return;
-    }
+    if (!user) { addError('Please sign in to save gigs'); return; }
     const isSaved = savedJobs.has(jobId);
     setIsSaving(true);
     try {
       if (isSaved) {
-        const { error } = await supabase
-          .from('saved_jobs')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('job_id', jobId);
+        const { error } = await supabase.from('saved_jobs').delete().eq('user_id', user.id).eq('job_id', jobId);
         if (error) throw error;
-        setSavedJobs((prev) => {
-          const next = new Set(prev);
-          next.delete(jobId);
-          return next;
-        });
+        setSavedJobs((prev) => { const next = new Set(prev); next.delete(jobId); return next; });
         addSuccess('Gig removed from saved list');
       } else {
-        const { error } = await supabase
-          .from('saved_jobs')
-          .insert({ user_id: user.id, job_id: jobId });
+        const { error } = await supabase.from('saved_jobs').insert({ user_id: user.id, job_id: jobId });
         if (error) throw error;
-        setSavedJobs((prev) => {
-          const next = new Set(prev);
-          next.add(jobId);
-          return next;
-        });
+        setSavedJobs((prev) => { const next = new Set(prev); next.add(jobId); return next; });
         addSuccess('Gig saved successfully');
       }
-    } catch (error: any) {
-      console.error('Error toggling saved gig:', error);
-      addError('Failed to update saved status');
-    } finally {
-      setIsSaving(false);
-    }
+    } catch (error: any) { console.error('Error toggling saved gig:', error); addError('Failed to update saved status'); }
+    finally { setIsSaving(false); }
   };
 
-  const toggleFilter = (
-    type: 'categories' | 'projectTypes' | 'experience' | 'duration',
-    value: string,
-  ) => {
-    const setters = {
-      categories: setSelectedCategories,
-      projectTypes: setSelectedProjectTypes,
-      experience: setSelectedExperience,
-      duration: setSelectedDuration,
-    };
-    const states = {
-      categories: selectedCategories,
-      projectTypes: selectedProjectTypes,
-      experience: selectedExperience,
-      duration: selectedDuration,
-    };
+  const toggleFilter = (type: 'categories' | 'projectTypes' | 'experience' | 'duration', value: string) => {
+    const setters = { categories: setSelectedCategories, projectTypes: setSelectedProjectTypes, experience: setSelectedExperience, duration: setSelectedDuration };
+    const states = { categories: selectedCategories, projectTypes: selectedProjectTypes, experience: selectedExperience, duration: selectedDuration };
     const currentState = states[type];
     const setState = setters[type];
-    if (currentState.includes(value)) {
-      setState(currentState.filter((v) => v !== value));
-    } else {
-      setState([...currentState, value]);
-    }
+    if (currentState.includes(value)) { setState(currentState.filter((v) => v !== value)); } else { setState([...currentState, value]); }
     setCurrentPage(1);
   };
 
   const clearFilters = () => {
-    setSelectedCategories([]);
-    setSelectedProjectTypes([]);
-    setSelectedExperience([]);
-    setSelectedDuration([]);
-    setIsRemoteOnly(false);
-    setIsUrgentOnly(false);
-    setIsFeaturedOnly(false);
-    setSearchQuery('');
-    setCurrentPage(1);
+    setSelectedCategories([]); setSelectedProjectTypes([]); setSelectedExperience([]); setSelectedDuration([]);
+    setIsRemoteOnly(false); setIsUrgentOnly(false); setIsFeaturedOnly(false); setSearchQuery(''); setCurrentPage(1);
   };
 
-  const filteredGigs = useMemo(() => {
-    return gigs.filter((gig) => {
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesSearch =
-          gig.title.toLowerCase().includes(query) ||
-          gig.company.toLowerCase().includes(query) ||
-          gig.description.toLowerCase().includes(query) ||
-          gig.category.some((cat) => cat.toLowerCase().includes(query)) ||
-          gig.categoryArray.some((cat) => cat.toLowerCase().includes(query)) ||
-          gig.requiredSkills?.some((skill) => skill.toLowerCase().includes(query));
-        if (!matchesSearch) return false;
-      }
-
-      if (isRemoteOnly && !gig.isRemote) return false;
-      if (isUrgentOnly && !gig.isUrgent) return false;
-      if (isFeaturedOnly && !gig.isFeatured) return false;
-
-      if (selectedCategories.length > 0) {
-        const allCategories = [...gig.category, ...gig.categoryArray];
-        const hasMatchingCategory = selectedCategories.some((cat) => allCategories.includes(cat));
-        if (!hasMatchingCategory) return false;
-      }
-
-      if (selectedProjectTypes.length > 0) {
-        if (!gig.projectType || !selectedProjectTypes.includes(gig.projectType)) return false;
-      }
-
-      if (selectedExperience.length > 0) {
-        if (!gig.experienceLevel || !selectedExperience.includes(gig.experienceLevel)) return false;
-      }
-
-      if (selectedDuration.length > 0) {
-        if (!selectedDuration.some((d) => gig.duration?.includes(d) || false)) return false;
-      }
-
-      return true;
-    });
-  }, [
-    gigs,
-    searchQuery,
-    isRemoteOnly,
-    isUrgentOnly,
-    isFeaturedOnly,
-    selectedCategories,
-    selectedProjectTypes,
-    selectedExperience,
-    selectedDuration,
-  ]);
-
-  const sortedGigs = useMemo(() => {
-    return [...filteredGigs].sort((a, b) => {
-      if (countryCode) {
-        const aAvailable = a.isAvailableInCountry || false;
-        const bAvailable = b.isAvailableInCountry || false;
-        if (aAvailable && !bAvailable) return -1;
-        if (!aAvailable && bAvailable) return 1;
-      }
-
-      switch (sortBy) {
-        case 'newest':
-          return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
-        case 'salary-high':
-          return (b.salaryMax || 0) - (a.salaryMax || 0);
-        case 'salary-low':
-          return (a.salaryMin || 0) - (b.salaryMin || 0);
-        case 'popular':
-          return (b.views || 0) - (a.views || 0);
-        case 'urgent':
-          return (b.isUrgent ? 1 : 0) - (a.isUrgent ? 1 : 0);
-        case 'featured':
-          return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
-        case 'expiring':
-          const aExpiry = a.expiresAt ? new Date(a.expiresAt).getTime() : Infinity;
-          const bExpiry = b.expiresAt ? new Date(b.expiresAt).getTime() : Infinity;
-          return aExpiry - bExpiry;
-        default:
-          return 0;
-      }
-    });
-  }, [filteredGigs, sortBy, countryCode]);
-
-  const activeFiltersCount =
-    selectedCategories.length +
-    selectedProjectTypes.length +
-    selectedExperience.length +
-    selectedDuration.length +
-    (isRemoteOnly ? 1 : 0) +
-    (isUrgentOnly ? 1 : 0) +
-    (isFeaturedOnly ? 1 : 0);
+  const activeFiltersCount = selectedCategories.length + selectedProjectTypes.length + selectedExperience.length + selectedDuration.length + (isRemoteOnly ? 1 : 0) + (isUrgentOnly ? 1 : 0) + (isFeaturedOnly ? 1 : 0);
 
   const transformGigForCard = (gig: OneTimeGig) => {
     return {
-      id: gig.id,
-      title: gig.title,
-      slug: gig.slug,
-      company: gig.company,
-      companyLogo: gig.companyLogo || undefined,
-      companySlug: gig.companyId,
-      companyVerified: gig.companyVerified,
-      location: gig.location || 'Remote',
-      salary: gig.salary,
-      salaryMin: gig.salaryMin,
-      salaryMax: gig.salaryMax,
-      salaryCurrency: gig.salaryCurrency,
-      salaryType: gig.salaryType as 'hourly' | 'yearly' | 'monthly' | 'per-project' | 'per-task',
-      postedAt: gig.postedAt,
-      postedTime: gig.postedTime,
-      type: 'one-time-gig' as const,
-      category: gig.category,
-      isFeatured: gig.isFeatured,
-      isRemote: gig.isRemote,
-      isUrgent: gig.isUrgent,
-      experienceLevel: gig.experienceLevel,
-      views: undefined, // 🟢 REMOVED: Set to undefined to hide view count
-      applicationCount: undefined, // 🟢 REMOVED: Set to undefined to hide apply count
-      requiredSkills: gig.requiredSkills,
-      countries: gig.countries,
-      referralUrl: gig.referralUrl,
-      applicationUrl: gig.applicationUrl,
-      saved: savedJobs.has(gig.id),
-      expiresAt: gig.expiresAt,
-      estimatedApplicationTime: gig.estimatedTime,
-      isAvailableInCountry: gig.isAvailableInCountry,
+      id: gig.id, title: gig.title, slug: gig.slug, company: gig.company,
+      companyLogo: gig.companyLogo || undefined, companySlug: gig.companyId, companyVerified: gig.companyVerified,
+      location: gig.location || 'Remote', salary: gig.salary, salaryMin: gig.salaryMin, salaryMax: gig.salaryMax,
+      salaryCurrency: gig.salaryCurrency, salaryType: gig.salaryType,
+      postedAt: gig.postedAt, postedTime: gig.postedTime, type: 'one-time-gig' as const, category: gig.category,
+      isFeatured: gig.isFeatured, isRemote: gig.isRemote, isUrgent: gig.isUrgent, experienceLevel: gig.experienceLevel,
+      views: undefined, // 🟢 REMOVED
+      applicationCount: undefined, // 🟢 REMOVED
+      requiredSkills: gig.requiredSkills, countries: gig.countries, referralUrl: gig.referralUrl,
+      applicationUrl: gig.applicationUrl, saved: savedJobs.has(gig.id), expiresAt: gig.expiresAt,
+      estimatedApplicationTime: gig.estimatedTime, isAvailableInCountry: gig.isAvailableInCountry,
     };
   };
 
@@ -990,17 +637,13 @@ function OneTimeGigsContent() {
         <section className="relative overflow-hidden border-b bg-gradient-to-b from-primary/5 via-background to-background pt-10 pb-12 md:pt-16 md:pb-20">
           <div className="container mx-auto px-4 max-w-6xl">
             <div className="flex flex-col items-start gap-4 max-w-3xl">
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-12 w-96" />
-              <Skeleton className="h-6 w-72" />
+              <Skeleton className="h-6 w-48" /><Skeleton className="h-12 w-96" /><Skeleton className="h-6 w-72" />
             </div>
           </div>
         </section>
         <section className="container mx-auto px-4 py-8 max-w-6xl">
           <div className="grid grid-cols-1 gap-4">
-            {[...Array(6)].map((_, i) => (
-              <Skeleton key={i} className="h-64 rounded-2xl" />
-            ))}
+            {[...Array(6)].map((_, i) => (<Skeleton key={i} className="h-64 rounded-2xl" />))}
           </div>
         </section>
       </div>
@@ -1029,14 +672,7 @@ function OneTimeGigsContent() {
               <div className="pt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-medium">Quick filters:</span>
                 {POPULAR_SEARCHES.map((term) => (
-                  <button
-                    key={term}
-                    onClick={() => {
-                      setSearchQuery(term);
-                      setCurrentPage(1);
-                    }}
-                    className="px-2.5 py-1 rounded-full bg-muted/60 hover:bg-muted border border-border/50 transition-colors"
-                  >
+                  <button key={term} onClick={() => { setSearchQuery(term); setCurrentPage(1); }} className="px-2.5 py-1 rounded-full bg-muted/60 hover:bg-muted border border-border/50 transition-colors">
                     {term}
                   </button>
                 ))}
@@ -1056,29 +692,25 @@ function OneTimeGigsContent() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 divide-x-0 md:divide-x divide-border/60 text-center">
                 <div className="p-2 hover:bg-muted/50 rounded-xl transition-colors">
                   <div className="text-xl sm:text-2xl font-bold text-foreground flex items-center justify-center gap-1">
-                    <BriefcaseIcon className="h-4 w-4 text-primary" />
-                    {stats.total}
+                    <BriefcaseIcon className="h-4 w-4 text-primary" /> {stats.total}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">Active Opportunities</div>
                 </div>
                 <div className="p-2 hover:bg-muted/50 rounded-xl transition-colors">
                   <div className="text-xl sm:text-2xl font-bold text-foreground flex items-center justify-center gap-1">
-                    <DollarSignIcon className="h-4 w-4 text-emerald-500" />
-                    ${stats.avgPayout}+
+                    <DollarSignIcon className="h-4 w-4 text-emerald-500" /> ${stats.avgPayout}+
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">Average Payout</div>
                 </div>
                 <div className="p-2 hover:bg-muted/50 rounded-xl transition-colors">
                   <div className="text-xl sm:text-2xl font-bold text-foreground flex items-center justify-center gap-1">
-                    <LayersIcon className="h-4 w-4 text-indigo-500" />
-                    {stats.projectTypesCount} Types
+                    <LayersIcon className="h-4 w-4 text-indigo-500" /> {stats.projectTypesCount} Types
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">Task Modalities</div>
                 </div>
                 <div className="p-2 hover:bg-muted/50 rounded-xl transition-colors">
                   <div className="text-xl sm:text-2xl font-bold text-foreground flex items-center justify-center gap-1">
-                    <GlobeIcon className="h-4 w-4 text-blue-500" />
-                    {stats.total > 0 ? Math.round((stats.remoteCount / stats.total) * 100) : 0}%
+                    <GlobeIcon className="h-4 w-4 text-blue-500" /> {stats.total > 0 ? Math.round((stats.remoteCount / stats.total) * 100) : 0}%
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">Fully Remote</div>
                 </div>
@@ -1095,85 +727,29 @@ function OneTimeGigsContent() {
               <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    ref={searchInputRef}
-                    type="text"
-                    placeholder="Search by title, domain, skills... (Ctrl+K)"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-9 pr-8 bg-muted/40 border-muted-foreground/20 focus-visible:ring-primary h-10 text-sm rounded-xl"
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
+                  <Input ref={searchInputRef} type="text" placeholder="Search by title, domain, skills... (Ctrl+K)" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 pr-8 bg-muted/40 border-muted-foreground/20 focus-visible:ring-primary h-10 text-sm rounded-xl" />
+                  {searchQuery && (<button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>)}
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  <Button
-                    variant={filterOpen ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setFilterOpen(!filterOpen)}
-                    className="hidden md:flex gap-2 h-10 rounded-xl"
-                  >
-                    <SlidersHorizontal className="h-4 w-4" />
-                    <span>Filters</span>
-                    {activeFiltersCount > 0 && (
-                      <Badge variant="secondary" className="ml-1 px-1.5 py-0.2 text-xs rounded-full">
-                        {activeFiltersCount}
-                      </Badge>
-                    )}
+                  <Button variant={filterOpen ? 'default' : 'outline'} size="sm" onClick={() => setFilterOpen(!filterOpen)} className="hidden md:flex gap-2 h-10 rounded-xl">
+                    <SlidersHorizontal className="h-4 w-4" /><span>Filters</span>
+                    {activeFiltersCount > 0 && (<Badge variant="secondary" className="ml-1 px-1.5 py-0.2 text-xs rounded-full">{activeFiltersCount}</Badge>)}
                     <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', filterOpen && 'rotate-180')} />
                   </Button>
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsMobileFilterOpen(true)}
-                    className="md:hidden flex-1 gap-2 h-10 rounded-xl"
-                  >
-                    <SlidersHorizontal className="h-4 w-4" />
-                    <span>Filters</span>
-                    {activeFiltersCount > 0 && (
-                      <Badge variant="default" className="ml-1 px-1.5 py-0.2 text-xs rounded-full">
-                        {activeFiltersCount}
-                      </Badge>
-                    )}
+                  <Button variant="outline" size="sm" onClick={() => setIsMobileFilterOpen(true)} className="md:hidden flex-1 gap-2 h-10 rounded-xl">
+                    <SlidersHorizontal className="h-4 w-4" /><span>Filters</span>
+                    {activeFiltersCount > 0 && (<Badge variant="default" className="ml-1 px-1.5 py-0.2 text-xs rounded-full">{activeFiltersCount}</Badge>)}
                   </Button>
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={async () => {
-                      setIsRefreshing(true);
-                      await fetchGigs();
-                      addSuccess('Gigs refreshed');
-                    }}
-                    disabled={isRefreshing}
-                    className="h-10 rounded-xl gap-1"
-                  >
-                    {isRefreshing ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-3.5 w-3.5" />
-                    )}
+                  <Button variant="outline" size="sm" onClick={async () => { setIsRefreshing(true); await fetchGigs(); addSuccess('Gigs refreshed'); }} disabled={isRefreshing} className="h-10 rounded-xl gap-1">
+                    {isRefreshing ? (<Loader2 className="h-3.5 w-3.5 animate-spin" />) : (<RefreshCw className="h-3.5 w-3.5" />)}
                   </Button>
 
                   <Select value={sortBy} onValueChange={setSortBy}>
-                    <SelectTrigger className="w-[140px] h-10 rounded-xl bg-muted/50 border-muted-foreground/20">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SORT_OPTIONS.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
+                    <SelectTrigger className="w-[140px] h-10 rounded-xl bg-muted/50 border-muted-foreground/20"><SelectValue /></SelectTrigger>
+                    <SelectContent>{SORT_OPTIONS.map((option) => (<SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>))}</SelectContent>
                   </Select>
                 </div>
               </div>
@@ -1183,158 +759,51 @@ function OneTimeGigsContent() {
               <div className="px-3 pb-4 pt-2 border-t animate-in fade-in-50 duration-200">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">
-                      Domain / Category
-                    </label>
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Domain / Category</label>
                     <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-                      {CATEGORIES.map((cat) => {
-                        const isSelected = selectedCategories.includes(cat.value);
-                        return (
-                          <button
-                            key={cat.value}
-                            onClick={() => toggleFilter('categories', cat.value)}
-                            className={cn(
-                              'px-2.5 py-1 rounded-lg text-xs font-medium transition-all border',
-                              isSelected
-                                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                : 'bg-background hover:bg-muted border-border text-muted-foreground',
-                            )}
-                          >
-                            {cat.label}
-                          </button>
-                        );
-                      })}
+                      {CATEGORIES.map((cat) => { const isSelected = selectedCategories.includes(cat.value); return (
+                        <button key={cat.value} onClick={() => toggleFilter('categories', cat.value)} className={cn('px-2.5 py-1 rounded-lg text-xs font-medium transition-all border', isSelected ? 'bg-primary text-primary-foreground border-primary shadow-xs' : 'bg-background hover:bg-muted border-border text-muted-foreground')}>{cat.label}</button>
+                      ); })}
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">
-                      Project Modality
-                    </label>
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Project Modality</label>
                     <div className="flex flex-wrap gap-1.5">
-                      {PROJECT_TYPES.map((type) => {
-                        const isSelected = selectedProjectTypes.includes(type.value);
-                        return (
-                          <button
-                            key={type.value}
-                            onClick={() => toggleFilter('projectTypes', type.value)}
-                            className={cn(
-                              'px-2.5 py-1 rounded-lg text-xs font-medium transition-all border',
-                              isSelected
-                                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                : 'bg-background hover:bg-muted border-border text-muted-foreground',
-                            )}
-                          >
-                            <span className="mr-1">{type.icon}</span>
-                            {type.label}
-                          </button>
-                        );
-                      })}
+                      {PROJECT_TYPES.map((type) => { const isSelected = selectedProjectTypes.includes(type.value); return (
+                        <button key={type.value} onClick={() => toggleFilter('projectTypes', type.value)} className={cn('px-2.5 py-1 rounded-lg text-xs font-medium transition-all border', isSelected ? 'bg-primary text-primary-foreground border-primary shadow-xs' : 'bg-background hover:bg-muted border-border text-muted-foreground')}><span className="mr-1">{type.icon}</span>{type.label}</button>
+                      ); })}
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">
-                      Required Experience
-                    </label>
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Required Experience</label>
                     <div className="flex flex-wrap gap-1.5">
-                      {EXPERIENCE_LEVELS.map((level) => {
-                        const isSelected = selectedExperience.includes(level.value);
-                        return (
-                          <button
-                            key={level.value}
-                            onClick={() => toggleFilter('experience', level.value)}
-                            className={cn(
-                              'px-2.5 py-1 rounded-lg text-xs font-medium transition-all border',
-                              isSelected
-                                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                : 'bg-background hover:bg-muted border-border text-muted-foreground',
-                            )}
-                          >
-                            <span className="mr-1">{level.icon}</span>
-                            {level.label}
-                          </button>
-                        );
-                      })}
+                      {EXPERIENCE_LEVELS.map((level) => { const isSelected = selectedExperience.includes(level.value); return (
+                        <button key={level.value} onClick={() => toggleFilter('experience', level.value)} className={cn('px-2.5 py-1 rounded-lg text-xs font-medium transition-all border', isSelected ? 'bg-primary text-primary-foreground border-primary shadow-xs' : 'bg-background hover:bg-muted border-border text-muted-foreground')}><span className="mr-1">{level.icon}</span>{level.label}</button>
+                      ); })}
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">
-                      Estimated Duration
-                    </label>
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Estimated Duration</label>
                     <div className="flex flex-wrap gap-1.5">
-                      {DURATION_OPTIONS.map((dur) => {
-                        const isSelected = selectedDuration.includes(dur.value);
-                        return (
-                          <button
-                            key={dur.value}
-                            onClick={() => toggleFilter('duration', dur.value)}
-                            className={cn(
-                              'px-2.5 py-1 rounded-lg text-xs font-medium transition-all border',
-                              isSelected
-                                ? 'bg-primary text-primary-foreground border-primary shadow-xs'
-                                : 'bg-background hover:bg-muted border-border text-muted-foreground',
-                            )}
-                          >
-                            {dur.label}
-                          </button>
-                        );
-                      })}
+                      {DURATION_OPTIONS.map((dur) => { const isSelected = selectedDuration.includes(dur.value); return (
+                        <button key={dur.value} onClick={() => toggleFilter('duration', dur.value)} className={cn('px-2.5 py-1 rounded-lg text-xs font-medium transition-all border', isSelected ? 'bg-primary text-primary-foreground border-primary shadow-xs' : 'bg-background hover:bg-muted border-border text-muted-foreground')}>{dur.label}</button>
+                      ); })}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2 mt-4 pt-3 border-t border-border/40">
-                  <Button
-                    variant={isRemoteOnly ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => {
-                      setIsRemoteOnly(!isRemoteOnly);
-                      setCurrentPage(1);
-                    }}
-                    className="h-8 text-xs gap-1.5 rounded-lg"
-                  >
-                    <GlobeIcon className="h-3.5 w-3.5" />
-                    Remote Only
-                  </Button>
-                  <Button
-                    variant={isUrgentOnly ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => {
-                      setIsUrgentOnly(!isUrgentOnly);
-                      setCurrentPage(1);
-                    }}
-                    className="h-8 text-xs gap-1.5 rounded-lg"
-                  >
-                    <Flame className="h-3.5 w-3.5" />
-                    Urgent
-                  </Button>
-                  <Button
-                    variant={isFeaturedOnly ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => {
-                      setIsFeaturedOnly(!isFeaturedOnly);
-                      setCurrentPage(1);
-                    }}
-                    className="h-8 text-xs gap-1.5 rounded-lg"
-                  >
-                    <Star className="h-3.5 w-3.5" />
-                    Featured
-                  </Button>
+                  <Button variant={isRemoteOnly ? 'default' : 'outline'} size="sm" onClick={() => { setIsRemoteOnly(!isRemoteOnly); setCurrentPage(1); }} className="h-8 text-xs gap-1.5 rounded-lg"><GlobeIcon className="h-3.5 w-3.5" /> Remote Only</Button>
+                  <Button variant={isUrgentOnly ? 'default' : 'outline'} size="sm" onClick={() => { setIsUrgentOnly(!isUrgentOnly); setCurrentPage(1); }} className="h-8 text-xs gap-1.5 rounded-lg"><Flame className="h-3.5 w-3.5" /> Urgent</Button>
+                  <Button variant={isFeaturedOnly ? 'default' : 'outline'} size="sm" onClick={() => { setIsFeaturedOnly(!isFeaturedOnly); setCurrentPage(1); }} className="h-8 text-xs gap-1.5 rounded-lg"><Star className="h-3.5 w-3.5" /> Featured</Button>
                 </div>
 
                 {(activeFiltersCount > 0 || searchQuery) && (
                   <div className="flex justify-end pt-3 mt-3 border-t border-border/40">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={clearFilters}
-                      className="h-8 text-xs text-muted-foreground hover:text-destructive gap-1"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Reset all filters
-                    </Button>
+                    <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 text-xs text-muted-foreground hover:text-destructive gap-1"><RotateCcw className="h-3.5 w-3.5" /> Reset all filters</Button>
                   </div>
                 )}
               </div>
@@ -1345,121 +814,32 @@ function OneTimeGigsContent() {
           {(activeFiltersCount > 0 || searchQuery) && (
             <div className="flex flex-wrap items-center gap-2 mb-6">
               <span className="text-xs text-muted-foreground font-medium">Active Filters:</span>
-
-              {searchQuery && (
-                <Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
-                  Query: <span className="font-semibold">{searchQuery}</span>
-                  <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => setSearchQuery('')} />
-                </Badge>
-              )}
-
-              {isRemoteOnly && (
-                <Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
-                  <GlobeIcon className="h-3 w-3" /> Remote
-                  <X
-                    className="h-3 w-3 cursor-pointer"
-                    onClick={() => {
-                      setIsRemoteOnly(false);
-                      setCurrentPage(1);
-                    }}
-                  />
-                </Badge>
-              )}
-
-              {isUrgentOnly && (
-                <Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
-                  <Flame className="h-3 w-3" /> Urgent
-                  <X
-                    className="h-3 w-3 cursor-pointer"
-                    onClick={() => {
-                      setIsUrgentOnly(false);
-                      setCurrentPage(1);
-                    }}
-                  />
-                </Badge>
-              )}
-
-              {isFeaturedOnly && (
-                <Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
-                  <Star className="h-3 w-3" /> Featured
-                  <X
-                    className="h-3 w-3 cursor-pointer"
-                    onClick={() => {
-                      setIsFeaturedOnly(false);
-                      setCurrentPage(1);
-                    }}
-                  />
-                </Badge>
-              )}
-
-              {selectedCategories.map((cat) => {
-                const label = CATEGORIES.find((c) => c.value === cat)?.label || cat;
-                return (
-                  <Badge key={cat} variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
-                    {label}
-                    <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('categories', cat)} />
-                  </Badge>
-                );
-              })}
-
-              {selectedProjectTypes.map((type) => {
-                const label = PROJECT_TYPES.find((t) => t.value === type)?.label || type;
-                return (
-                  <Badge key={type} variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
-                    {label}
-                    <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('projectTypes', type)} />
-                  </Badge>
-                );
-              })}
-
-              {selectedExperience.map((exp) => {
-                const label = EXPERIENCE_LEVELS.find((e) => e.value === exp)?.label || exp;
-                return (
-                  <Badge key={exp} variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
-                    {label}
-                    <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('experience', exp)} />
-                  </Badge>
-                );
-              })}
-
-              {selectedDuration.map((dur) => {
-                const label = DURATION_OPTIONS.find((d) => d.value === dur)?.label || dur;
-                return (
-                  <Badge key={dur} variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">
-                    {label}
-                    <X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('duration', dur)} />
-                  </Badge>
-                );
-              })}
-
-              <button onClick={clearFilters} className="text-xs text-primary underline underline-offset-4 hover:text-primary/80 ml-1">
-                Clear all
-              </button>
+              {searchQuery && (<Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">Query: <span className="font-semibold">{searchQuery}</span><X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => setSearchQuery('')} /></Badge>)}
+              {isRemoteOnly && (<Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal"><GlobeIcon className="h-3 w-3" /> Remote<X className="h-3 w-3 cursor-pointer" onClick={() => { setIsRemoteOnly(false); setCurrentPage(1); }} /></Badge>)}
+              {isUrgentOnly && (<Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal"><Flame className="h-3 w-3" /> Urgent<X className="h-3 w-3 cursor-pointer" onClick={() => { setIsUrgentOnly(false); setCurrentPage(1); }} /></Badge>)}
+              {isFeaturedOnly && (<Badge variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal"><Star className="h-3 w-3" /> Featured<X className="h-3 w-3 cursor-pointer" onClick={() => { setIsFeaturedOnly(false); setCurrentPage(1); }} /></Badge>)}
+              {selectedCategories.map((cat) => { const label = CATEGORIES.find((c) => c.value === cat)?.label || cat; return (<Badge key={cat} variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">{label}<X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('categories', cat)} /></Badge>); })}
+              {selectedProjectTypes.map((type) => { const label = PROJECT_TYPES.find((t) => t.value === type)?.label || type; return (<Badge key={type} variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">{label}<X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('projectTypes', type)} /></Badge>); })}
+              {selectedExperience.map((exp) => { const label = EXPERIENCE_LEVELS.find((e) => e.value === exp)?.label || exp; return (<Badge key={exp} variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">{label}<X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('experience', exp)} /></Badge>); })}
+              {selectedDuration.map((dur) => { const label = DURATION_OPTIONS.find((d) => d.value === dur)?.label || dur; return (<Badge key={dur} variant="secondary" className="gap-1 rounded-lg py-1 px-2.5 text-xs font-normal">{label}<X className="h-3 w-3 cursor-pointer hover:text-foreground" onClick={() => toggleFilter('duration', dur)} /></Badge>); })}
+              <button onClick={clearFilters} className="text-xs text-primary underline underline-offset-4 hover:text-primary/80 ml-1">Clear all</button>
             </div>
           )}
 
           {countryCode && (
             <div className="flex items-center gap-2 mb-4 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-2 rounded-lg border border-emerald-500/20">
-              <Globe className="h-3.5 w-3.5" />
-              <span>
-                Showing gigs available in <strong>{countryCode}</strong>
-              </span>
+              <Globe className="h-3.5 w-3.5" /><span>Showing gigs available in <strong>{countryCode}</strong></span>
             </div>
           )}
 
           <div className="flex items-center justify-between mb-4 px-1">
-            <p className="text-sm text-muted-foreground">
-              Showing <span className="font-semibold text-foreground">{sortedGigs.length}</span> verified gigs
-            </p>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Updated hourly</span>
-            </div>
+            <p className="text-sm text-muted-foreground">Showing <span className="font-semibold text-foreground">{gigs.length}</span> verified gigs</p>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /><span>Updated hourly</span></div>
           </div>
 
-          {sortedGigs.length > 0 ? (
+          {gigs.length > 0 ? (
             <div className="grid grid-cols-1 gap-4">
-              {sortedGigs.map((gig) => (
+              {gigs.map((gig) => (
                 <JobCard
                   key={gig.id}
                   job={transformGigForCard(gig)}
@@ -1467,280 +847,104 @@ function OneTimeGigsContent() {
                   onSave={() => toggleSaveJob(gig.id)}
                   onShare={() => handleShare(gig)}
                   onApply={() => handleApply(gig)}
-                  onAlert={() => {
-                    setSelectedGigForAlert(gig);
-                    setIsAlertDialogOpen(true);
-                  }}
+                  onAlert={() => { setSelectedGigForAlert(gig); setIsAlertDialogOpen(true); }}
                 />
               ))}
             </div>
           ) : (
             <div className="text-center py-16 px-4 rounded-2xl border bg-card/50 my-6">
-              <div className="w-16 h-16 mx-auto rounded-full bg-muted flex items-center justify-center mb-4">
-                <Clock className="h-8 w-8 text-muted-foreground" />
-              </div>
+              <div className="w-16 h-16 mx-auto rounded-full bg-muted flex items-center justify-center mb-4"><Clock className="h-8 w-8 text-muted-foreground" /></div>
               <h3 className="text-xl font-bold mb-2">No matching gigs found</h3>
-              <p className="text-muted-foreground text-sm max-w-md mx-auto mb-6">
-                We couldn&apos;t find any one-time opportunities matching your filter criteria. Try resetting your active filters or query.
-              </p>
-              <Button variant="outline" onClick={clearFilters} className="rounded-xl gap-2">
-                <RotateCcw className="h-4 w-4" />
-                Reset All Filters
-              </Button>
+              <p className="text-muted-foreground text-sm max-w-md mx-auto mb-6">We couldn&apos;t find any one-time opportunities matching your filter criteria. Try resetting your active filters or query.</p>
+              <Button variant="outline" onClick={clearFilters} className="rounded-xl gap-2"><RotateCcw className="h-4 w-4" /> Reset All Filters</Button>
             </div>
           )}
         </section>
 
-        {/* Mobile Filter Drawer */}
+        {/* ... (Dialogs: Mobile Filter Drawer, Share, Alert) ... */}
         {isMobileFilterOpen && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end md:hidden animate-in fade-in-50">
             <div className="w-full max-w-xs bg-background h-full shadow-2xl flex flex-col p-6 overflow-y-auto">
               <div>
                 <div className="flex items-center justify-between pb-4 border-b">
                   <h3 className="font-bold text-lg">Filter Gigs</h3>
-                  <button onClick={() => setIsMobileFilterOpen(false)} className="p-1.5 rounded-lg hover:bg-muted">
-                    <X className="h-5 w-5" />
-                  </button>
+                  <button onClick={() => setIsMobileFilterOpen(false)} className="p-1.5 rounded-lg hover:bg-muted"><X className="h-5 w-5" /></button>
                 </div>
-
                 <div className="space-y-6 mt-6">
                   <div>
                     <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-3">Quick Toggles</h4>
                     <div className="flex flex-col gap-2">
-                      <Button
-                        variant={isRemoteOnly ? 'default' : 'outline'}
-                        size="sm"
-                        onClick={() => {
-                          setIsRemoteOnly(!isRemoteOnly);
-                          setCurrentPage(1);
-                        }}
-                        className="justify-start gap-2"
-                      >
-                        <GlobeIcon className="h-4 w-4" /> Remote Only
-                      </Button>
-                      <Button
-                        variant={isUrgentOnly ? 'default' : 'outline'}
-                        size="sm"
-                        onClick={() => {
-                          setIsUrgentOnly(!isUrgentOnly);
-                          setCurrentPage(1);
-                        }}
-                        className="justify-start gap-2"
-                      >
-                        <Flame className="h-4 w-4" /> Urgent Only
-                      </Button>
-                      <Button
-                        variant={isFeaturedOnly ? 'default' : 'outline'}
-                        size="sm"
-                        onClick={() => {
-                          setIsFeaturedOnly(!isFeaturedOnly);
-                          setCurrentPage(1);
-                        }}
-                        className="justify-start gap-2"
-                      >
-                        <Star className="h-4 w-4" /> Featured Only
-                      </Button>
+                      <Button variant={isRemoteOnly ? 'default' : 'outline'} size="sm" onClick={() => { setIsRemoteOnly(!isRemoteOnly); setCurrentPage(1); }} className="justify-start gap-2"><GlobeIcon className="h-4 w-4" /> Remote Only</Button>
+                      <Button variant={isUrgentOnly ? 'default' : 'outline'} size="sm" onClick={() => { setIsUrgentOnly(!isUrgentOnly); setCurrentPage(1); }} className="justify-start gap-2"><Flame className="h-4 w-4" /> Urgent Only</Button>
+                      <Button variant={isFeaturedOnly ? 'default' : 'outline'} size="sm" onClick={() => { setIsFeaturedOnly(!isFeaturedOnly); setCurrentPage(1); }} className="justify-start gap-2"><Star className="h-4 w-4" /> Featured Only</Button>
                     </div>
                   </div>
-
                   <div>
                     <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-3">Categories</h4>
                     <div className="flex flex-wrap gap-1.5">
-                      {CATEGORIES.map((cat) => (
-                        <button
-                          key={cat.value}
-                          onClick={() => toggleFilter('categories', cat.value)}
-                          className={cn(
-                            'px-2.5 py-1 rounded-lg text-xs border font-medium',
-                            selectedCategories.includes(cat.value)
-                              ? 'bg-primary text-primary-foreground border-primary'
-                              : 'bg-background border-border text-muted-foreground',
-                          )}
-                        >
-                          {cat.label}
-                        </button>
-                      ))}
+                      {CATEGORIES.map((cat) => (<button key={cat.value} onClick={() => toggleFilter('categories', cat.value)} className={cn('px-2.5 py-1 rounded-lg text-xs border font-medium', selectedCategories.includes(cat.value) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border text-muted-foreground')}>{cat.label}</button>))}
                     </div>
                   </div>
-
                   <div>
                     <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-3">Project Modality</h4>
                     <div className="flex flex-wrap gap-1.5">
-                      {PROJECT_TYPES.map((type) => (
-                        <button
-                          key={type.value}
-                          onClick={() => toggleFilter('projectTypes', type.value)}
-                          className={cn(
-                            'px-2.5 py-1 rounded-lg text-xs border font-medium',
-                            selectedProjectTypes.includes(type.value)
-                              ? 'bg-primary text-primary-foreground border-primary'
-                              : 'bg-background border-border text-muted-foreground',
-                          )}
-                        >
-                          {type.icon} {type.label}
-                        </button>
-                      ))}
+                      {PROJECT_TYPES.map((type) => (<button key={type.value} onClick={() => toggleFilter('projectTypes', type.value)} className={cn('px-2.5 py-1 rounded-lg text-xs border font-medium', selectedProjectTypes.includes(type.value) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border text-muted-foreground')}>{type.icon} {type.label}</button>))}
                     </div>
                   </div>
-
                   <div>
                     <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-3">Experience</h4>
                     <div className="flex flex-wrap gap-1.5">
-                      {EXPERIENCE_LEVELS.map((level) => (
-                        <button
-                          key={level.value}
-                          onClick={() => toggleFilter('experience', level.value)}
-                          className={cn(
-                            'px-2.5 py-1 rounded-lg text-xs border font-medium',
-                            selectedExperience.includes(level.value)
-                              ? 'bg-primary text-primary-foreground border-primary'
-                              : 'bg-background border-border text-muted-foreground',
-                          )}
-                        >
-                          {level.icon} {level.label}
-                        </button>
-                      ))}
+                      {EXPERIENCE_LEVELS.map((level) => (<button key={level.value} onClick={() => toggleFilter('experience', level.value)} className={cn('px-2.5 py-1 rounded-lg text-xs border font-medium', selectedExperience.includes(level.value) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border text-muted-foreground')}>{level.icon} {level.label}</button>))}
                     </div>
                   </div>
-
                   <div>
                     <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-3">Duration</h4>
                     <div className="flex flex-wrap gap-1.5">
-                      {DURATION_OPTIONS.map((dur) => (
-                        <button
-                          key={dur.value}
-                          onClick={() => toggleFilter('duration', dur.value)}
-                          className={cn(
-                            'px-2.5 py-1 rounded-lg text-xs border font-medium',
-                            selectedDuration.includes(dur.value)
-                              ? 'bg-primary text-primary-foreground border-primary'
-                              : 'bg-background border-border text-muted-foreground',
-                          )}
-                        >
-                          {dur.label}
-                        </button>
-                      ))}
+                      {DURATION_OPTIONS.map((dur) => (<button key={dur.value} onClick={() => toggleFilter('duration', dur.value)} className={cn('px-2.5 py-1 rounded-lg text-xs border font-medium', selectedDuration.includes(dur.value) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border text-muted-foreground')}>{dur.label}</button>))}
                     </div>
                   </div>
                 </div>
               </div>
-
               <div className="pt-6 border-t flex gap-2">
-                <Button variant="outline" onClick={clearFilters} className="flex-1 rounded-xl">
-                  Reset
-                </Button>
-                <Button onClick={() => setIsMobileFilterOpen(false)} className="flex-1 rounded-xl">
-                  Apply Filters
-                </Button>
+                <Button variant="outline" onClick={clearFilters} className="flex-1 rounded-xl">Reset</Button>
+                <Button onClick={() => setIsMobileFilterOpen(false)} className="flex-1 rounded-xl">Apply Filters</Button>
               </div>
             </div>
           </div>
         )}
 
-        {/* Share Dialog */}
         <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
           <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Share this gig</DialogTitle>
-              <DialogDescription>
-                Share {shareGig?.title} at {shareGig?.company} with your network
-              </DialogDescription>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Share this gig</DialogTitle><DialogDescription>Share {shareGig?.title} at {shareGig?.company} with your network</DialogDescription></DialogHeader>
             <div className="space-y-4">
               <div className="flex gap-2">
                 <Input value={`${window.location.origin}/jobs/${shareGig?.slug}`} readOnly className="flex-1" />
-                <Button
-                  variant="outline"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(`${window.location.origin}/jobs/${shareGig?.slug}`);
-                    addSuccess('Link copied to clipboard');
-                    setIsShareDialogOpen(false);
-                  }}
-                >
-                  <Copy className="h-4 w-4" />
-                </Button>
+                <Button variant="outline" onClick={async () => { await navigator.clipboard.writeText(`${window.location.origin}/jobs/${shareGig?.slug}`); addSuccess('Link copied to clipboard'); setIsShareDialogOpen(false); }}><Copy className="h-4 w-4" /></Button>
               </div>
               <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1 gap-2"
-                  onClick={() => {
-                    window.open(
-                      `https://twitter.com/intent/tweet?text=Check out this ${shareGig?.projectType} gig: ${shareGig?.title} at ${shareGig?.company}&url=${window.location.origin}/jobs/${shareGig?.slug}`,
-                      '_blank',
-                    );
-                  }}
-                >
-                  <Share2 className="h-4 w-4" />
-                  Twitter
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1 gap-2"
-                  onClick={() => {
-                    window.open(
-                      `https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/jobs/${shareGig?.slug}`,
-                      '_blank',
-                    );
-                  }}
-                >
-                  <Share2 className="h-4 w-4" />
-                  LinkedIn
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1 gap-2"
-                  onClick={() => {
-                    window.open(
-                      `mailto:?subject=${shareGig?.title} at ${shareGig?.company}&body=Check out this gig: ${window.location.origin}/jobs/${shareGig?.slug}`,
-                      '_blank',
-                    );
-                  }}
-                >
-                  <Mail className="h-4 w-4" />
-                  Email
-                </Button>
+                <Button variant="outline" className="flex-1 gap-2" onClick={() => { window.open(`https://twitter.com/intent/tweet?text=Check out this ${shareGig?.projectType} gig: ${shareGig?.title} at ${shareGig?.company}&url=${window.location.origin}/jobs/${shareGig?.slug}`, '_blank'); }}><Share2 className="h-4 w-4" /> Twitter</Button>
+                <Button variant="outline" className="flex-1 gap-2" onClick={() => { window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${window.location.origin}/jobs/${shareGig?.slug}`, '_blank'); }}><Share2 className="h-4 w-4" /> LinkedIn</Button>
+                <Button variant="outline" className="flex-1 gap-2" onClick={() => { window.open(`mailto:?subject=${shareGig?.title} at ${shareGig?.company}&body=Check out this gig: ${window.location.origin}/jobs/${shareGig?.slug}`, '_blank'); }}><Mail className="h-4 w-4" /> Email</Button>
               </div>
             </div>
           </DialogContent>
         </Dialog>
 
-        {/* Job Alert Dialog */}
         <Dialog open={isAlertDialogOpen} onOpenChange={setIsAlertDialogOpen}>
           <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Create Job Alert</DialogTitle>
-              <DialogDescription>
-                Get notified when new gigs matching &quot;{selectedGigForAlert?.title}&quot; are posted.
-              </DialogDescription>
-            </DialogHeader>
+            <DialogHeader><DialogTitle>Create Job Alert</DialogTitle><DialogDescription>Get notified when new gigs matching &quot;{selectedGigForAlert?.title}&quot; are posted.</DialogDescription></DialogHeader>
             <div className="space-y-4">
               <div className="p-4 bg-muted/30 rounded-lg border border-border/50">
                 <div className="flex items-center gap-3">
                   <Bell className="h-5 w-5 text-primary" />
-                  <div>
-                    <p className="font-medium">{selectedGigForAlert?.title}</p>
-                    <p className="text-sm text-muted-foreground">{selectedGigForAlert?.company}</p>
-                  </div>
+                  <div><p className="font-medium">{selectedGigForAlert?.title}</p><p className="text-sm text-muted-foreground">{selectedGigForAlert?.company}</p></div>
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground">
-                We&apos;ll send you an email when new gigs match these criteria.
-              </p>
+              <p className="text-sm text-muted-foreground">We&apos;ll send you an email when new gigs match these criteria.</p>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                onClick={() => {
-                  if (selectedGigForAlert) {
-                    createJobAlert(selectedGigForAlert);
-                  }
-                }}
-              >
-                Create Alert
-              </Button>
+              <Button variant="outline" onClick={() => setIsAlertDialogOpen(false)}>Cancel</Button>
+              <Button onClick={() => { if (selectedGigForAlert) { createJobAlert(selectedGigForAlert); } }}>Create Alert</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
