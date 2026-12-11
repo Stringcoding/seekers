@@ -33,7 +33,6 @@ export const Footer = () => {
       title: 'Resources',
       icon: <BookOpen className="h-4 w-4 text-primary" />,
       links: [
-        { href: '/academy', label: 'AI Academy' },
         { href: '/guides', label: 'Career Guides' },
         { href: '/blog', label: 'Industry Insights' },
       ],
@@ -51,7 +50,7 @@ export const Footer = () => {
       icon: <Shield className="h-4 w-4 text-primary" />,
       links: [
         { href: '/privacy-policy', label: 'Privacy Policy' },
-        { href: '/terms-of-service', label: 'Terms of Service' },
+        { href: '/Terms-service', label: 'Terms of Service' },
       ],
     },
   };
@@ -67,12 +66,7 @@ export const Footer = () => {
     
   ];
 
-  const trustBadges = [
-    { icon: <Shield className="h-3.5 w-3.5" />, label: 'Verified Jobs' },
-    { icon: <Zap className="h-3.5 w-3.5" />, label: 'Real-Time Updates' },
-    { icon: <Users className="h-3.5 w-3.5" />, label: '10K+ AI Pros' },
-    { icon: <Award className="h-3.5 w-3.5" />, label: 'Top Companies' },
-  ];
+  
 
   return (
     <footer className="relative bg-background border-t border-border/50 pt-16 pb-8 overflow-hidden">
@@ -104,18 +98,7 @@ export const Footer = () => {
               Connecting remote AI trainers, data annotators, and machine learning engineers with top global platforms and companies.
             </p>
 
-            {/* Trust Badges Pill Grid */}
-            <div className="flex flex-wrap gap-2">
-              {trustBadges.map((badge, index) => (
-                <div
-                  key={index}
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/60 border border-border/40 px-3 py-1.5 rounded-full"
-                >
-                  <span className="text-primary">{badge.icon}</span>
-                  <span>{badge.label}</span>
-                </div>
-              ))}
-            </div>
+
 
             {/* Social Links */}
             <div className="space-y-2 pt-2">
