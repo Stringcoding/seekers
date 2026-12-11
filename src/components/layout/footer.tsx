@@ -13,7 +13,7 @@ import {
   Briefcase,
   Heart,
 } from 'lucide-react';
-import { FaGithub, FaXTwitter, FaLinkedinIn, FaYoutube } from 'react-icons/fa6';
+import { FaGithub, FaSquareXTwitter, FaLinkedinIn, FaYoutube } from 'react-icons/fa6';
 
 export const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -58,25 +58,13 @@ export const Footer = () => {
 
   const socialLinks = [
     {
-      href: 'https://twitter.com/aiseeker',
-      icon: <FaXTwitter className="h-4 w-4" />,
+      href: 'https://twitter.com/AiSeekerjobs',
+      icon: <FaSquareXTwitter className="h-4 w-4" />,
       label: 'Twitter/X',
     },
-    {
-      href: 'https://linkedin.com/company/aiseeker',
-      icon: <FaLinkedinIn className="h-4 w-4" />,
-      label: 'LinkedIn',
-    },
-    {
-      href: 'https://github.com/aiseeker',
-      icon: <FaGithub className="h-4 w-4" />,
-      label: 'GitHub',
-    },
-    {
-      href: 'https://youtube.com/aiseeker',
-      icon: <FaYoutube className="h-4 w-4" />,
-      label: 'YouTube',
-    },
+    
+    
+    
   ];
 
   const trustBadges = [
