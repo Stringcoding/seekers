@@ -12,7 +12,7 @@ import {
   getDetectedCountry,
   getCountryPreference,
 } from '@/lib/actions/country/get-detected-country';
-import { CategoryModal } from '@/components/home/category-modal';
+
 import {
   getCountryBySlug,
   getCountryFlag,
@@ -871,15 +871,26 @@ export default async function HomePage({ searchParams }: PageProps) {
             </div>
 
             {/* POPULAR CATEGORIES */}
-            {/* POPULAR CATEGORIES */}
             <div className="mt-5 flex justify-center">
-              <CategoryModal
-                categories={displayCategories}
-                currentCategory={currentCategory}
-                buildUrl={buildUrl}
-              />
+              <div className="flex max-w-full gap-2 overflow-x-auto scrollbar-none">
+                {displayCategories.slice(0, 6).map((category) => (
+                  <Link
+                    key={category.id}
+                    href={buildUrl({ category: category.slug, page: '1' })}
+                    className={cn(
+                      'flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-bold transition shadow-sm',
+                      currentCategory === category.slug
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-blue-100 bg-white text-gray-600 hover:border-blue-300 hover:text-blue-600',
+                    )}
+                  >
+                    {category.icon && <span>{category.icon}</span>}
+                    {category.name}
+                  </Link>
+                ))}
+              </div>
             </div>
-            </div>
+          </div>
 
           {/* HERO METRICS */}
           <div className="mx-auto mt-12 grid max-w-4xl grid-cols-2 divide-x divide-y sm:divide-y-0 divide-blue-100 overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm sm:grid-cols-4">
