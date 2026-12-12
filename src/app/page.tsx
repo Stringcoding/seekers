@@ -879,6 +879,7 @@ export default async function HomePage({ searchParams }: PageProps) {
                 buildUrl={buildUrl}
               />
             </div>
+            </div>
 
           {/* HERO METRICS */}
           <div className="mx-auto mt-12 grid max-w-4xl grid-cols-2 divide-x divide-y sm:divide-y-0 divide-blue-100 overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm sm:grid-cols-4">
