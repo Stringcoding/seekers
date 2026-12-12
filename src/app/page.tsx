@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { JobSearch } from '@/components/jobs/job-search';
 import { JobCard } from '@/components/jobs/job-card';
+import { CategoryModal } from '@/components/home/category-modal';
 import { cn } from '@/lib/utils/cn';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -687,7 +688,6 @@ export default async function HomePage({ searchParams }: PageProps) {
   };
 
   try {
-    // 🟢 FIXED: Apply country filter to total jobs so "Available Jobs" is dynamic
     let totalJobsQuery = supabase
       .from('jobs')
       .select('*', { count: 'exact', head: true })
@@ -726,7 +726,7 @@ export default async function HomePage({ searchParams }: PageProps) {
           .eq('is_active', true)
           .eq('status', 'published')
           .gte('posted_at', today.toISOString());
-        
+
         newJobsQuery = applyCountryFilter(newJobsQuery, userCountryCode);
         return newJobsQuery;
       })(),
@@ -759,8 +759,7 @@ export default async function HomePage({ searchParams }: PageProps) {
       .select('id, name, slug, icon, is_featured, sort_order')
       .eq('is_active', true)
       .order('is_featured', { ascending: false })
-      .order('sort_order', { ascending: true })
-      .limit(10);
+      .order('sort_order', { ascending: true });
 
     displayCategories = data || [];
   } catch (error) {
@@ -871,24 +870,24 @@ export default async function HomePage({ searchParams }: PageProps) {
             </div>
 
             {/* POPULAR CATEGORIES */}
-            <div className="mt-5 flex justify-center">
-              <div className="flex max-w-full gap-2 overflow-x-auto scrollbar-none">
-                {displayCategories.slice(0, 6).map((category) => (
-                  <Link
-                    key={category.id}
-                    href={buildUrl({ category: category.slug, page: '1' })}
-                    className={cn(
-                      'flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-bold transition shadow-sm',
-                      currentCategory === category.slug
-                        ? 'border-blue-600 bg-blue-600 text-white'
-                        : 'border-blue-100 bg-white text-gray-600 hover:border-blue-300 hover:text-blue-600',
-                    )}
-                  >
-                    {category.icon && <span>{category.icon}</span>}
-                    {category.name}
-                  </Link>
-                ))}
-              </div>
+            <div className="mt-5">
+              <CategoryModal
+                categories={displayCategories}
+                currentCategory={currentCategory}
+                buildUrl={(overrides) =>
+                  buildHomeUrl(
+                    {
+                      category: params.category,
+                      type: params.type,
+                      q: params.q,
+                      sort: params.sort,
+                      remote: params.remote,
+                      country: params.country,
+                    },
+                    overrides,
+                  )
+                }
+              />
             </div>
           </div>
 
@@ -1004,7 +1003,7 @@ export default async function HomePage({ searchParams }: PageProps) {
           <div className="mb-8 rounded-2xl border border-blue-100 bg-blue-50/20 p-5 shadow-sm sm:p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                
+
                 <h2 className="mt-2 text-2xl font-black tracking-tight text-gray-900">
                   Latest opportunities
                 </h2>
